@@ -10,9 +10,12 @@ made-up metrics or outcomes.
 The video follows the five required 30-second rulebook sections: problem,
 solution, deployed-flow demo, AI approach, and impact/next step. Scenario
 motion is a gentle pan/zoom animation; website captures are confined to the
-demo block. Its narration is intentionally explicit that the prototype is not
-an autonomous diagnostic system, image screening is research-only, and
-payments/capacity data are not live.
+demo block. The current renderer has no on-screen timer and produces one
+continuous narration track across all 180 seconds. Its narration is
+intentionally explicit that the prototype is not an autonomous diagnostic
+system, image screening is research-only, and payments/capacity data are not
+live. It also states that documented online/reference data is used where
+complete local real-world data is unavailable, pending governed local data.
 
 ## Rebuild
 
@@ -34,7 +37,7 @@ payments/capacity data are not live.
    $env:AIBC_DEMO_PASSWORD = 'replace-this'
    .\.venv\Scripts\python.exe tools\record_aibc_live_demo.py
    .\.venv\Scripts\python.exe tools\capture_aibc_diagram.py
-   .\.venv\Scripts\python.exe tools\render_aibc_video_v3.py
+   .\.venv\Scripts\python.exe tools\render_aibc_video_v4.py
    ```
 
 Never record credentials, access tokens, patient-identifying data, fabricated
