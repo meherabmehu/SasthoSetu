@@ -1,14 +1,17 @@
 # AIBC 2026 video production
 
-`artifacts/aibc-video/SasthoSetu_AIBC_2026_180s.mp4` is the locally rendered,
-1080p preliminary submission asset. It has a neural synthetic narration and
-uses captures from the deployed Render demo, not made-up metrics or outcomes.
+`artifacts/aibc-video/SasthoSetu_AIBC_2026_180s_v2.mp4` is the current locally
+rendered 1080p preliminary submission asset. It combines neural synthetic
+narration, animated AI-generated rural scenarios, a real deployed Render demo,
+and an explicit AI system-flow diagram. It does not use made-up metrics or
+outcomes.
 
 The video follows the five required 30-second rulebook sections: problem,
-solution, deployed-flow demo, AI approach, and impact/next step. Its narration
-is intentionally explicit that the prototype is not an autonomous diagnostic
-system, image screening is research-only, and payments/capacity data are not
-live.
+solution, deployed-flow demo, AI approach, and impact/next step. Scenario
+motion is a gentle pan/zoom animation; website captures are confined to the
+demo block. Its narration is intentionally explicit that the prototype is not
+an autonomous diagnostic system, image screening is research-only, and
+payments/capacity data are not live.
 
 ## Rebuild
 
@@ -22,10 +25,11 @@ live.
    .\.venv\Scripts\python.exe tools\capture_aibc_screens.py
    ```
 
-3. Render the MP4:
+3. Capture the AI system diagram, then render the current MP4:
 
    ```powershell
-   .\.venv\Scripts\python.exe tools\render_aibc_video.py
+   .\.venv\Scripts\python.exe tools\capture_aibc_diagram.py
+   .\.venv\Scripts\python.exe tools\render_aibc_video_v2.py
    ```
 
 Never record credentials, access tokens, patient-identifying data, fabricated
