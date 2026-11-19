@@ -22,7 +22,7 @@ def main() -> None:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="msedge", headless=True)
         # Credentials are used only in an unrecorded context.
-        auth = browser.new_context(viewport={"width": 1280, "height": 720})
+        auth = browser.new_context(viewport={"width": 1920, "height": 1080})
         page = auth.new_page()
         page.goto(f"{BASE_URL}/login.html", wait_until="domcontentloaded", timeout=90_000)
         page.locator("#loginEmail").fill(email)
@@ -33,8 +33,8 @@ def main() -> None:
         auth.close()
 
         context = browser.new_context(
-            viewport={"width": 1280, "height": 720}, storage_state=state,
-            record_video_dir=str(OUT), record_video_size={"width": 1280, "height": 720},
+            viewport={"width": 1920, "height": 1080}, storage_state=state,
+            record_video_dir=str(OUT), record_video_size={"width": 1920, "height": 1080},
         )
         page = context.new_page()
         page.goto(f"{BASE_URL}/triage.html", wait_until="domcontentloaded", timeout=90_000)
@@ -58,7 +58,9 @@ def main() -> None:
         page.wait_for_timeout(6_000)
         page.mouse.wheel(0, 420)
         page.wait_for_timeout(3_000)
-        page.goto(f"{BASE_URL}/appointments.html", wait_until="domcontentloaded", timeout=90_000)
+        # Do not record appointment history: empty/unprovisioned demo accounts
+        # can produce a non-demonstrative API error there. The live walkthrough
+        # ends on verified doctor matching, which is the relevant handoff.
         page.wait_for_timeout(5_000)
         context.close()
         browser.close()
