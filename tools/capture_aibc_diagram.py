@@ -16,6 +16,8 @@ def main() -> None:
         page = browser.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=1)
         page.goto((ROOT / "frontend" / "aibc-ai-flow.html").as_uri(), wait_until="load")
         page.screenshot(path=str(OUTPUT))
+        page.goto((ROOT / "frontend" / "aibc-ai-governance.html").as_uri(), wait_until="load")
+        page.screenshot(path=str(OUTPUT.with_name("09-ai-governance.png")))
         browser.close()
 
 
