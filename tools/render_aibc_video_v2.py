@@ -70,8 +70,11 @@ def main() -> None:
     run([ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(manifest), "-c", "copy", str(AUDIO)])
 
     command = [ffmpeg, "-y"]
-    for path, duration, _ in SCENES:
-        command.extend(["-loop", "1", "-t", str(duration), "-i", str(path)])
+    # A single still frame is intentionally expanded by zoompan below.  Do not
+    # loop the PNG input here: that would make zoompan expand every repeated
+    # source frame and prevent concat from reaching later scenarios.
+    for path, _duration, _ in SCENES:
+        command.extend(["-i", str(path)])
     command.extend(["-i", str(AUDIO)])
     chains = []
     for index, (_, duration, title) in enumerate(SCENES):
