@@ -1,4 +1,4 @@
-"""Rulebook-cut video: 5 synchronised sections, no timer and no slow motion."""
+"""Rulebook-cut video: six synchronised chapters, no timer or slow motion."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ ASSET = ROOT / "frontend" / "assets" / "images" / "aibc-video"
 SCREEN = OUT / "screens"
 LIVE_DIR = OUT / "live-demo-recording"
 FINAL = OUT / "SasthoSetu_AIBC_2026_180s_sync.mp4"
+TEMP_FINAL = OUT / "SasthoSetu_AIBC_2026_180s_sync.rendering.mp4"
 
 SECTIONS = [
     "In Bangladesh, a family can face chest pain, fever, or breathing difficulty far from care. Flooded travel routes, low bandwidth and language barriers make the first decision difficult. Our users are patients and families, especially outside urban centres. They do not need an autonomous diagnosis. They need a safe next step: self-care, clinician contact, or emergency help. A delayed first decision can turn uncertainty into risk.",
@@ -65,46 +66,56 @@ def main() -> None:
         ASSET / "rural-problem-v1.png", ASSET / "rural-problem-flood-v1.png",
         ASSET / "rural-solution-v1.png", ASSET / "rural-solution-bangla-v1.png",
         SCREEN / "08-ai-system-flow.png", SCREEN / "09-ai-governance.png",
-        ASSET / "rural-future-v1.png", SCREEN / "07-presenter-impact.png",
+        ASSET / "rural-future-v1.png", SCREEN / "10-future-impact.png",
     ]
-    missing = [str(path) for path in [*visuals, live, *parts] if not path.exists()]
+    nav_audit = LIVE_DIR / "nav-audit.png"
+    handoff_end = LIVE_DIR / "latest-end.png"
+    missing = [str(path) for path in [*visuals, live, nav_audit, handoff_end, *parts] if not path.exists()]
     if missing:
         raise FileNotFoundError("Missing asset(s): " + ", ".join(missing))
     command = [ffmpeg, "-y"]
     command.extend(audio_inputs)
     for image in visuals[:4]:
         command.extend(["-i", str(image)])
-    command.extend(["-i", str(live)])
+    command.extend(["-i", str(live), "-i", str(nav_audit), "-i", str(handoff_end)])
     for image in visuals[4:]:
         command.extend(["-i", str(image)])
 
-    # Input 6 onward: 4 stills (15s each), then real-time 42.88s demo plus
-    # a non-slow freeze-frame hold, then four more distinct stills (15s each).
+    # Input 6 onward: four opening scenes, a normal-speed real demo, then
+    # two separately captured live product states. The handoff has no freeze
+    # frame, slow-motion, error screen, or presenter/timer page.
     chains = [audio_filters]
     for source in range(6, 10):
         out = source - 6
         chains.append(
             f"[{source}:v]scale=2050:1154:force_original_aspect_ratio=increase,crop=1920:1080,"
-            f"zoompan=z='min(zoom+0.00040,1.11)':d=450:s=1920x1080:fps=30[v{out}]"
+            f"zoompan=z='min(zoom+0.00040,1.11)':d=450:s=1920x1080:fps=30,setsar=1[v{out}]"
         )
     chains.append(
         "[10:v]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x071e2d,"
-        "fps=30,tpad=stop_mode=clone:stop_duration=17.12,trim=duration=60[v4]"
+        "fps=30,trim=duration=41.56,setpts=PTS-STARTPTS,settb=1/30,setsar=1[v4]"
     )
-    for source in range(11, 15):
+    for source, out in ((11, 5), (12, 6)):
+        chains.append(
+            f"[{source}:v]scale=2050:1154:force_original_aspect_ratio=increase,crop=1920:1080,"
+            "zoompan=z='min(zoom+0.00045,1.10)':d=277:s=1920x1080:fps=30,setsar=1"
+            f"[v{out}]"
+        )
+    for source in range(13, 17):
         out = source - 6
         chains.append(
             f"[{source}:v]scale=2050:1154:force_original_aspect_ratio=increase,crop=1920:1080,"
-            f"zoompan=z='min(zoom+0.00040,1.11)':d=450:s=1920x1080:fps=30[v{out}]"
+            f"zoompan=z='min(zoom+0.00040,1.11)':d=450:s=1920x1080:fps=30,setsar=1[v{out}]"
         )
-    chains.append("".join(f"[v{i}]" for i in range(9)) + "concat=n=9:v=1:a=0[v]")
+    chains.append("".join(f"[v{i}]" for i in range(11)) + "concat=n=11:v=1:a=0[v]")
     command.extend([
         "-filter_complex", ";".join(chains), "-map", "[v]", "-map", "[a]", "-t", "180",
         "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(FINAL),
+        "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(TEMP_FINAL),
     ])
     run(command)
-    run([ffmpeg, "-v", "error", "-i", str(FINAL), "-f", "null", "-"])
+    run([ffmpeg, "-v", "error", "-xerror", "-i", str(TEMP_FINAL), "-f", "null", "-"])
+    TEMP_FINAL.replace(FINAL)
     print(FINAL)
 
 

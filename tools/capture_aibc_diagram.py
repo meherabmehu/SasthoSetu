@@ -18,6 +18,8 @@ def main() -> None:
         page.screenshot(path=str(OUTPUT))
         page.goto((ROOT / "frontend" / "aibc-ai-governance.html").as_uri(), wait_until="load")
         page.screenshot(path=str(OUTPUT.with_name("09-ai-governance.png")))
+        page.goto((ROOT / "frontend" / "aibc-future-impact.html").as_uri(), wait_until="load")
+        page.screenshot(path=str(OUTPUT.with_name("10-future-impact.png")))
         browser.close()
 
 
