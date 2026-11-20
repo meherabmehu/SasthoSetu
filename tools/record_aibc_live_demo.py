@@ -29,6 +29,21 @@ def main() -> None:
         page.locator("#loginPassword").fill(password)
         page.locator("#loginBtn").click()
         page.wait_for_function("localStorage.getItem('sasthosetu.token') !== null", timeout=20_000)
+        page.wait_for_timeout(1_000)
+        page = auth.pages[-1]
+        page.wait_for_load_state("domcontentloaded")
+        # The recorded context needs the same profile cache as the authenticated
+        # browser. Without it Chrome renders the short guest navigation even
+        # though a token exists, hiding the product's patient feature links.
+        profile = page.evaluate("""async () => {
+          const token = localStorage.getItem('sasthosetu.token');
+          const response = await fetch('/api/v1/auth/me', {
+            headers: { Authorization: `Bearer ${token}` }, credentials: 'same-origin'
+          });
+          if (!response.ok) throw new Error(`profile fetch failed: ${response.status}`);
+          return await response.json();
+        }""")
+        page.evaluate("profile => localStorage.setItem('sasthosetu.user', JSON.stringify(profile))", profile)
         state = auth.storage_state()
         auth.close()
 
