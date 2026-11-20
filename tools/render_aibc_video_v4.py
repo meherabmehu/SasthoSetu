@@ -63,8 +63,7 @@ def main() -> None:
     ) + ";" + "".join(f"[a{index}]" for index in range(6)) + "concat=n=6:v=0:a=1[a]"
 
     visuals = [
-        ASSET / "rural-problem-v1.png", ASSET / "rural-problem-flood-v1.png",
-        ASSET / "rural-solution-v1.png", ASSET / "rural-solution-bangla-v1.png",
+        OUT / "motion" / "cartoon-problem.webm", OUT / "motion" / "cartoon-solution.webm",
         OUT / "motion" / "ai-native-pipeline.webm", OUT / "motion" / "future-impact.webm",
     ]
     nav_audit = LIVE_DIR / "nav-audit.png"
@@ -74,39 +73,39 @@ def main() -> None:
         raise FileNotFoundError("Missing asset(s): " + ", ".join(missing))
     command = [ffmpeg, "-y"]
     command.extend(audio_inputs)
-    for image in visuals[:4]:
-        command.extend(["-i", str(image)])
+    for scene in visuals[:2]:
+        command.extend(["-i", str(scene)])
     command.extend(["-i", str(live), "-i", str(nav_audit), "-i", str(handoff_end)])
-    for scene in visuals[4:]:
+    for scene in visuals[2:]:
         command.extend(["-i", str(scene)])
 
-    # Input 6 onward: four opening scenes, a normal-speed real demo, then
+    # Input 6 onward: two animated opening scenes, a normal-speed real demo, then
     # two separately captured live product states. The handoff has no freeze
     # frame, slow-motion, error screen, or presenter/timer page.
     chains = [audio_filters]
-    for source in range(6, 10):
-        out = source - 6
-        chains.append(
-            f"[{source}:v]scale=2050:1154:force_original_aspect_ratio=increase,crop=1920:1080,"
-            f"zoompan=z='min(zoom+0.00040,1.11)':d=450:s=1920x1080:fps=30,setsar=1[v{out}]"
-        )
-    chains.append(
-        "[10:v]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x071e2d,"
-        "fps=30,trim=duration=41.56,setpts=PTS-STARTPTS,settb=1/30,setsar=1[v4]"
-    )
-    for source, out in ((11, 5), (12, 6)):
-        chains.append(
-            f"[{source}:v]scale=2050:1154:force_original_aspect_ratio=increase,crop=1920:1080,"
-            "zoompan=z='min(zoom+0.00045,1.10)':d=277:s=1920x1080:fps=30,setsar=1"
-            f"[v{out}]"
-        )
-    for source, out in ((13, 7), (14, 8)):
+    for source, out in ((6, 0), (7, 1)):
         chains.append(
             f"[{source}:v]scale=1920:1080:force_original_aspect_ratio=decrease,"
             "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x071e2d,fps=30,"
             f"trim=duration=30,setpts=PTS-STARTPTS,settb=1/30,setsar=1[v{out}]"
         )
-    chains.append("".join(f"[v{i}]" for i in range(9)) + "concat=n=9:v=1:a=0[v]")
+    chains.append(
+        "[8:v]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x071e2d,"
+        "fps=30,trim=duration=41.56,setpts=PTS-STARTPTS,settb=1/30,setsar=1[v2]"
+    )
+    for source, out in ((9, 3), (10, 4)):
+        chains.append(
+            f"[{source}:v]scale=2050:1154:force_original_aspect_ratio=increase,crop=1920:1080,"
+            "zoompan=z='min(zoom+0.00045,1.10)':d=277:s=1920x1080:fps=30,setsar=1"
+            f"[v{out}]"
+        )
+    for source, out in ((11, 5), (12, 6)):
+        chains.append(
+            f"[{source}:v]scale=1920:1080:force_original_aspect_ratio=decrease,"
+            "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x071e2d,fps=30,"
+            f"trim=duration=30,setpts=PTS-STARTPTS,settb=1/30,setsar=1[v{out}]"
+        )
+    chains.append("".join(f"[v{i}]" for i in range(7)) + "concat=n=7:v=1:a=0[v]")
     command.extend([
         "-filter_complex", ";".join(chains), "-map", "[v]", "-map", "[a]", "-t", "180",
         "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p",
