@@ -28,10 +28,8 @@ def record(page_path: str, output_name: str, seconds: int) -> None:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    record("aibc-cartoon-problem.html", "cartoon-problem.webm", 30)
-    record("aibc-cartoon-solution.html", "cartoon-solution.webm", 30)
-    record("aibc-ai-animated.html", "ai-native-pipeline.webm", 30)
-    record("aibc-future-impact.html", "future-impact.webm", 30)
+    record("aibc-cartoon-problem-v2.html", "cartoon-problem-v2.webm", 30)
+    record("aibc-cartoon-solution-v2.html", "cartoon-solution-v2.webm", 30)
 
 
 if __name__ == "__main__":
