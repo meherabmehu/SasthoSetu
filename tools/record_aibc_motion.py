@@ -28,8 +28,8 @@ def record(page_path: str, output_name: str, seconds: int) -> None:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    record("aibc-cartoon-problem-v4.html", "cartoon-problem-v4.webm", 30)
-    record("aibc-cartoon-solution-v4.html", "cartoon-solution-v4.webm", 30)
+    record("aibc-cartoon-problem-v5.html", "cartoon-problem-v5.webm", 30)
+    record("aibc-cartoon-solution-v5.html", "cartoon-solution-v5.webm", 30)
     record("aibc-ai-animated.html", "ai-native-stable.webm", 30)
 
 

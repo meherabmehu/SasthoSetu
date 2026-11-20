@@ -20,7 +20,7 @@ SECTIONS = [
     "SasthoSetu is Bangla-first AI-assisted care navigation for that first moment. People can write or speak Bangla, Banglish or English. The system returns an explainable pathway while clinicians stay central. It is not a generic chatbot: deterministic safety rules can escalate an urgent case, and no LLM or ML score can downgrade that rule. The design is mobile-friendly, low-bandwidth aware, consent-based and privacy conscious.",
     "This is the real deployed demo. We type a Bangla symptom description and submit it. The system returns an urgent pathway with clear warning language, a reason and clinician-review references. This is decision support, not diagnosis. It is designed to direct a concerning case toward urgent care instead of false reassurance. What you see is the deployed product running normally, not a mock screen.",
     "From the live result we move through emergency hospital discovery and verified doctor matching. The wider platform also includes multilingual interfaces, consent-controlled records, signed prescriptions, provider readiness checks, operations monitoring and sandbox payment scaffolding. We do not claim that payment, SMS, IVR, bed capacity or every provider integration is live. Each remains clearly labelled until a validated partner connection is available.",
-    "Our AI is native to the workflow, with a separate job for each model. A constrained LLM redacts identifiers and maps Bangla, Banglish or English into a closed symptom vocabulary. A deterministic safety graph detects red flags and locks the urgent route. Calibrated ML adds confidence, while RAG retrieves curated WHO references for review. The result is an explainable next step, reason, sources and verified-care handoff. Crucially, neither LLM text nor ML confidence can override an emergency escalation.",
+    "Our AI has five sequential layers. First, a user writes or speaks Bangla, Banglish, or English. Second, a constrained LLM removes identifying details and normalises symptoms. Third, the deterministic safety graph checks red flags and locks urgent escalation. Fourth, calibrated ML and WHO RAG add confidence and review references. Finally, the output explains the reason, sources, and verified-care handoff. No LLM or ML score can downgrade an emergency route.",
     "Next we will run a consented clinician usability pilot. We will measure pathway completion, clinician agreement, emergency false negatives and Bangla task success. Where complete local real-world data was unavailable, this prototype uses documented lawful online and reference data, not invented patient outcomes. Governed, consented local data will make evaluation and local contextual performance smoother and stronger. Our goal is appropriate care sooner, with privacy and clinical judgment central.",
 ]
 
@@ -43,7 +43,7 @@ def main() -> None:
     # after its narration, never before it; no later chapter can drift.
     parts: list[Path] = []
     for index, narration in enumerate(SECTIONS, 1):
-        part = OUT / f"sync-narration-v5-{index}.mp3"
+        part = OUT / f"sync-narration-v6-{index}.mp3"
         if not part.exists() or part.stat().st_size == 0:
             run([str(ROOT / ".venv" / "Scripts" / "edge-tts.exe"), "--voice", "en-US-AvaMultilingualNeural", "--rate", "+0%", "--text", narration, "--write-media", str(part)])
         parts.append(part)
@@ -63,7 +63,7 @@ def main() -> None:
     ) + ";" + "".join(f"[a{index}]" for index in range(6)) + "concat=n=6:v=0:a=1[a]"
 
     visuals = [
-        OUT / "motion" / "cartoon-problem-v4.webm", OUT / "motion" / "cartoon-solution-v4.webm",
+        OUT / "motion" / "cartoon-problem-v5.webm", OUT / "motion" / "cartoon-solution-v5.webm",
         OUT / "motion" / "ai-native-stable.webm", OUT / "motion" / "future-impact.webm",
     ]
     nav_audit = LIVE_DIR / "nav-audit.png"
