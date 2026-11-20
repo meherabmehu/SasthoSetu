@@ -63,8 +63,8 @@ def main() -> None:
     ) + ";" + "".join(f"[a{index}]" for index in range(6)) + "concat=n=6:v=0:a=1[a]"
 
     visuals = [
-        OUT / "motion" / "cartoon-problem-v2.webm", OUT / "motion" / "cartoon-solution-v2.webm",
-        OUT / "motion" / "ai-native-pipeline.webm", OUT / "motion" / "future-impact.webm",
+        OUT / "motion" / "cartoon-problem-v3.webm", OUT / "motion" / "cartoon-solution-v3.webm",
+        OUT / "motion" / "ai-native-stable.webm", OUT / "motion" / "future-impact.webm",
     ]
     nav_audit = LIVE_DIR / "nav-audit.png"
     handoff_end = LIVE_DIR / "latest-end.png"
