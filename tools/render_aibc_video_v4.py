@@ -20,7 +20,7 @@ SECTIONS = [
     "SasthoSetu is Bangla-first AI-assisted care navigation for that first moment. People can write or speak Bangla, Banglish or English. The system returns an explainable pathway while clinicians stay central. It is not a generic chatbot: deterministic safety rules can escalate an urgent case, and no LLM or ML score can downgrade that rule. The design is mobile-friendly, low-bandwidth aware, consent-based and privacy conscious.",
     "This is the real deployed demo. We type a Bangla symptom description and submit it. The system returns an urgent pathway with clear warning language, a reason and clinician-review references. This is decision support, not diagnosis. It is designed to direct a concerning case toward urgent care instead of false reassurance. What you see is the deployed product running normally, not a mock screen.",
     "From the live result we move through emergency hospital discovery and verified doctor matching. The wider platform also includes multilingual interfaces, consent-controlled records, signed prescriptions, provider readiness checks, operations monitoring and sandbox payment scaffolding. We do not claim that payment, SMS, IVR, bed capacity or every provider integration is live. Each remains clearly labelled until a validated partner connection is available.",
-    "Our AI is native to the workflow. A constrained LLM removes identifying details and maps Bangla, Banglish or English text to a closed symptom vocabulary. Deterministic red-flag rules form the safety graph. Calibrated ML supports confidence. Retrieval uses curated WHO primary sources for clinician review. The output explains its next step and sources. Safety is strict: an LLM or ML score never overrides an emergency escalation.",
+    "Our AI is native to the workflow, with a separate job for each model. A constrained LLM redacts identifiers and maps Bangla, Banglish or English into a closed symptom vocabulary. A deterministic safety graph detects red flags and locks the urgent route. Calibrated ML adds confidence, while RAG retrieves curated WHO references for review. The result is an explainable next step, reason, sources and verified-care handoff. Crucially, neither LLM text nor ML confidence can override an emergency escalation.",
     "Next we will run a consented clinician usability pilot. We will measure pathway completion, clinician agreement, emergency false negatives and Bangla task success. Where complete local real-world data was unavailable, this prototype uses documented lawful online and reference data, not invented patient outcomes. Governed, consented local data will make evaluation and local contextual performance smoother and stronger. Our goal is appropriate care sooner, with privacy and clinical judgment central.",
 ]
 
@@ -43,7 +43,7 @@ def main() -> None:
     # after its narration, never before it; no later chapter can drift.
     parts: list[Path] = []
     for index, narration in enumerate(SECTIONS, 1):
-        part = OUT / f"sync-narration-{index}.mp3"
+        part = OUT / f"sync-narration-v5-{index}.mp3"
         if not part.exists() or part.stat().st_size == 0:
             run([str(ROOT / ".venv" / "Scripts" / "edge-tts.exe"), "--voice", "en-US-AvaMultilingualNeural", "--rate", "+0%", "--text", narration, "--write-media", str(part)])
         parts.append(part)
@@ -65,8 +65,7 @@ def main() -> None:
     visuals = [
         ASSET / "rural-problem-v1.png", ASSET / "rural-problem-flood-v1.png",
         ASSET / "rural-solution-v1.png", ASSET / "rural-solution-bangla-v1.png",
-        SCREEN / "08-ai-system-flow.png", SCREEN / "09-ai-governance.png",
-        ASSET / "rural-future-v1.png", SCREEN / "10-future-impact.png",
+        OUT / "motion" / "ai-native-pipeline.webm", OUT / "motion" / "future-impact.webm",
     ]
     nav_audit = LIVE_DIR / "nav-audit.png"
     handoff_end = LIVE_DIR / "latest-end.png"
@@ -78,8 +77,8 @@ def main() -> None:
     for image in visuals[:4]:
         command.extend(["-i", str(image)])
     command.extend(["-i", str(live), "-i", str(nav_audit), "-i", str(handoff_end)])
-    for image in visuals[4:]:
-        command.extend(["-i", str(image)])
+    for scene in visuals[4:]:
+        command.extend(["-i", str(scene)])
 
     # Input 6 onward: four opening scenes, a normal-speed real demo, then
     # two separately captured live product states. The handoff has no freeze
@@ -101,13 +100,13 @@ def main() -> None:
             "zoompan=z='min(zoom+0.00045,1.10)':d=277:s=1920x1080:fps=30,setsar=1"
             f"[v{out}]"
         )
-    for source in range(13, 17):
-        out = source - 6
+    for source, out in ((13, 7), (14, 8)):
         chains.append(
-            f"[{source}:v]scale=2050:1154:force_original_aspect_ratio=increase,crop=1920:1080,"
-            f"zoompan=z='min(zoom+0.00040,1.11)':d=450:s=1920x1080:fps=30,setsar=1[v{out}]"
+            f"[{source}:v]scale=1920:1080:force_original_aspect_ratio=decrease,"
+            "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x071e2d,fps=30,"
+            f"trim=duration=30,setpts=PTS-STARTPTS,settb=1/30,setsar=1[v{out}]"
         )
-    chains.append("".join(f"[v{i}]" for i in range(11)) + "concat=n=11:v=1:a=0[v]")
+    chains.append("".join(f"[v{i}]" for i in range(9)) + "concat=n=9:v=1:a=0[v]")
     command.extend([
         "-filter_complex", ";".join(chains), "-map", "[v]", "-map", "[a]", "-t", "180",
         "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p",
