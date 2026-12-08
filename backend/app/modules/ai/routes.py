@@ -22,6 +22,8 @@ from app.schemas.ai import (
     AIFeedbackCreate,
 )
 from app.schemas.triage import TriageRequest
+from app.schemas.follow_up import FollowUpRequest
+from app.ai.follow_up import next_questions
 
 from app.ai.skin_service import (
     SkinModelError,
@@ -54,6 +56,30 @@ from app.modules.ai.service import (
 )
 
 router = APIRouter()
+
+
+@router.post(
+    "/ai/triage/follow-up",
+    summary="Return adaptive, multilingual follow-up questions before triage",
+)
+def triage_follow_up(
+    request: FollowUpRequest,
+    current_user=Depends(get_current_user),
+):
+    """Use one question engine for text, voice, image and imported findings.
+
+    ``voice`` is already a transcript by the time it reaches the API and
+    ``image`` can supply canonical observations. The modality is retained for
+    auditability but never changes the safety rules.
+    """
+    result = next_questions(
+        request.symptoms,
+        answers=request.answers,
+        observed_symptoms=request.observed_symptoms,
+        limit=request.limit,
+    )
+    result["modality"] = request.modality
+    return result
 
 
 def _record_inference_failure(db, request, *, feature, version, status_code, age_years=None):
