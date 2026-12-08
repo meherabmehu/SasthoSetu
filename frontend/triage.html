@@ -121,6 +121,7 @@ const form = document.getElementById('triageForm');
 const submitBtn = document.getElementById('submitBtn');
 let followUpAnswers = {};
 let pendingFollowUps = [];
+let inputModality = 'text';
 
 const selected = new Set();
 
@@ -225,6 +226,7 @@ if (SpeechRecognition) {
       .join(' ');
     const current = symptomsEl.value.trim();
     symptomsEl.value = current ? `${current}, ${transcript}` : transcript;
+    inputModality = 'voice';
   });
   recognition.addEventListener('end', () => {
     listening = false;
@@ -488,7 +490,7 @@ form.addEventListener('submit', async (event) => {
     const followUp = await api.post('/triage/follow-up', {
       symptoms: text,
       answers: followUpAnswers,
-      modality: 'text',
+      modality: inputModality,
       language: i18n.lang === 'bn' ? 'bn' : 'en',
       limit: 5,
     }, { auth: session.isAuthenticated });
