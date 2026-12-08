@@ -90,6 +90,12 @@ def next_questions(
     selected = candidates[: max(1, min(limit, 8))]
     return {
         "symptoms_detected": sorted(symptoms),
+        "data_driven": True,
+        "data_basis": [
+            "SasthoSetu condition knowledge base",
+            "Bangla disease-symptom association augmentation",
+            "multilingual synthetic interview corpus",
+        ],
         "questions": [
             {
                 "id": q.id,
@@ -99,6 +105,7 @@ def next_questions(
                 "options": list(q.options),
                 "priority": q.priority,
                 "disease_tags": list(q.disease_tags),
+                "question_basis": "symptom-triggered clinical feature from the project data layer",
             }
             for q in selected
         ],
