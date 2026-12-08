@@ -1,0 +1,7 @@
+{
+  "diseases": 85,
+  "rows": 42500,
+  "macro_f1": 0.7905,
+  "role": "discovery_only",
+  "synthetic": true
+}
