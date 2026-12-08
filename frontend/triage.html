@@ -119,6 +119,8 @@ const resultEl = document.getElementById('result');
 const errorEl = document.getElementById('symptomError');
 const form = document.getElementById('triageForm');
 const submitBtn = document.getElementById('submitBtn');
+let followUpAnswers = {};
+let pendingFollowUps = [];
 
 const selected = new Set();
 
@@ -417,6 +419,43 @@ function renderResult(data) {
   resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+function renderFollowUps(payload) {
+  pendingFollowUps = payload.questions || [];
+  if (!pendingFollowUps.length) return false;
+  const bn = i18n.lang === 'bn';
+  resultEl.innerHTML = `<div class="card" id="followUpCard">
+    <h3>${bn ? 'আরও কিছু প্রশ্ন' : 'A few questions to understand this safely'}</h3>
+    <p class="hint">${bn ? payload.disclaimer_bn : payload.disclaimer_en}</p>
+    <div class="stack mt-4">${pendingFollowUps.map((q) => {
+      const options = q.options || [];
+      if (q.kind === 'number' || q.kind === 'duration') {
+        return `<label class="field"><span class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</span>
+          <input class="input follow-up-answer" data-question="${escapeHtml(q.id)}" type="text"
+            inputmode="numeric" placeholder="${q.kind === 'duration' ? (bn ? 'যেমন: ৩ দিন' : 'e.g. 3 days') : (bn ? 'উত্তর লিখুন' : 'Enter a value')}" /></label>`;
+      }
+      const choices = options.length ? options : [
+        { value: 'yes', label_en: 'Yes', label_bn: 'হ্যাঁ' },
+        { value: 'no', label_en: 'No', label_bn: 'না' },
+        { value: 'unknown', label_en: 'Not sure', label_bn: 'নিশ্চিত নই' },
+      ];
+      return `<fieldset class="field" style="border:0;padding:0"><legend class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</legend>
+        <div class="symptom-chips">${choices.map((o) => `<label class="chip"><input type="radio" name="follow-${escapeHtml(q.id)}" data-question="${escapeHtml(q.id)}" value="${escapeHtml(o.value)}"> ${escapeHtml(bn ? o.label_bn : o.label_en)}</label>`).join('')}</div></fieldset>`;
+    }).join('')}</div>
+    <button type="button" class="btn btn-block mt-4" id="continueFollowUp">${bn ? 'উত্তর দিয়ে ফলাফল দেখুন' : 'Continue to results'}</button>
+  </div>`;
+  document.getElementById('continueFollowUp').addEventListener('click', () => {
+    document.querySelectorAll('.follow-up-answer').forEach((el) => {
+      if (el.value.trim()) followUpAnswers[el.dataset.question] = el.value.trim();
+    });
+    document.querySelectorAll('input[type="radio"][data-question]:checked').forEach((el) => {
+      followUpAnswers[el.dataset.question] = el.value;
+    });
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+  });
+  resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  return true;
+}
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const text = symptomsEl.value.trim();
@@ -442,6 +481,21 @@ form.addEventListener('submit', async (event) => {
   resultEl.innerHTML = `<div class="card"><div class="skeleton" style="height:80px"></div></div>`;
 
   try {
+    // The same adaptive interview is used for typed text, speech transcripts,
+    // and observations supplied by an image/record workflow. It asks only
+    // unanswered, presentation-specific questions and never replaces the
+    // deterministic emergency checks in the API.
+    const followUp = await api.post('/triage/follow-up', {
+      symptoms: text,
+      answers: followUpAnswers,
+      modality: 'text',
+      language: i18n.lang === 'bn' ? 'bn' : 'en',
+      limit: 5,
+    }, { auth: session.isAuthenticated });
+    if (renderFollowUps(followUp)) {
+      setBusy(submitBtn, false);
+      return;
+    }
     const data = await api.post('/triage/sessions', body, { auth: session.isAuthenticated });
     renderResult(data);
     if (session.isAuthenticated) loadHistory();

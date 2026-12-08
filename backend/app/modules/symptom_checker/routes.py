@@ -17,8 +17,26 @@ from app.modules.symptom_checker.service import (
     triage_symptoms,
 )
 from app.ai.care_pathway_graph import build_care_pathway_graph
+from app.ai.follow_up import next_questions
+from app.schemas.follow_up import FollowUpRequest
 
 router = APIRouter()
+
+
+@router.post(
+    "/triage/follow-up",
+    summary="Adaptive symptom interview for the public triage flow",
+)
+def public_triage_follow_up(
+    request: FollowUpRequest,
+    current_user=Depends(get_current_user),
+):
+    return next_questions(
+        request.symptoms,
+        answers=request.answers,
+        observed_symptoms=request.observed_symptoms,
+        limit=request.limit,
+    )
 
 
 @router.post(
