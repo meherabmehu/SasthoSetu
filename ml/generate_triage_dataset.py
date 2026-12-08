@@ -36,11 +36,23 @@ from app.ai.lexicon import (  # noqa: E402
 from app.ai.safety import check_red_flags  # noqa: E402
 
 SEED = 42
-TARGET_ROWS = 9000
+# The corpus is intentionally larger than the original prototype set. It is
+# still synthetic and must be replaced/validated with clinician-labelled
+# Bangladeshi cases before clinical use.
+TARGET_ROWS = 30000
 OUT = ROOT / "data" / "triage"
 
 LANGUAGES = ["bn", "bl", "en", "mixed"]
 LANG_WEIGHTS = [0.42, 0.22, 0.16, 0.20]
+
+# Spoken and code-switched presentations are common in the browser voice
+# flow. These phrases add realistic ASR-like variation without changing the
+# canonical labels used by the deterministic safety layer.
+VOICE_TRAILERS = {
+    "bn": [" একটু বুঝে বলবেন", " মুখে বলছি", " খুব চিন্তা হচ্ছে"],
+    "bl": [" ektu bujhen", " mukhe boltesi", " khub chinta hocche"],
+    "en": [" please help", " I am saying this by voice", " I am worried"],
+}
 
 # Symptom groups that co-occur clinically. Sampling from these instead of
 # picking symptoms uniformly keeps the corpus medically plausible.
@@ -172,7 +184,16 @@ def _compose(rng: random.Random, symptoms, lang, qualifier, duration_text, age):
             "en": f" Age {age}.",
         }[greet_lang]
 
-    return f"{greeting}{body}{age_text}{trailer}".strip()
+    # Voice transcripts often omit punctuation, repeat a word, or include a
+    # short hesitation. Keeping this variation in training helps the model
+    # remain stable when the browser speech recogniser produces imperfect text.
+    voice_tail = ""
+    if rng.random() < 0.38:
+        spoken_lang = rng.choice(["bn", "bl", "en"]) if lang == "mixed" else lang
+        voice_tail = rng.choice(VOICE_TRAILERS[spoken_lang])
+    if rng.random() < 0.10:
+        body = body.replace(", ", " ")
+    return f"{greeting}{body}{age_text}{trailer}{voice_tail}".strip()
 
 
 def _sample_symptoms(rng: random.Random) -> list[str]:
@@ -239,6 +260,10 @@ def main() -> None:
             {
                 "text": text,
                 "language": lang,
+                # Voice is represented by the transcript the browser ASR
+                # produces; the model consumes the same normalized text as a
+                # typed input, while this field lets us audit channel balance.
+                "input_channel": rng.choices(["typed", "voice"], weights=[0.62, 0.38])[0],
                 "symptoms": "|".join(symptoms),
                 "duration_days": "" if duration_days is None else duration_days,
                 "qualifier": qualifier or "",
@@ -257,7 +282,7 @@ def main() -> None:
         writer = csv.DictWriter(
             handle,
             fieldnames=[
-                "text", "language", "symptoms", "duration_days",
+                "text", "language", "input_channel", "symptoms", "duration_days",
                 "qualifier", "age", "triage_level", "split",
             ],
         )
