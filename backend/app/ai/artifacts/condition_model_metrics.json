@@ -1,0 +1,9 @@
+{
+  "macro_f1": 0.751,
+  "accuracy": 0.7518,
+  "train_rows": 29520,
+  "test_rows": 3690,
+  "conditions": 41,
+  "role": "advisory_only",
+  "safety_authority": "deterministic_red_flags_and_differential"
+}
