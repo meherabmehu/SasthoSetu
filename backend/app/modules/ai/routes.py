@@ -397,6 +397,12 @@ def ai_data_sources_status(current_user=Depends(get_current_user)):
             "clinically_validated": False,
             "replacement_required": "clinician-labelled Bangla corpus",
         },
+        "condition_ranker": {
+            "status": "synthetic_multilingual_advisory_model",
+            "conditions_covered": 41,
+            "clinically_validated": False,
+            "safety_authority": "deterministic_differential_and_red_flags",
+        },
         "surge": {
             "status": "synthetic_demo",
             "is_live": False,
