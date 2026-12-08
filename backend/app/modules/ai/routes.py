@@ -15,6 +15,7 @@ from app.core.security import require_admin
 from app.ai.observability import record_event
 from app.ai.observability import record_failure
 from app.ai.observability import telemetry_summary
+from app.ai.follow_up import next_questions
 
 from app.schemas.ai import (
     DrugCheckRequest,
@@ -56,6 +57,18 @@ from app.modules.ai.service import (
 )
 
 router = APIRouter()
+
+
+def _attach_follow_up(result: dict, *, modality: str, observed: list[str]) -> dict:
+    """Give every multimodal screen the same adaptive interview contract."""
+    result = dict(result)
+    result["follow_up"] = next_questions("", observed_symptoms=observed, limit=5)
+    result["follow_up"]["modality"] = modality
+    result["input_contract"] = {
+        "adaptive_follow_up": True,
+        "next_step": "answer_follow_up_before_interpreting_screen",
+    }
+    return result
 
 
 @router.post(
@@ -190,7 +203,7 @@ async def skin_check(
             age_years=age_years,
             request_id=getattr(http_request.state, "request_id", None) if http_request else None,
         )
-        return result
+        return _attach_follow_up(result, modality="image", observed=["skin_rash", "itching"])
     except SkinModelError as error:
         # A missing artifact is a setup step the operator has not run, not a
         # fault in the request.
@@ -243,7 +256,7 @@ async def xray_check(
             age_years=age_years,
             request_id=getattr(http_request.state, "request_id", None) if http_request else None,
         )
-        return result
+        return _attach_follow_up(result, modality="image", observed=["cough", "shortness_of_breath"])
     except XrayModelError as error:
         _record_inference_failure(db, http_request, feature="xray", version="sasthosetu-cxr-v1.0", status_code=503, age_years=age_years)
         raise HTTPException(status_code=503, detail=str(error)) from error
@@ -296,7 +309,7 @@ async def eye_check(
             age_years=age_years,
             request_id=getattr(http_request.state, "request_id", None) if http_request else None,
         )
-        return result
+        return _attach_follow_up(result, modality="image", observed=["blurred_vision", "eye_pain"])
     except EyeModelError as error:
         _record_inference_failure(db, http_request, feature="retina", version="sasthosetu-dr-v1.0", status_code=503, age_years=age_years)
         raise HTTPException(status_code=503, detail=str(error)) from error
@@ -347,7 +360,7 @@ async def oral_check(
             age_years=age_years,
             request_id=getattr(http_request.state, "request_id", None) if http_request else None,
         )
-        return result
+        return _attach_follow_up(result, modality="image", observed=["sore_throat", "toothache"])
     except OralModelError as error:
         _record_inference_failure(db, http_request, feature="oral", version="sasthosetu-oral-v1.0", status_code=503, age_years=age_years)
         raise HTTPException(status_code=503, detail=str(error)) from error

@@ -52,6 +52,11 @@ QUESTIONS: tuple[Question, ...] = (
     Question("diarrhea_dehydration", "Do you have dizziness, very little urine, dry mouth, faintness, or inability to keep fluids down?", "মাথা ঘোরা, খুব কম প্রস্রাব, মুখ শুকানো, অজ্ঞান লাগা, বা পানি রাখতে না পারা আছে কি?", "single_choice", YES_NO, 122, ("diarrhea", "vomiting", "dizziness"), ("cholera",)),
     Question("pregnancy_status", "Could you be pregnant, or have you recently given birth?", "আপনি কি গর্ভবতী হতে পারেন, বা সম্প্রতি সন্তান জন্ম দিয়েছেন?", "single_choice", YES_NO, 115, ("abdominal_pain", "bleeding", "dizziness")),
     Question("medical_risk", "Do you have diabetes, high blood pressure, kidney/liver/heart disease, asthma, immune problems, or take blood thinners?", "ডায়াবেটিস, উচ্চ রক্তচাপ, কিডনি/লিভার/হৃদরোগ, হাঁপানি, রোগপ্রতিরোধের সমস্যা, বা রক্ত পাতলা করার ওষুধ আছে কি?", "single_choice", YES_NO, 86),
+    Question("skin_change", "When did the skin change start, and is it spreading, painful, bleeding, or infected?", "What is happening to the skin and when did it start?", "duration", priority=108, trigger=("skin_rash", "rash", "itching")),
+    Question("skin_exposure", "Did a new medicine, food, cosmetic, or insect bite come before the skin change?", "চামড়ার পরিবর্তনের আগে নতুন ওষুধ, খাবার, প্রসাধনী বা পোকা কামড়েছিল কি?", "single_choice", YES_NO, 78, ("skin_rash", "rash", "itching")),
+    Question("vision_change", "Is the vision change sudden, in one eye, painful, or associated with weakness or speech difficulty?", "দৃষ্টির পরিবর্তন কি হঠাৎ, এক চোখে বা ব্যথাসহ হয়েছে?", "single_choice", YES_NO, 123, ("blurred_vision", "eye_pain")),
+    Question("oral_lesion", "How long has the mouth sore or patch been present, and does it bleed or make swallowing difficult?", "মুখের ঘা বা দাগ কতদিন ধরে, রক্ত পড়ে বা গিলতে কষ্ট হয় কি?", "duration", priority=105, trigger=("sore_throat", "toothache")),
+    Question("image_symptom_context", "What symptoms do you feel along with what the image shows?", "ছবিতে যা দেখা যাচ্ছে তার সঙ্গে কী কী উপসর্গ হচ্ছে?", "free_text", priority=75),
 )
 
 
