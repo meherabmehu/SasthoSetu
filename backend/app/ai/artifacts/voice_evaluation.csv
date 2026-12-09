@@ -1,0 +1,7 @@
+file,presentation,outcome,reference,transcript,word_error_rate,symptom_recall,missed_symptoms,expected_severity,predicted_severity,severity_match,engine,detail
+audio/chest_pain_dyspnea_00.wav,chest_pain_dyspnea,transcription_unavailable,বুকে ব্যথা হচ্ছে আর শ্বাস নিতে কষ্ট হচ্ছে,,,,,5,,,,Speech transcription is not available on this service right now. Please type the symptoms instead.
+audio/chest_pain_dyspnea_01.wav,chest_pain_dyspnea,transcription_unavailable,buke betha hocche ar shash nite koshto hocche,,,,,5,,,,Speech transcription is not available on this service right now. Please type the symptoms instead.
+audio/chest_pain_dyspnea_02.wav,chest_pain_dyspnea,transcription_unavailable,আমার বুকে তীব্র ব্যথা আর নিঃশ্বাস নিতে পারছি না,,,,,5,,,,Speech transcription is not available on this service right now. Please type the symptoms instead.
+audio/seizure_00.wav,seizure,transcription_unavailable,খিঁচুনি হচ্ছে,,,,,5,,,,Speech transcription is not available on this service right now. Please type the symptoms instead.
+audio/seizure_01.wav,seizure,transcription_unavailable,khichuni hocche,,,,,5,,,,Speech transcription is not available on this service right now. Please type the symptoms instead.
+audio/seizure_02.wav,seizure,transcription_unavailable,হঠাৎ খিঁচুনি শুরু হয়ে গেছে,,,,,5,,,,Speech transcription is not available on this service right now. Please type the symptoms instead.

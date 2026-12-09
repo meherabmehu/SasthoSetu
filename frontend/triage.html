@@ -39,6 +39,13 @@
               <button type="button" id="micBtn" class="mic-btn" aria-pressed="false"
                 data-i18n-label="triage.speak" aria-label="কথা বলে বলুন" hidden>🎤</button>
             </div>
+            <label id="speechLanguageField" class="field" hidden>
+              <span id="speechLanguageLabel" class="label"></span>
+              <select id="speechLanguage" class="select">
+                <option value="bn-BD">বাংলা</option>
+                <option value="en-US">English</option>
+              </select>
+            </label>
             <p id="symptomHint" class="hint" data-i18n="triage.subtitle">
               আপনার সমস্যা বাংলায় লিখুন বা বলুন
             </p>
@@ -121,7 +128,11 @@ const form = document.getElementById('triageForm');
 const submitBtn = document.getElementById('submitBtn');
 let followUpAnswers = {};
 let pendingFollowUps = [];
-let inputModality = 'text';
+const imageKind = new URLSearchParams(location.search).get('image');
+const hasImageContext = ['skin', 'xray', 'eye', 'oral'].includes(imageKind);
+let inputModality = hasImageContext ? 'image' : 'text';
+let interviewKey = '';
+let finishInterview = false;
 
 const selected = new Set();
 
@@ -196,10 +207,14 @@ chipsEl.addEventListener('click', (event) => {
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SpeechRecognition) {
   const micBtn = document.getElementById('micBtn');
+  const speechLanguage = document.getElementById('speechLanguage');
+  document.getElementById('speechLanguageField').hidden = false;
+  document.getElementById('speechLanguageLabel').textContent =
+    i18n.lang === 'bn' ? 'কথা বলার ভাষা' : 'Spoken language';
+  speechLanguage.value = i18n.lang === 'bn' ? 'bn-BD' : 'en-US';
   micBtn.hidden = false;
 
   const recognition = new SpeechRecognition();
-  recognition.lang = i18n.lang === 'bn' ? 'bn-BD' : 'en-US';
   recognition.interimResults = false;
   recognition.continuous = false;
 
@@ -211,6 +226,7 @@ if (SpeechRecognition) {
       return;
     }
     try {
+      recognition.lang = speechLanguage.value;
       recognition.start();
       listening = true;
       micBtn.setAttribute('aria-pressed', 'true');
@@ -226,7 +242,7 @@ if (SpeechRecognition) {
       .join(' ');
     const current = symptomsEl.value.trim();
     symptomsEl.value = current ? `${current}, ${transcript}` : transcript;
-    inputModality = 'voice';
+    if (!hasImageContext) inputModality = 'voice';
   });
   recognition.addEventListener('end', () => {
     listening = false;
@@ -430,10 +446,10 @@ function renderFollowUps(payload) {
     <p class="hint">${bn ? payload.disclaimer_bn : payload.disclaimer_en}</p>
     <div class="stack mt-4">${pendingFollowUps.map((q) => {
       const options = q.options || [];
-      if (q.kind === 'number' || q.kind === 'duration') {
+      if (['number', 'duration', 'free_text'].includes(q.kind)) {
         return `<label class="field"><span class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</span>
-          <input class="input follow-up-answer" data-question="${escapeHtml(q.id)}" type="text"
-            inputmode="numeric" placeholder="${q.kind === 'duration' ? (bn ? 'যেমন: ৩ দিন' : 'e.g. 3 days') : (bn ? 'উত্তর লিখুন' : 'Enter a value')}" /></label>`;
+          <input class="input follow-up-answer" data-question="${escapeHtml(q.id)}"
+            type="text" maxlength="200" /></label>`;
       }
       const choices = options.length ? options : [
         { value: 'yes', label_en: 'Yes', label_bn: 'হ্যাঁ' },
@@ -444,7 +460,12 @@ function renderFollowUps(payload) {
         <div class="symptom-chips">${choices.map((o) => `<label class="chip"><input type="radio" name="follow-${escapeHtml(q.id)}" data-question="${escapeHtml(q.id)}" value="${escapeHtml(o.value)}"> ${escapeHtml(bn ? o.label_bn : o.label_en)}</label>`).join('')}</div></fieldset>`;
     }).join('')}</div>
     <button type="button" class="btn btn-block mt-4" id="continueFollowUp">${bn ? 'উত্তর দিয়ে ফলাফল দেখুন' : 'Continue to results'}</button>
+    <button type="button" class="btn btn-secondary btn-block mt-2" id="finishInterview">${bn ? 'এখন ফলাফল দেখুন' : 'See results now'}</button>
   </div>`;
+  document.getElementById('finishInterview').addEventListener('click', () => {
+    finishInterview = true;
+    document.getElementById('continueFollowUp').click();
+  });
   document.getElementById('continueFollowUp').addEventListener('click', () => {
     document.querySelectorAll('.follow-up-answer').forEach((el) => {
       if (el.value.trim()) followUpAnswers[el.dataset.question] = el.value.trim();
@@ -473,11 +494,18 @@ form.addEventListener('submit', async (event) => {
     return;
   }
 
-  const body = { symptoms: text };
+  const body = { symptoms: text, language: i18n.lang === 'bn' ? 'bn' : 'en' };
   const age = document.getElementById('age').value;
   const temp = document.getElementById('temp').value;
   if (age !== '') body.age_years = Number(age);
   if (temp !== '') body.temperature_c = Number(temp);
+  const key = JSON.stringify(body);
+  if (key !== interviewKey) {
+    interviewKey = key;
+    followUpAnswers = {};
+    finishInterview = false;
+  }
+  body.answers = followUpAnswers;
 
   setBusy(submitBtn, true, i18n.t('triage.analyzing'));
   resultEl.innerHTML = `<div class="card"><div class="skeleton" style="height:80px"></div></div>`;
@@ -487,19 +515,19 @@ form.addEventListener('submit', async (event) => {
     // and observations supplied by an image/record workflow. It asks only
     // unanswered, presentation-specific questions and never replaces the
     // deterministic emergency checks in the API.
-    const followUp = await api.post('/triage/follow-up', {
-      symptoms: text,
-      answers: followUpAnswers,
+    const followUp = finishInterview ? null : await api.post('/triage/follow-up', {
+      ...body,
       modality: inputModality,
-      language: i18n.lang === 'bn' ? 'bn' : 'en',
+      image_kind: hasImageContext ? imageKind : null,
       limit: 5,
     }, { auth: session.isAuthenticated });
-    if (renderFollowUps(followUp)) {
+    if (followUp && renderFollowUps(followUp)) {
       setBusy(submitBtn, false);
       return;
     }
     const data = await api.post('/triage/sessions', body, { auth: session.isAuthenticated });
     renderResult(data);
+    interviewKey = '';
     if (session.isAuthenticated) loadHistory();
   } catch (error) {
     // A rejected field is a correction to make in the form, so it belongs

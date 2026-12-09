@@ -14,12 +14,13 @@ table in ``app.ai.safety`` and can only raise severity, never lower it.
 """
 from typing import Optional
 
-from app.ai.differential import differential as build_differential
+from app.ai.differential import differential_with_provenance
 from app.ai.differential import is_underdetermined, recommended_specialty
 from app.ai.lexicon import SYMPTOMS
 from app.ai.llm_extraction import extract_with_llm
-from app.ai.safety import check_red_flags
+from app.ai.follow_up import apply_interview_answers, interview_safety_flags
 from app.ai.guidance_sources import retrieve_guidance_sources
+from app.ai.ranking import discovery_tier
 from app.modules.symptom_checker.rules import (
     CONDITION_RULES,
     LEVEL_TO_SEVERITY,
@@ -45,9 +46,6 @@ EMERGENCY_ADVICE = (
 EMERGENCY_ADVICE_BN = (
     "এখনই নিকটস্থ হাসপাতালের জরুরি বিভাগে যান অথবা অ্যাম্বুলেন্স ডাকুন।"
 )
-
-FEVER_EMERGENCY_TEMP_C = 40.0
-
 
 def _readable(symptom_id: str) -> str:
     """Human-readable label for a canonical symptom id."""
@@ -162,30 +160,32 @@ def triage_symptoms(request: TriageRequest) -> TriageResponse:
     # decision below still runs on the deterministic rules. When it is not
     # configured or unreachable, this returns the plain rules result.
     result, provenance = extract_with_llm(request.symptoms)
+    apply_interview_answers(result, request.answers)
     age = request.age_years if request.age_years is not None else result.age
     found = result.symptoms
     found_set = set(found)
 
     # Likely conditions, ranked. Independent of the urgency decision below:
     # urgency stays deterministic, the differential is advisory.
-    conditions = build_differential(
+    #
+    # The learned ranker blends into this ranking rather than replacing it,
+    # so the local epidemiology the rules encode survives into the result. The
+    # provenance record says how much the model actually moved.
+    conditions, ranking_provenance = differential_with_provenance(
         found, duration_days=result.duration_days, age=age
     )
+    discovery = discovery_tier(request.symptoms)
+    # One block explains every layer that shaped the answer: what the text
+    # normaliser contributed, what the learned ranker did to the ordering, and
+    # what the broader discovery corpus suggested.
+    understanding = {
+        **provenance,
+        "ranking": ranking_provenance,
+        "discovery": discovery,
+    }
 
     # ---- Safety layer: red flags always win -----------------------------
-    flags = check_red_flags(found, age)
-
-    if (
-        request.temperature_c is not None
-        and request.temperature_c >= FEVER_EMERGENCY_TEMP_C
-    ):
-        flags = flags + [
-            {
-                "flag": "hyperpyrexia",
-                "en": "Measured temperature at or above 40°C",
-                "bn": "মাপা তাপমাত্রা ৪০ ডিগ্রি সেলসিয়াস বা তার বেশি",
-            }
-        ]
+    flags = interview_safety_flags(result, request.answers, age, request.temperature_c)
 
     if flags:
         band, low, notes = _uncertainty(99, len(found))
@@ -202,7 +202,7 @@ def triage_symptoms(request: TriageRequest) -> TriageResponse:
             advice_bn=EMERGENCY_ADVICE_BN,
             disclaimer=CLINICAL_DISCLAIMER,
             disclaimer_bn=CLINICAL_DISCLAIMER_BN,
-            understanding=provenance,
+            understanding=understanding,
             evidence_sources=retrieve_guidance_sources(
                 symptoms=found,
                 safety_flags=[flag["flag"] for flag in flags],
@@ -268,7 +268,7 @@ def triage_symptoms(request: TriageRequest) -> TriageResponse:
             advice_bn=rule["advice_bn"],
             disclaimer=CLINICAL_DISCLAIMER,
             disclaimer_bn=CLINICAL_DISCLAIMER_BN,
-            understanding=provenance,
+            understanding=understanding,
             evidence_sources=retrieve_guidance_sources(
                 symptoms=found, safety_flags=[], possible_condition=condition_en,
             ),
@@ -332,7 +332,7 @@ def triage_symptoms(request: TriageRequest) -> TriageResponse:
             ),
             disclaimer=CLINICAL_DISCLAIMER,
             disclaimer_bn=CLINICAL_DISCLAIMER_BN,
-            understanding=provenance,
+            understanding=understanding,
             evidence_sources=retrieve_guidance_sources(
                 symptoms=found, safety_flags=[],
                 possible_condition=headline["name_en"] if headline else "",
@@ -365,7 +365,7 @@ def triage_symptoms(request: TriageRequest) -> TriageResponse:
         advice_bn="সঠিক মূল্যায়নের জন্য একজন চিকিৎসকের পরামর্শ নিন।",
         disclaimer=CLINICAL_DISCLAIMER,
         disclaimer_bn=CLINICAL_DISCLAIMER_BN,
-        understanding=provenance,
+        understanding=understanding,
         evidence_sources=retrieve_guidance_sources(
             symptoms=[], safety_flags=[], possible_condition="",
         ),

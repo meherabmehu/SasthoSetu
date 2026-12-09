@@ -30,6 +30,18 @@ def run():
         page.locator("#loginBtn").click()
         page.wait_for_url(lambda url: "login.html" not in str(url))
 
+        page.goto(BASE + "/triage.html")
+        page.locator("#chips .chip").first.wait_for()
+        page.locator("#symptoms").fill("fever")
+        with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as interview:
+            page.locator("#submitBtn").click()
+        assert interview.value.ok
+        page.locator('input[data-question="dengue_warning_abdomen"][value="yes"]').check()
+        with page.expect_response(lambda response: response.url.endswith("/triage/sessions")) as assessment:
+            page.locator("#continueFollowUp").click()
+        assert assessment.value.json()["triage_level"] == "EMERGENCY"
+        page.locator("#result .severity-banner.severity-5").wait_for()
+
         def sign_in(name):
             page.goto(BASE + "/index.html")
             page.evaluate("""async name => {
@@ -143,7 +155,7 @@ def run():
         page.screenshot(path=".tmp/browser-smoke.png", full_page=True)
         assert not errors, "Browser script errors: " + repr(errors)
         browser.close()
-    print("Browser checks passed: login, consent, labs, operator report, email verification, "
+    print("Browser checks passed: login, adaptive triage, consent, labs, operator report, email verification, "
           "encrypted queue, cross-account isolation, portals, mobile layout and language toggle.")
 
 

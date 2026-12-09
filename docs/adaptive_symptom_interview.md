@@ -2,8 +2,10 @@
 
 SasthoSetu now treats a first symptom as the start of an interview, not as a
 diagnosis. The same question engine accepts typed text, a voice transcript,
-canonical observations from an image screen, an imported record, or form data.
-It ranks unanswered questions by safety first and information gain second.
+and reported symptoms entered from the skin, X-ray, eye and oral screening
+pages. API clients can also submit canonical observations from a form or
+record. The image type selects relevant questions. The image type alone
+supplies no patient symptoms.
 
 ## Runtime flow
 
@@ -11,17 +13,26 @@ It ranks unanswered questions by safety first and information gain second.
 2. Ask presentation-specific questions. A fever presentation receives fever,
    dengue, hydration, and enteric-fever questions; a chest-pain presentation
    receives cardiac red-flag questions instead.
-3. Carry answers forward by stable question id, so answered questions are not
-   repeated.
+3. Carry answers forward by stable question ID. The backend builds additional
+   questions from missing symptoms in the condition knowledge base. Explicit
+   symptom answers and reported duration are available to the triage service.
+   Recognised emergency signs skip the interview.
 4. Run the existing deterministic red-flag layer, transparent differential,
    evidence retrieval, and ML severity model.
 5. Keep the output as decision support. It never confirms a disease and never
-   lets an LLM downgrade an emergency route.
+lets an LLM downgrade an emergency route.
 
 The API is `POST /v1/triage/follow-up` and accepts `symptoms`, `answers`,
 `observed_symptoms`, `modality` (`text`, `voice`, `image`, `record`, or
-`form`), and a question limit. The browser symptom flow calls it before
-creating a triage session.
+`form`), an `image_kind`, and a question limit. The browser symptom flow calls
+it before creating a triage session.
+
+The runtime uses three tiers, and every question says which one it came from
+in its `question_basis`: the reviewed `curated_interview` bank, the
+`condition_knowledge_base` questions built from symptoms missing in the
+differential, and the `generated_corpus` tier from the global question
+corpus. The generated tier sits last, fills only the room the reviewed
+questions left, and never displaces a reviewed question.
 
 ## Clinical grounding
 
@@ -38,6 +49,63 @@ References used when designing the bank:
 * WHO typhoid fact sheet: https://www.who.int/news-room/fact-sheets/detail/typhoid/
 * CDC typhoid clinical guidance: https://www.cdc.gov/typhoid-fever/hcp/clinical-guidance/index.html
 
+## Negation is scoped to its clause
+
+A denial applies to the clause it sits in, and never reaches into the clause
+before it. "paresthesia and energy nai" reports one-sided numbness and denies
+only the fatigue; "chest pain and no sweating" keeps the chest pain.
+
+Before this rule existed, the negation was matched against a window around
+the symptom, so a trailing denial cancelled whichever symptom came first in
+the note. The stroke red flag was the first casualty: a note reporting
+one-sided numbness was reduced to "fatigue", the `possible_stroke` rule never
+fired, and the emergency band was lost from a note that reported it. The
+same held for seizure, snake bite and vomiting blood.
+
+Two details make the scoping work:
+
+* The clause separators are the ones patients actually join complaints with:
+  the comma, the Bangla danda, and the conjunctions `and`, `ar`, `but`,
+  `kintu`, `এবং`, `আর`, `কিন্তু`, `ebong`.
+* `normalize()` keeps the comma and the danda as markers instead of
+  deleting them. Removing punctuation also removed the evidence of where one
+  clause ended and the next began.
+
+A negation still negates inside its own clause. "no fever, cough for 3 days"
+denies the fever and keeps the cough. "bleeding that will not stop" is still
+read as an inability rather than an absence.
+
+`backend/tests/test_triage.py` covers both directions: the denial does not
+cross a clause boundary, and it still applies within one.
+
+## Every corpus row is labelled the way the runtime reads it
+
+The severity corpus is assembled by `ml/build_triage_corpus.py` from the clean
+synthetic corpus, the varied synthetic corpus and the real emergency-department
+presentations routed through the lexicon. Every row's label is **re-derived
+from the finished text** using the same rule the serving path uses, rather
+than carried over from the generator that wrote the note.
+
+This matters because a generator can assemble a note from symptoms the
+extractor reads differently. "Weight loss, night sweats and fatigue" was
+written from one symptom set and read back as another, and the row carried a
+label describing a picture its text did not contain. The model then learned
+both answers for the same presentation, and emergency recall fell while the
+safety layer kept working correctly.
+
+Two properties now hold by construction, and both are asserted in
+`backend/tests/test_ai_models.py`:
+
+* A corpus label always equals the severity the runtime derives from the
+  same text.
+* A level-5 row always carries a red flag. Level 5 means one thing: the
+  safety layer escalated it.
+
+The corpus builder also writes the assembled corpus to
+`data/triage/symptom_triage_dataset.csv`. It previously wrote it over the
+clean corpus, which destroyed the clean corpus and left the trainer reading a
+stale file.
+
 ## Data and training
 
 `ml/generate_adaptive_interview_dataset.py` creates 24,000 reproducible
@@ -51,14 +119,86 @@ authority until a clinician-reviewed question-ranking dataset is available.
 
 The severity corpus generated by `ml/generate_triage_dataset.py` now contains
 30,000 rows with a recorded `input_channel` (typed or voice transcript),
-spoken-style fillers, ASR-like punctuation variation, and balanced Bangla,
-Banglish, English, and mixed examples. The current retrained artifact reports
-0.8788 held-out macro-F1 and 0.9816 recall for the emergency class.
+spoken-style fillers and punctuation variation across Bangla, Banglish,
+English and mixed examples. The browser produces the transcript. The
+classifier trains on text, and the corpus contains no raw audio.
+
+`ml/build_triage_corpus.py` assembles the corpus the classifier actually
+trains on: 30,000 clean rows, 34,000 varied rows and 1,136 real
+emergency-department presentations routed through the lexicon, sampled to the
+severity prior in `ml/severity_prior.py` and split by symptom combination so
+no test presentation shares a symptom set with a training one.
+
+On the current corpus the triage classifier scores 0.94 macro-F1 on the
+held-out test split, with **level-5 recall 1.00** and no severe-band errors.
+Level-5 recall is the gate that matters: the deterministic safety layer
+escalates any red flag regardless of the model, so a missed emergency is a
+model that was never going to be right anyway.
 
 For broader disease coverage, `ml/generate_condition_dataset.py` creates
 36,900 examples across 41 conditions in the condition knowledge base. It
 covers cardiac, respiratory, neurological, gastrointestinal, urinary,
 pregnancy, skin, metabolic, injury, and infectious presentations in Bangla,
-Banglish, English, and mixed wording. `ml/train_condition_model.py` trains an
-advisory condition ranker; its held-out macro-F1 is 0.7510. The ranker is not
-allowed to override the transparent differential or emergency safety layer.
+Banglish, English, and mixed wording. `ml/train_condition_ranker.py` trains
+the symptom-set ranker described below. The transparent differential and the
+emergency safety layer remain the authority for patient-facing results.
+
+Run `python ml/audit_condition_rankers.py` after regenerating the 41-condition
+and 85-label research corpora. It retrains both rankers, holds out symptom
+combinations, filters overlapping normalized notes, calibrates scores against
+a separate validation partition and reports per-condition metrics, label
+coverage and ambiguity on synthetic test notes. Audit artifacts go to
+`.tmp/condition-model-audit`. The evaluation requires independent clinical
+data before its results can support patient-facing disease rankings.
+
+## The learned ranking layers
+
+Two research rankers are served alongside the deterministic differential.
+
+`condition_ranker.joblib` scores a symptom set and is blended into the
+ordering of candidates the transparent rules already produced. The rules keep
+65% of the weight and the model 35%, so the model is a second opinion rather
+than the verdict. It cannot introduce a condition the rules did not find, and
+it cannot move a red flag out of the time-critical position.
+
+`global_disease_ranker.joblib` is a separate discovery tier. Its candidates are
+labelled research-grade, carry `clinically_validated: false`, and are never
+merged into the clinical differential.
+
+Both layers report what they did. The triage response carries an
+`understanding` block with the `ranking` and `discovery` provenance, and
+`GET /ai/data-sources/status` reports whether each layer is actually
+servable in the running deployment. A deployment without the artifacts falls
+back to the deterministic rules alone and says so.
+
+## Voice input
+
+A recording is an input format, not a clinical signal. The transcript is
+treated as text and runs through the same rules, the same red flags and the
+same differential.
+
+The audio is checked before it reaches a speech model. A clip that is silent,
+clipped, too quiet or too short is refused with a message the person
+recording it can act on. This matters because a speech model returns a
+confident empty transcript for silence, and an empty transcript entering
+triage would be scored as a patient with no symptoms.
+
+The endpoint is `POST /v1/ai/voice/transcribe`. It accepts a multipart audio
+upload and an optional age. It answers 422 for a recording the gate refuses
+and 503 when no speech model is configured. The audio is decoded in memory
+and discarded; it is never written to disk or stored against the patient.
+
+`av` and `faster_whisper` are optional imports. A deployment without them
+still serves the endpoint: it accepts WAV, refuses other containers with a
+clear message, and points the patient at typing instead.
+
+## Measured behaviour
+
+`ml/generate_voice_corpus.py` renders a Bangla/Banglish speech corpus with
+synthetic voices, and `ml/evaluate_voice.py` scores the whole path on it:
+gate acceptance, word error rate, symptom recall and severity agreement. The
+report is written to `backend/app/ai/artifacts/voice_evaluation.csv`.
+
+The corpus is synthetic speech. The numbers in that report are
+synthetic-speech numbers and establish nothing about accuracy on human
+Bangladeshi patient speech.

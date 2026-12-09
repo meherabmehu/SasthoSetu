@@ -25,11 +25,11 @@ import pandas as pd
 
 from .extraction import extract
 from .lexicon import CARE_PATHWAYS, SYMPTOMS, TRIAGE_LABELS
-from .safety import apply_safety_override, check_red_flags
+from .safety import apply_safety_override
 
 _ART = Path(__file__).resolve().parent / "artifacts"
 
-MODEL_VERSION = "banglamed-triage-v1.1"
+MODEL_VERSION = "banglamed-triage-v1.2"
 
 DISCLAIMER = {
     "en": ("BanglaMed-AI is a decision-support tool, not a medical diagnosis. "
@@ -73,9 +73,13 @@ def _specialties(symptoms: list[str], flags: list[dict]) -> list[str]:
 
 
 def triage(notes: str, age: Optional[int] = None,
-           language_hint: Optional[str] = None) -> dict:
+           language_hint: Optional[str] = None, *, answers=None, temperature_c=None) -> dict:
     """Run the full BanglaMed-AI triage pipeline on a free-text note."""
+    from .follow_up import apply_interview_answers, interview_safety_flags
+
     ents = extract(notes or "")
+    answers = answers or {}
+    apply_interview_answers(ents, answers)
     eff_age = age if age is not None else ents.age
 
     model = _model()
@@ -97,7 +101,7 @@ def triage(notes: str, age: Optional[int] = None,
     ml_level = int(classes[int(proba.argmax())])
     confidence = float(proba.max())
 
-    flags = check_red_flags(ents.symptoms, eff_age)
+    flags = interview_safety_flags(ents, answers, eff_age, temperature_c)
     level = apply_safety_override(ml_level, flags)
     if flags:                      # rule override is deterministic, not probabilistic
         confidence = max(confidence, 0.98)

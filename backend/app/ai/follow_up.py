@@ -11,8 +11,65 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from .extraction import extract
+from app.schemas.triage import to_celsius
+
+from .conditions import CONDITIONS
+from .differential import differential
+from .extraction import ExtractionResult, extract
+from .generated_questions import generated_questions
 from .lexicon import SYMPTOMS
+from .safety import check_red_flags
+
+FEVER_EMERGENCY_TEMP_C = 40.0
+IMAGE_QUESTIONS = {
+    "skin": {"skin_change", "skin_exposure"},
+    "xray": {"cough_features"},
+    "eye": {"vision_change"},
+    "oral": {"oral_lesion"},
+}
+
+
+def apply_interview_answers(result: ExtractionResult, answers: dict[str, str]) -> None:
+    """Merge explicitly reported symptoms and duration into the encounter."""
+    for key in ("image_symptom_context", "skin_change", "oral_lesion", "diarrhea_severity"):
+        if answers.get(key) and answers[key] != "unknown":
+            additional = extract(answers[key])
+            result.symptoms.extend(symptom for symptom in additional.symptoms if symptom not in result.symptoms)
+            if result.duration_days is None:
+                result.duration_days = additional.duration_days
+    for question_id, value in answers.items():
+        symptom = question_id.removeprefix("symptom:")
+        if question_id.startswith("symptom:") and symptom in SYMPTOMS:
+            if value == "yes" and symptom not in result.symptoms:
+                result.symptoms.append(symptom)
+                if symptom in result.negated_symptoms:
+                    result.negated_symptoms.remove(symptom)
+            elif value == "no" and symptom not in result.symptoms and symptom not in result.negated_symptoms:
+                result.negated_symptoms.append(symptom)
+    if result.duration_days is None:
+        for key in ("duration", "cough_duration"):
+            note = answers.get(key, "")
+            if note:
+                duration = extract(note).duration_days
+                if duration is not None:
+                    result.duration_days = duration
+                    break
+
+
+def interview_safety_flags(result, answers, age=None, temperature_c=None):
+    flags = check_red_flags(result.symptoms, age if age is not None else result.age)
+    if temperature_c is None and answers.get("fever_temperature"):
+        try:
+            temperature_c = to_celsius(answers["fever_temperature"])
+        except ValueError:
+            pass
+    if temperature_c is not None and temperature_c >= FEVER_EMERGENCY_TEMP_C:
+        flags.append({"flag": "hyperpyrexia", "en": "Measured temperature at or above 40°C",
+                      "bn": "মাপা তাপমাত্রা ৪০° সেলসিয়াস বা বেশি"})
+    if answers.get("dengue_warning_abdomen") == "yes":
+        flags.append({"flag": "reported_warning_sign", "en": "Reported warning sign requiring urgent assessment",
+                      "bn": "জরুরি মূল্যায়ন দরকার এমন সতর্কসংকেত জানানো হয়েছে"})
+    return flags
 
 
 @dataclass(frozen=True)
@@ -68,33 +125,84 @@ def _already_answered(answer: Any) -> bool:
     return answer not in (None, "", [], {})
 
 
+def _knowledge_questions(extracted: ExtractionResult) -> list[Question]:
+    known = set(extracted.symptoms) | set(extracted.negated_symptoms)
+    weights: dict[str, float] = {}
+    for candidate in differential(extracted.symptoms, duration_days=extracted.duration_days):
+        supporting = CONDITIONS[candidate["condition"]]["supporting"]
+        for symptom, weight in supporting.items():
+            if symptom in SYMPTOMS and symptom not in known:
+                weights[symptom] = max(weights.get(symptom, 0), weight * candidate["relative_to_top"])
+    ranked = sorted(weights, key=lambda symptom: (-weights[symptom], symptom))[:3]
+    return [
+        Question(f"symptom:{symptom}", f"Do you have {SYMPTOMS[symptom]['en'][0]}?",
+                 f"{SYMPTOMS[symptom]['bn'][0]} আছে কি?", options=YES_NO, priority=94 - index)
+        for index, symptom in enumerate(ranked)
+    ]
+
+
 def next_questions(
     note: str,
     *,
     answers: dict[str, Any] | None = None,
     observed_symptoms: list[str] | None = None,
+    modality: str = "text",
+    image_kind: str | None = None,
+    age_years: int | None = None,
+    temperature_c: float | None = None,
     limit: int = 5,
 ) -> dict:
     """Return the next highest-information questions for this presentation."""
-    answers = answers or {}
+    answers = {key: value for key, value in (answers or {}).items() if isinstance(value, str)}
     extracted = extract(note or "")
+    apply_interview_answers(extracted, answers)
     symptoms = set(extracted.symptoms)
     for item in observed_symptoms or []:
         if item in SYMPTOMS:
             symptoms.add(item)
 
-    candidates = [q for q in QUESTIONS if _matches(q, symptoms) and not _already_answered(answers.get(q.id))]
+    extracted.symptoms = sorted(symptoms)
+    flags = interview_safety_flags(extracted, answers, age_years, temperature_c)
+    bank = (*QUESTIONS, *_knowledge_questions(extracted)) if not flags else ()
+    image_questions = IMAGE_QUESTIONS.get(image_kind, set()) if modality == "image" else set()
+    candidates = [
+        q for q in bank
+        if (_matches(q, symptoms) or q.id in image_questions) and not _already_answered(answers.get(q.id))
+        and (q.id != "image_symptom_context" or modality == "image")
+        and (q.id != "duration" or extracted.duration_days is None)
+        and (q.id != "fever_temperature" or temperature_c is None)
+    ]
     # Safety gates first; then questions that distinguish the local febrile
     # differential. Stable ordering keeps the interview calm and testable.
     candidates.sort(key=lambda q: (-q.priority, q.id))
     selected = candidates[: max(1, min(limit, 8))]
+
+    # The generated tier fills whatever room the reviewed questions left. It
+    # is asked only about symptoms the lexicon can name, and it never
+    # displaces a reviewed question.
+    generated = []
+    if not flags and len(selected) < limit:
+        generated = [
+            q for q in generated_questions(extracted.symptoms)
+            if not _already_answered(answers.get(q["id"]))
+        ]
+        room = max(0, min(limit, 8) - len(selected))
+        generated = generated[:room]
+    else:
+        generated = []
+
     return {
         "symptoms_detected": sorted(symptoms),
+        "safety_flags": [flag["flag"] for flag in flags],
+        "modality": modality,
         "data_driven": True,
+        # Only the sources that actually contributed. A blank entry here
+        # would read as a missing basis rather than an unused one.
         "data_basis": [
             "SasthoSetu condition knowledge base",
-            "Bangla disease-symptom association augmentation",
-            "multilingual synthetic interview corpus",
+            *(
+                ["generated multilingual question corpus"] if generated else []
+            ),
         ],
         "questions": [
             {
@@ -105,11 +213,11 @@ def next_questions(
                 "options": list(q.options),
                 "priority": q.priority,
                 "disease_tags": list(q.disease_tags),
-                "question_basis": "symptom-triggered clinical feature from the project data layer",
+                "question_basis": "condition_knowledge_base" if q.id.startswith("symptom:") else "curated_interview",
             }
             for q in selected
-        ],
-        "complete_enough_for_triage": len(selected) == 0,
+        ] + generated,
+        "complete_enough_for_triage": len(selected) == 0 and not generated,
         "disclaimer_en": "These questions improve urgency and differential support; they do not confirm a diagnosis.",
         "disclaimer_bn": "এই প্রশ্নগুলো জরুরি মাত্রা ও সম্ভাব্য কারণ বুঝতে সাহায্য করে; নিশ্চিত রোগ নির্ণয় করে না।",
     }

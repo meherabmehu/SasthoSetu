@@ -309,7 +309,20 @@ SYMPTOMS = {
                "decreased appetite", "loss of appetite", "anorexia"],
         "specialty": "General Medicine", "level": 3,
     },
+    "constipation": {
+        # Enteric fever classically presents with constipation rather than
+        # diarrhoea, and the interview already asks about it. Before this
+        # entry the answer was extracted and then thrown away, because the
+        # lexicon had no identifier for it.
+        "bn": ["কোষ্ঠকাঠিন্য", "পায়খানা শক্ত", "পায়খানা হয় না",
+               "মলত্যাগে অসুবিধা", "কোষ্ঠকাঠিন্য হচ্ছে"],
+        "bl": ["kostho kathinno", "paykhana shokto", "kotha kathinno"],
+        "en": ["constipation", "cannot pass stool", "hard stool",
+               "difficulty passing stool", "infrequent bowel movement"],
+        "specialty": "Gastroenterology", "level": 1,
+    },
     "sweating": {
+        # Cold, clammy sweating alongside chest pain is a classic sign of a
         # Cold, clammy sweating alongside chest pain is a classic sign of a
         # heart attack, so it is kept distinct from night sweats.
         "bn": ["ঘামছি", "ঘেমে যাচ্ছি", "প্রচুর ঘাম হচ্ছে", "ঠান্ডা ঘাম",

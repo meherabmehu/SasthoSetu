@@ -24,7 +24,6 @@ from app.schemas.ai import (
 )
 from app.schemas.triage import TriageRequest
 from app.schemas.follow_up import FollowUpRequest
-from app.ai.follow_up import next_questions
 
 from app.ai.skin_service import (
     SkinModelError,
@@ -59,16 +58,16 @@ from app.modules.ai.service import (
 router = APIRouter()
 
 
-def _attach_follow_up(result: dict, *, modality: str, observed: list[str]) -> dict:
-    """Give every multimodal screen the same adaptive interview contract."""
-    result = dict(result)
-    result["follow_up"] = next_questions("", observed_symptoms=observed, limit=5)
-    result["follow_up"]["modality"] = modality
-    result["input_contract"] = {
-        "adaptive_follow_up": True,
-        "next_step": "answer_follow_up_before_interpreting_screen",
+def _attach_follow_up(result: dict, *, image_kind: str) -> dict:
+    interview = next_questions("", modality="image", image_kind=image_kind)
+    return {
+        **result,
+        "follow_up": {**interview, "image_kind": image_kind},
+        "input_contract": {
+            "adaptive_follow_up": True,
+            "next_step": "collect_reported_symptoms",
+        },
     }
-    return result
 
 
 @router.post(
@@ -85,14 +84,7 @@ def triage_follow_up(
     ``image`` can supply canonical observations. The modality is retained for
     auditability but never changes the safety rules.
     """
-    result = next_questions(
-        request.symptoms,
-        answers=request.answers,
-        observed_symptoms=request.observed_symptoms,
-        limit=request.limit,
-    )
-    result["modality"] = request.modality
-    return result
+    return next_questions(request.symptoms, **request.question_arguments())
 
 
 def _record_inference_failure(db, request, *, feature, version, status_code, age_years=None):
@@ -101,6 +93,64 @@ def _record_inference_failure(db, request, *, feature, version, status_code, age
         age_years=age_years,
         request_id=getattr(request.state, "request_id", None),
     )
+
+
+
+@router.post(
+    "/ai/voice/transcribe",
+    summary="Transcribe a symptom recording and return the transcript",
+)
+async def transcribe_voice(
+    request: Request,
+    audio: UploadFile = File(...),
+    age_years: int | None = Form(default=None),
+    current_user=Depends(get_current_user),
+):
+    """Turn a recorded symptom description into a transcript.
+
+    The recording is checked before transcription, and the transcript is
+    checked against the symptom lexicon afterwards. A recording that produces
+    nothing usable is refused with an explanation rather than passed into
+    triage as an empty presentation.
+
+    The audio is decoded in memory and discarded. It is never written to
+    disk and never stored against the patient.
+    """
+    from app.ai.voice import (
+        AudioRejected,
+        TranscriptionUnavailable,
+        transcribe,
+    )
+
+    payload = await audio.read()
+    try:
+        transcript, provenance = transcribe(payload)
+    except AudioRejected as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    except TranscriptionUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error)) from None
+
+    from app.ai.extraction import extract
+
+    entities = extract(transcript)
+    interview = next_questions(
+        transcript, modality="voice", age_years=age_years, limit=5
+    )
+
+    return {
+        "transcript": transcript,
+        "language": "bn",
+        "entities": entities.to_dict(),
+        "symptoms_detected": interview["symptoms_detected"],
+        "safety_flags": interview["safety_flags"],
+        "questions": interview["questions"],
+        "provenance": provenance,
+        "disclaimer": (
+            "This is a speech-to-text transcription of what was said. It is "
+            "not a diagnosis, and a clinician must confirm what the patient "
+            "actually reported."
+        ),
+    }
 
 
 @router.post("/ai/drug-check")
@@ -124,14 +174,15 @@ def triage_ml(
 ):
     started = time.perf_counter()
     try:
-        result = ml_triage_service(request.symptoms, age=request.age_years)
+        result = ml_triage_service(request.symptoms, age=request.age_years,
+                                   answers=request.answers, temperature_c=request.temperature_c)
     except Exception:
         _record_inference_failure(db, http_request, feature="triage", version="banglamed-triage-v1.1", status_code=500, age_years=request.age_years)
         raise
     record_event(
         db,
         feature="triage",
-        model_version=result.get("model_version", "banglamed-triage-v1.1"),
+        model_version=result.get("model_version", "banglamed-triage-v1.2"),
         outcome=str(result.get("severity_label", "unknown")),
         latency_ms=round((time.perf_counter() - started) * 1000, 2),
         low_confidence=bool(result.get("low_confidence")),
@@ -203,7 +254,7 @@ async def skin_check(
             age_years=age_years,
             request_id=getattr(http_request.state, "request_id", None) if http_request else None,
         )
-        return _attach_follow_up(result, modality="image", observed=["skin_rash", "itching"])
+        return _attach_follow_up(result, image_kind="skin")
     except SkinModelError as error:
         # A missing artifact is a setup step the operator has not run, not a
         # fault in the request.
@@ -256,7 +307,7 @@ async def xray_check(
             age_years=age_years,
             request_id=getattr(http_request.state, "request_id", None) if http_request else None,
         )
-        return _attach_follow_up(result, modality="image", observed=["cough", "shortness_of_breath"])
+        return _attach_follow_up(result, image_kind="xray")
     except XrayModelError as error:
         _record_inference_failure(db, http_request, feature="xray", version="sasthosetu-cxr-v1.0", status_code=503, age_years=age_years)
         raise HTTPException(status_code=503, detail=str(error)) from error
@@ -309,7 +360,7 @@ async def eye_check(
             age_years=age_years,
             request_id=getattr(http_request.state, "request_id", None) if http_request else None,
         )
-        return _attach_follow_up(result, modality="image", observed=["blurred_vision", "eye_pain"])
+        return _attach_follow_up(result, image_kind="eye")
     except EyeModelError as error:
         _record_inference_failure(db, http_request, feature="retina", version="sasthosetu-dr-v1.0", status_code=503, age_years=age_years)
         raise HTTPException(status_code=503, detail=str(error)) from error
@@ -360,7 +411,7 @@ async def oral_check(
             age_years=age_years,
             request_id=getattr(http_request.state, "request_id", None) if http_request else None,
         )
-        return _attach_follow_up(result, modality="image", observed=["sore_throat", "toothache"])
+        return _attach_follow_up(result, image_kind="oral")
     except OralModelError as error:
         _record_inference_failure(db, http_request, feature="oral", version="sasthosetu-oral-v1.0", status_code=503, age_years=age_years)
         raise HTTPException(status_code=503, detail=str(error)) from error
@@ -391,6 +442,9 @@ def ai_telemetry_summary(
 
 @router.get("/ai/data-sources/status")
 def ai_data_sources_status(current_user=Depends(get_current_user)):
+    from app.ai.ranking import ranker_status
+
+    rankers = ranker_status()
     return {
         "triage": {
             "status": "synthetic_and_external_vocab",
@@ -398,10 +452,30 @@ def ai_data_sources_status(current_user=Depends(get_current_user)):
             "replacement_required": "clinician-labelled Bangla corpus",
         },
         "condition_ranker": {
-            "status": "synthetic_multilingual_advisory_model",
+            "status": "synthetic_research_artifact",
             "conditions_covered": 41,
+            "runtime_enabled": rankers["condition_ranker"]["available"],
+            "runtime_role": (
+                "blended into the differential ordering; the deterministic "
+                "rules keep the majority weight"
+            ),
             "clinically_validated": False,
             "safety_authority": "deterministic_differential_and_red_flags",
+            **rankers["condition_ranker"],
+        },
+        "global_disease_ranker": {
+            "status": "synthetic_research_artifact",
+            "labels_in_source": 85,
+            "runtime_enabled": rankers["global_disease_ranker"]["available"],
+            "runtime_role": (
+                "separate discovery tier, never merged into the differential"
+            ),
+            "clinically_validated": False,
+            **rankers["global_disease_ranker"],
+        },
+        "follow_up": {
+            "runtime_basis": ["curated_interview", "condition_knowledge_base"],
+            "synthetic_question_corpus": "offline_research",
         },
         "surge": {
             "status": "synthetic_demo",

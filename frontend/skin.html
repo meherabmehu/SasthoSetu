@@ -194,7 +194,10 @@ function render(data) {
       <p class="tiny subtle mt-4">${escapeHtml(disclaimer)}</p>
     </div>
 
-    ${findDoctor}`;
+    ${findDoctor}
+    <a class="btn btn-secondary btn-block mt-4" href="triage.html?image=skin">${i18n.lang === 'bn'
+      ? 'উপসর্গ জানিয়ে পরবর্তী পদক্ষেপ দেখুন'
+      : 'Answer questions about your symptoms'}</a>`;
 
   resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }

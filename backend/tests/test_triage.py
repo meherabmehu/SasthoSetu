@@ -426,6 +426,54 @@ class TriageServiceTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIn("dizziness", extract(text).symptoms)
 
+    def test_a_negation_does_not_reach_into_the_previous_clause(self):
+        """A denial in one clause must not cancel a red flag in another.
+
+        "paresthesia and energy nai" reports one-sided numbness and denies
+        only the fatigue. Reading the denial across the clause boundary
+        dropped the numbness and the stroke red flag with it, so a note
+        describing a stroke was triaged as an ordinary tiredness.
+        """
+        from app.ai.extraction import extract
+
+        cases = {
+            "paresthesia and energy nai": "one_sided_numbness",
+            "seizure ar energy nai": "seizure",
+            "snake bite ar energy nai": "snake_bite",
+            "chest pain and no sweating": "chest_pain",
+        }
+        for text, symptom in cases.items():
+            with self.subTest(text=text):
+                self.assertIn(symptom, extract(text).symptoms)
+
+    def test_a_red_flag_survives_a_negation_elsewhere_in_the_note(self):
+        """The safety rule must still fire on the symptom that is present."""
+        from app.ai.extraction import extract
+        from app.ai.safety import check_red_flags
+
+        cases = {
+            "paresthesia and energy nai": "possible_stroke",
+            "seizure ar energy nai": "seizure",
+            "snake bite ar energy nai": "envenomation",
+        }
+        for text, flag in cases.items():
+            with self.subTest(text=text):
+                flags = [f["flag"] for f in check_red_flags(extract(text).symptoms, None)]
+                self.assertIn(flag, flags)
+
+    def test_a_negation_still_applies_inside_its_own_clause(self):
+        """Scoping the negation must not stop it negating anything."""
+        from app.ai.extraction import extract
+
+        for text in ("no fever but cough", "no fever, cough for 3 days",
+                     "fever nai, kashi ache", "jor nai", "cough nai"):
+            with self.subTest(text=text):
+                self.assertNotIn("fever", extract(text).symptoms)
+
+        result = extract("no fever, cough for 3 days")
+        self.assertIn("cough", result.symptoms)
+        self.assertIn("fever", result.negated_symptoms)
+
     def test_response_is_bilingual(self):
         result = run("বুকে ব্যথা, শ্বাস নিতে কষ্ট")
         self.assertTrue(result.advice_bn)

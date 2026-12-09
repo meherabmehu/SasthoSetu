@@ -1,0 +1,276 @@
+{
+  "role": "advisory_ranker",
+  "safety_authority": "deterministic_red_flags_and_differential",
+  "clinically_validated": false,
+  "training_data": "synthetic_multilingual_symptom_sets",
+  "partition_rows": {
+    "train": 28070,
+    "validation": 4108,
+    "test": 3822
+  },
+  "split_rule": "sha256 of the sorted symptom combination",
+  "conditions": 40,
+  "conditions_absent_from_training": [
+    "burn_injury"
+  ],
+  "symptom_features": 57,
+  "temperature": 1.0,
+  "validation_log_loss_at_temperature": 0.9869,
+  "test_macro_f1": 0.7739,
+  "test_log_loss_raw": 0.3628,
+  "test_log_loss_calibrated": 0.3628,
+  "per_condition": [
+    {
+      "condition": "acute_coronary_syndrome",
+      "support": 94,
+      "recall": 0.6915,
+      "expected_calibration_error": 0.1366,
+      "mean_confidence": 0.7394
+    },
+    {
+      "condition": "acute_gastroenteritis",
+      "support": 91,
+      "recall": 1.0,
+      "expected_calibration_error": 0.5759,
+      "mean_confidence": 0.4241
+    },
+    {
+      "condition": "anaemia",
+      "support": 16,
+      "recall": 0.0,
+      "expected_calibration_error": 0.0734,
+      "mean_confidence": 0.0734
+    },
+    {
+      "condition": "anxiety_disorder",
+      "support": 67,
+      "recall": 0.9552,
+      "expected_calibration_error": 0.3901,
+      "mean_confidence": 0.5711
+    },
+    {
+      "condition": "appendicitis",
+      "support": 6,
+      "recall": 0.1667,
+      "expected_calibration_error": 0.131,
+      "mean_confidence": 0.2598
+    },
+    {
+      "condition": "arthritis",
+      "support": 166,
+      "recall": 0.5843,
+      "expected_calibration_error": 0.1457,
+      "mean_confidence": 0.6659
+    },
+    {
+      "condition": "asthma_exacerbation",
+      "support": 109,
+      "recall": 0.9083,
+      "expected_calibration_error": 0.176,
+      "mean_confidence": 0.7795
+    },
+    {
+      "condition": "chikungunya",
+      "support": 111,
+      "recall": 0.5856,
+      "expected_calibration_error": 0.0865,
+      "mean_confidence": 0.4991
+    },
+    {
+      "condition": "cholera",
+      "support": 48,
+      "recall": 0.0,
+      "expected_calibration_error": 0.262,
+      "mean_confidence": 0.262
+    },
+    {
+      "condition": "common_cold",
+      "support": 24,
+      "recall": 0.9167,
+      "expected_calibration_error": 0.0658,
+      "mean_confidence": 0.8548
+    },
+    {
+      "condition": "dengue",
+      "support": 74,
+      "recall": 0.5541,
+      "expected_calibration_error": 0.1063,
+      "mean_confidence": 0.5872
+    },
+    {
+      "condition": "depression",
+      "support": 160,
+      "recall": 1.0,
+      "expected_calibration_error": 0.0021,
+      "mean_confidence": 0.9979
+    },
+    {
+      "condition": "diabetes",
+      "support": 112,
+      "recall": 1.0,
+      "expected_calibration_error": 0.0329,
+      "mean_confidence": 0.9671
+    },
+    {
+      "condition": "envenomation",
+      "support": 214,
+      "recall": 1.0,
+      "expected_calibration_error": 0.0041,
+      "mean_confidence": 0.9959
+    },
+    {
+      "condition": "heart_failure",
+      "support": 84,
+      "recall": 0.5119,
+      "expected_calibration_error": 0.0963,
+      "mean_confidence": 0.5905
+    },
+    {
+      "condition": "hepatitis",
+      "support": 50,
+      "recall": 1.0,
+      "expected_calibration_error": 0.025,
+      "mean_confidence": 0.975
+    },
+    {
+      "condition": "hypertensive_urgency",
+      "support": 51,
+      "recall": 0.4902,
+      "expected_calibration_error": 0.2218,
+      "mean_confidence": 0.6627
+    },
+    {
+      "condition": "influenza",
+      "support": 70,
+      "recall": 0.5714,
+      "expected_calibration_error": 0.1951,
+      "mean_confidence": 0.4988
+    },
+    {
+      "condition": "kidney_disease",
+      "support": 99,
+      "recall": 1.0,
+      "expected_calibration_error": 0.0393,
+      "mean_confidence": 0.9607
+    },
+    {
+      "condition": "malaria",
+      "support": 34,
+      "recall": 0.5,
+      "expected_calibration_error": 0.1253,
+      "mean_confidence": 0.538
+    },
+    {
+      "condition": "mechanical_back_pain",
+      "support": 200,
+      "recall": 1.0,
+      "expected_calibration_error": 0.7049,
+      "mean_confidence": 0.2951
+    },
+    {
+      "condition": "meningitis",
+      "support": 51,
+      "recall": 1.0,
+      "expected_calibration_error": 0.0256,
+      "mean_confidence": 0.9744
+    },
+    {
+      "condition": "migraine",
+      "support": 31,
+      "recall": 1.0,
+      "expected_calibration_error": 0.5308,
+      "mean_confidence": 0.4692
+    },
+    {
+      "condition": "otitis_media",
+      "support": 468,
+      "recall": 1.0,
+      "expected_calibration_error": 0.0667,
+      "mean_confidence": 0.9333
+    },
+    {
+      "condition": "peptic_ulcer",
+      "support": 104,
+      "recall": 1.0,
+      "expected_calibration_error": 0.1756,
+      "mean_confidence": 0.8244
+    },
+    {
+      "condition": "pharyngitis",
+      "support": 281,
+      "recall": 1.0,
+      "expected_calibration_error": 0.0281,
+      "mean_confidence": 0.9719
+    },
+    {
+      "condition": "pneumonia",
+      "support": 79,
+      "recall": 0.8861,
+      "expected_calibration_error": 0.205,
+      "mean_confidence": 0.7116
+    },
+    {
+      "condition": "possible_pregnancy",
+      "support": 311,
+      "recall": 1.0,
+      "expected_calibration_error": 0.0003,
+      "mean_confidence": 0.9997
+    },
+    {
+      "condition": "skin_infection",
+      "support": 116,
+      "recall": 1.0,
+      "expected_calibration_error": 0.1899,
+      "mean_confidence": 0.8101
+    },
+    {
+      "condition": "stroke",
+      "support": 96,
+      "recall": 0.8854,
+      "expected_calibration_error": 0.0532,
+      "mean_confidence": 0.8633
+    },
+    {
+      "condition": "tension_headache",
+      "support": 51,
+      "recall": 0.8824,
+      "expected_calibration_error": 0.4099,
+      "mean_confidence": 0.4932
+    },
+    {
+      "condition": "trauma",
+      "support": 90,
+      "recall": 1.0,
+      "expected_calibration_error": 0.0067,
+      "mean_confidence": 0.9933
+    },
+    {
+      "condition": "tuberculosis",
+      "support": 51,
+      "recall": 0.6863,
+      "expected_calibration_error": 0.1419,
+      "mean_confidence": 0.8157
+    },
+    {
+      "condition": "typhoid",
+      "support": 102,
+      "recall": 0.4608,
+      "expected_calibration_error": 0.1867,
+      "mean_confidence": 0.5312
+    },
+    {
+      "condition": "upper_gi_bleed",
+      "support": 69,
+      "recall": 0.6522,
+      "expected_calibration_error": 0.128,
+      "mean_confidence": 0.739
+    },
+    {
+      "condition": "urinary_tract_infection",
+      "support": 42,
+      "recall": 1.0,
+      "expected_calibration_error": 0.0004,
+      "mean_confidence": 0.9996
+    }
+  ]
+}

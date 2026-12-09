@@ -26,6 +26,7 @@ from typing import Optional
 
 from .conditions import CONDITIONS, SEASONAL_PRIOR
 from .lexicon_symptoms import SYMPTOMS
+from .ranking import rank_conditions
 
 # Below this share of the top score a candidate is dropped, unless it is a
 # red-flag condition.
@@ -224,6 +225,29 @@ def differential(
         )
     return output
 
+def differential_with_provenance(
+    symptoms: list[str],
+    duration_days: Optional[int] = None,
+    age: Optional[int] = None,
+    now: Optional[datetime] = None,
+) -> tuple[list[dict], dict]:
+    """The differential, with the learned ranker's contribution described.
+
+    The deterministic ranking is computed first and unchanged. The learned
+    ranker is then allowed to reorder the candidates it already contains: it
+    can promote a condition the rules found, but it cannot introduce one the
+    rules did not consider, and it cannot move a red flag out of its
+    time-critical position.
+
+    The second element of the returned pair says what the learned layer did,
+    so a clinician can tell a rule-derived ranking from a model-assisted one.
+    """
+    candidates = differential(symptoms, duration_days, age, now)
+    if not candidates:
+        return candidates, {"model_used": False}
+
+    ordered, provenance = rank_conditions(candidates, symptoms)
+    return ordered, provenance
 
 def recommended_specialty(results: list[dict]) -> Optional[str]:
     """Specialty to route to.

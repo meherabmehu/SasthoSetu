@@ -68,7 +68,8 @@ def create_triage_session_service(
     """Run triage and persist the assessment."""
     if engine == "ml":
         try:
-            raw = ml_triage(payload.symptoms, age=payload.age_years)
+            raw = ml_triage(payload.symptoms, age=payload.age_years,
+                            answers=payload.answers, temperature_c=payload.temperature_c)
         except FileNotFoundError:
             raise HTTPException(
                 status_code=503,

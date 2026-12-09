@@ -1,7 +1,72 @@
 {
+  "role": "discovery_only",
+  "clinically_validated": false,
+  "synthetic": true,
   "diseases": 85,
   "rows": 42500,
-  "macro_f1": 0.7905,
-  "role": "discovery_only",
-  "synthetic": true
+  "partition_rows": {
+    "train": 34085,
+    "validation": 4306,
+    "test": 4109
+  },
+  "split_rule": "sha256 of the sorted symptom combination",
+  "temperature": 0.75,
+  "validation_log_loss_at_temperature": 1.0847,
+  "macro_f1": 0.815,
+  "hard_negatives": {
+    "rows": 2000,
+    "top1_accuracy": 0.8255,
+    "confusion_examples": [
+      {
+        "text": "শরীর_ব্যথা",
+        "expected": "ফাঙ্গাস",
+        "predicted": "জলবসন্ত"
+      },
+      {
+        "text": "শরীর_ব্যথা",
+        "expected": "ফাঙ্গাস",
+        "predicted": "জলবসন্ত"
+      },
+      {
+        "text": "শরীর_ব্যথা",
+        "expected": "ফাঙ্গাস",
+        "predicted": "জলবসন্ত"
+      },
+      {
+        "text": "shrir_b্yথa",
+        "expected": "ফাঙ্গাস",
+        "predicted": "ম্যালেরিয়া"
+      },
+      {
+        "text": "শরীর_ব্যথা",
+        "expected": "ফাঙ্গাস",
+        "predicted": "জলবসন্ত"
+      },
+      {
+        "text": "শরীর_ব্যথা",
+        "expected": "ফাঙ্গাস",
+        "predicted": "জলবসন্ত"
+      },
+      {
+        "text": "শরীর_ব্যথা",
+        "expected": "ফাঙ্গাস",
+        "predicted": "জলবসন্ত"
+      },
+      {
+        "text": "শরীর_ব্যথা",
+        "expected": "ফাঙ্গাস",
+        "predicted": "জলবসন্ত"
+      },
+      {
+        "text": "শরীর_ব্যথা",
+        "expected": "ফাঙ্গাস",
+        "predicted": "জলবসন্ত"
+      },
+      {
+        "text": "shrir_b্yথa",
+        "expected": "ফাঙ্গাস",
+        "predicted": "ম্যালেরিয়া"
+      }
+    ]
+  }
 }

@@ -1,16 +1,16 @@
 {
   "selected_model": "logreg",
   "validation_macro_f1": {
-    "logreg": 0.9277,
-    "linearsvc": 0.7703,
-    "random_forest": 0.7197
+    "logreg": 0.9465,
+    "linearsvc": 0.9045,
+    "random_forest": 0.7102
   },
-  "test_macro_f1": 0.8788,
-  "test_accuracy": 0.8963,
-  "level5_recall": 0.9816,
-  "severe_band_errors": 1,
-  "under_triage_count": 155,
-  "test_size": 3000,
+  "test_macro_f1": 0.9435,
+  "test_accuracy": 0.9301,
+  "level5_recall": 1.0,
+  "severe_band_errors": 0,
+  "under_triage_count": 112,
+  "test_size": 2490,
   "labels": [
     1,
     2,
