@@ -25,6 +25,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import sklearn
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -55,6 +56,17 @@ from app.ai.features import clinical_feature_matrix, text_column  # noqa: E402
 SEED = 42
 DATA = ROOT / "data" / "triage" / "symptom_triage_dataset.csv"
 ART = ROOT / "backend" / "app" / "ai" / "artifacts"
+
+
+def verify_training_version() -> None:
+    requirements = (ROOT / "backend" / "requirements.txt").read_text(encoding="utf-8")
+    pin = next(line.split("==", 1)[1].strip() for line in requirements.splitlines()
+               if line.startswith("scikit-learn=="))
+    if sklearn.__version__ != pin:
+        raise SystemExit(
+            f"Deployment uses scikit-learn {pin}, but the training environment uses "
+            f"{sklearn.__version__}. Install backend/requirements.txt before training."
+        )
 
 
 def _tfidf(analyzer: str, ngram_range: tuple, min_df: int) -> Pipeline:
@@ -111,6 +123,7 @@ CANDIDATES = {
 
 
 def main() -> None:
+    verify_training_version()
     if not DATA.exists():
         raise SystemExit(
             f"missing {DATA} - run ml/generate_triage_dataset.py first"

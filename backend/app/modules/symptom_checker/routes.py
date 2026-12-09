@@ -31,12 +31,7 @@ def public_triage_follow_up(
     request: FollowUpRequest,
     current_user=Depends(get_current_user),
 ):
-    return next_questions(
-        request.symptoms,
-        answers=request.answers,
-        observed_symptoms=request.observed_symptoms,
-        limit=request.limit,
-    )
+    return next_questions(request.symptoms, **request.question_arguments())
 
 
 @router.post(

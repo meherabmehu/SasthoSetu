@@ -37,11 +37,20 @@ DISTRIBUTION = {
     "dotenv": "python-dotenv",
     "multipart": "python-multipart",
     "psycopg2": "psycopg2-binary",
+    "sentry_sdk": "sentry-sdk[fastapi]",
     "sqlalchemy": "SQLAlchemy",
     "yaml": "PyYAML",
 }
 
 STDLIB_OR_LOCAL = {"app", "__future__"}
+
+# Imported inside a guarded try/except, so the application runs without them
+# and says so to the caller. ``av`` decodes compressed audio containers and
+# ``faster_whisper`` runs the local speech model. Both are large native wheels
+# that a serverless bundle should not carry: the endpoint answers with a clear
+# message and points the patient at typing instead. A deployment that wants
+# them installs them alongside the pinned requirements.
+OPTIONAL_RUNTIME_IMPORTS = {"av", "faster_whisper"}
 
 
 def parse(path: Path) -> dict[str, str]:
@@ -104,7 +113,11 @@ class DeploymentManifestTests(unittest.TestCase):
 
         import sys
         for name in sorted(imported):
-            if name in STDLIB_OR_LOCAL or name in sys.stdlib_module_names:
+            if (
+                name in STDLIB_OR_LOCAL
+                or name in sys.stdlib_module_names
+                or name in OPTIONAL_RUNTIME_IMPORTS
+            ):
                 continue
             distribution = DISTRIBUTION.get(name, name).lower()
             with self.subTest(module=name):
@@ -123,6 +136,8 @@ class DeploymentManifestTests(unittest.TestCase):
             "dermnet_model.joblib", "chest_xray_model.joblib", "tb_model.joblib",
             "pad_model.joblib", "mpox_model.joblib", "msld_model.joblib",
             "dr_model.joblib", "oral_model.joblib",
+            "condition_ranker.joblib", "global_disease_ranker.joblib",
+            "global_question_dataset.csv",
         ):
             with self.subTest(artifact=name):
                 path = ARTIFACTS / name

@@ -20,9 +20,9 @@ def drug_check_service(drugs: list[str]):
         )
 
 
-def ml_triage_service(notes: str, age: int | None = None):
+def ml_triage_service(notes: str, age: int | None = None, *, answers=None, temperature_c=None):
     try:
-        return run_ml_triage(notes, age=age)
+        return run_ml_triage(notes, age=age, answers=answers, temperature_c=temperature_c)
     except FileNotFoundError:
         raise HTTPException(
             status_code=503,

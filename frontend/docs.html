@@ -25,6 +25,7 @@
   </main><footer class="footer"><div class="wrap">SasthoSetu · Live product documentation · <a href="/api-docs">API reference</a> · Last live refresh <span id="updated">loading</span></div></footer>
   <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Documentation search"><div class="modal-box"><button class="close" id="close">Close</button><h2>Search documentation</h2><p>Use the search box above to filter sections in this live document.</p></div></div>
   <script type="module">
+    document.querySelectorAll('.flow[aria-label]').forEach(flow => { flow.tabIndex = 0; });
     import { API_BASE, api, session } from './assets/js/api.js';
     const $ = id => document.getElementById(id); let state;
     const local = value => value ? new Date(value).toISOString().slice(0,16) : '';

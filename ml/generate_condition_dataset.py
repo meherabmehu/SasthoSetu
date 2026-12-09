@@ -5,6 +5,7 @@ are composed from the supporting and excluding symptoms already used by the
 transparent differential engine, so the corpus cannot drift from runtime
 vocabulary. It is synthetic development data, not clinical evidence.
 """
+
 from __future__ import annotations
 
 import csv
@@ -21,12 +22,24 @@ OUT = ROOT / "data" / "triage" / "condition_multilingual_dataset.csv"
 SEED = 20261209
 ROWS_PER_CONDITION = 900
 LANGS = ("bn", "bl", "en", "mixed")
-CONNECTORS = {"bn": [" ও ", " সাথে ", ", "], "bl": [" ar ", " sathe ", ", "], "en": [" and ", " with ", ", "]}
-FILLERS = {"bn": ["আমার", "দয়া করে বলুন", "হঠাৎ করে"], "bl": ["amar", "please bolen", "hotat kore"], "en": ["I have", "please help", "it started with"]}
+CONNECTORS = {
+    "bn": [" ও ", " সাথে ", ", "],
+    "bl": [" ar ", " sathe ", ", "],
+    "en": [" and ", " with ", ", "],
+}
+FILLERS = {
+    "bn": ["আমার", "দয়া করে বলুন", "হঠাৎ করে"],
+    "bl": ["amar", "please bolen", "hotat kore"],
+    "en": ["I have", "please help", "it started with"],
+}
 
 
 def surface(rng: random.Random, symptom: str, lang: str) -> str:
-    forms = SYMPTOMS.get(symptom, {}).get(lang) or SYMPTOMS.get(symptom, {}).get("en") or [symptom.replace("_", " ")]
+    forms = (
+        SYMPTOMS.get(symptom, {}).get(lang)
+        or SYMPTOMS.get(symptom, {}).get("en")
+        or [symptom.replace("_", " ")]
+    )
     return rng.choice(forms)
 
 
@@ -61,25 +74,30 @@ def main() -> None:
             continue
         excluding = [s for s in (entry.get("excluding") or []) if s in SYMPTOMS]
         for _ in range(ROWS_PER_CONDITION):
-            lang = rng.choices(LANGS, weights=[.40, .25, .20, .15])[0]
+            lang = rng.choices(LANGS, weights=[0.40, 0.25, 0.20, 0.15])[0]
             count = min(len(available), rng.randint(1, min(4, len(available))))
             symptoms = rng.sample(available, count)
             # A small amount of contradiction teaches the model that common
             # symptoms are not sufficient on their own.
-            if excluding and rng.random() < .12:
+            if excluding and rng.random() < 0.12:
                 symptoms.append(rng.choice(excluding))
-            rows.append({
-                "text": make_text(rng, symptoms, lang),
-                "language": lang,
-                "condition": condition,
-                "symptoms": "|".join(dict.fromkeys(symptoms)),
-                "split": "train" if len(rows) % 10 < 8 else ("val" if len(rows) % 10 == 8 else "test"),
-            })
+            rows.append(
+                {
+                    "text": make_text(rng, symptoms, lang),
+                    "language": lang,
+                    "condition": condition,
+                    "symptoms": "|".join(dict.fromkeys(symptoms)),
+                    "split": "train"
+                    if len(rows) % 10 < 8
+                    else ("val" if len(rows) % 10 == 8 else "test"),
+                }
+            )
     rng.shuffle(rows)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=rows[0].keys())
-        writer.writeheader(); writer.writerows(rows)
+        writer.writeheader()
+        writer.writerows(rows)
     print(f"conditions={len({r['condition'] for r in rows})} rows={len(rows)} -> {OUT}")
 
 

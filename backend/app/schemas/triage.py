@@ -1,7 +1,12 @@
 from enum import Enum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
+
+InterviewAnswers = Annotated[
+    dict[Annotated[str, Field(max_length=80)], Annotated[str, Field(max_length=200)]],
+    Field(max_length=100),
+]
 
 
 # Clinical thermometers in Bangladesh are overwhelmingly marked in
@@ -46,6 +51,7 @@ class TriageLevel(str, Enum):
 
 
 class TriageRequest(BaseModel):
+    answers: InterviewAnswers = Field(default_factory=dict)
     symptoms: str = Field(min_length=3, max_length=2000)
     language: Literal["auto", "bn", "en"] = "auto"
     age_years: int | None = Field(default=None, ge=0, le=120)

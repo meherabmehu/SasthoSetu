@@ -1,0 +1,34 @@
+file,presentation,text,language,severity_level,voice,gender,accent,rate_percent,duration_seconds,synthetic,synthetic_voice,human_speech,sha256
+audio/chest_pain_dyspnea_00.wav,chest_pain_dyspnea,বুকে ব্যথা হচ্ছে আর শ্বাস নিতে কষ্ট হচ্ছে,bn,5,bn-BD-PradeepNeural,male,bn_bd,-5%,3.624,true,true,false,017e27ee2a7662219ec9ab3fa0ff85fff832f2a8593d6da6ee66fdc3db37e811
+audio/chest_pain_dyspnea_01.wav,chest_pain_dyspnea,buke betha hocche ar shash nite koshto hocche,bl,5,bn-IN-TanishaaNeural,female,bn_in,-10%,4.008,true,true,false,135b15f0a6427ead38a5b011f16aa3f3f12d40def2f1412681f861fad5c831a1
+audio/chest_pain_dyspnea_02.wav,chest_pain_dyspnea,আমার বুকে তীব্র ব্যথা আর নিঃশ্বাস নিতে পারছি না,bn,5,bn-BD-PradeepNeural,male,bn_bd,-9%,3.912,true,true,false,0468c8373cbdaa3dadd8e7e26b835d511dba4a720e523bcc84ea6beb90fa9043
+audio/seizure_00.wav,seizure,খিঁচুনি হচ্ছে,bn,5,bn-BD-NabanitaNeural,female,bn_bd,-2%,1.896,true,true,false,329c51455a9f4f97e5787d4cfc9941f7f9937a910f27a0dc51a0dd776df50e54
+audio/seizure_01.wav,seizure,khichuni hocche,bl,5,bn-IN-BashkarNeural,male,bn_in,-5%,1.968,true,true,false,f549764016ad4553d4f49834d7ef9301a5150ecb3882f37164d14a0c25d329d1
+audio/seizure_02.wav,seizure,হঠাৎ খিঁচুনি শুরু হয়ে গেছে,bn,5,bn-IN-TanishaaNeural,female,bn_in,+11%,2.664,true,true,false,8c27a8b3889f14be5a4858d97843d1409aceef387547ba0990de4ce6ae7ba0be
+audio/severe_bleeding_00.wav,severe_bleeding,রক্ত বমি হচ্ছে,bn,5,bn-IN-TanishaaNeural,female,bn_in,+8%,1.944,true,true,false,7a4db57c447f4afea02d033bcfea6b7c0f36776a31dd3f2dc80bba96d307b1a5
+audio/severe_bleeding_01.wav,severe_bleeding,rokto bomi hocche,bl,5,bn-BD-NabanitaNeural,female,bn_bd,+2%,2.04,true,true,false,26f9dfa7bcfbdaf11de3ebcfb2a718f94f00edd38823d56bd64977bfb44dd700
+audio/severe_bleeding_02.wav,severe_bleeding,নাক দিয়ে রক্ত পড়ছে অনেক,bn,5,bn-BD-PradeepNeural,male,bn_bd,-1%,2.592,true,true,false,5709b04026e82bc3f3a267e7fadbacf93b2c93695dca10ab1f493c6458e91658
+audio/snake_bite_00.wav,snake_bite,সাপে কামড়েছে,bn,5,bn-IN-BashkarNeural,male,bn_in,+3%,2.04,true,true,false,70f0a1486c277a9ef8d4932f0de7e82f6fb2b96469848a8de623f85cfaa0da3e
+audio/snake_bite_01.wav,snake_bite,shape kamoreche,bl,5,bn-IN-TanishaaNeural,female,bn_in,+8%,1.872,true,true,false,f7168417c1c53b7eaddc2b2d21a4e75bda36c272aa9cee01ff217338501285e9
+audio/snake_bite_02.wav,snake_bite,পায়ে সাপে কামড় পড়েছে,bn,5,bn-IN-BashkarNeural,male,bn_in,+5%,2.472,true,true,false,a8e60f5fede1a1aac9d6ea3503ee517d36c9ec9a18119309b026de1c8ccaaced
+audio/infant_fever_00.wav,infant_fever,শিশুর খুব জ্বর হচ্ছে,bn,5,bn-IN-BashkarNeural,male,bn_in,+11%,2.232,true,true,false,cd8c4e3cda46ccdedb1b962f9ee0709ee98eabf9786c186fa000cc4b22c3444d
+audio/infant_fever_01.wav,infant_fever,shishur khub jor hocche,bl,5,bn-BD-NabanitaNeural,female,bn_bd,+6%,2.16,true,true,false,673a80169a880eec1abb39aa7ef45251ec361098f6baebc4f92fdb2142f1c265
+audio/infant_fever_02.wav,infant_fever,শিশুর খুব জ্বর হচ্ছে,bn,5,bn-BD-NabanitaNeural,female,bn_bd,-5%,2.448,true,true,false,ea85a9a28bcf2e908ab3d36ac3afe2373ba58375e71af158a7a8beafa2f55205
+audio/high_fever_dengue_00.wav,high_fever_dengue,তিন দিন ধরে তীব্র জ্বর আর শরীর ব্যথা,bn,4,bn-IN-BashkarNeural,male,bn_in,-9%,3.768,true,true,false,7779b478b5478324d706f717398cbe86004fb1201a2aee40e5dea0f5c3c60917
+audio/high_fever_dengue_01.wav,high_fever_dengue,tin din dhore tibro jor ar shoir betha,bl,4,bn-BD-PradeepNeural,male,bn_bd,-4%,3.048,true,true,false,2f3e3470f8f2acb92a48ac22154367a94bc1eff37a9bfc778fba56307dca8846
+audio/high_fever_dengue_02.wav,high_fever_dengue,জ্বরের সাথে প্রচণ্ড শরীর ব্যথা আর মাথা ব্যথা,bn,4,bn-IN-BashkarNeural,male,bn_in,+9%,3.6,true,true,false,937aa7c3947a8fc6c4013c8f30a7508d5761ad5c8fdab9d7c603b44dd96c787e
+audio/cough_week_00.wav,cough_week,এক সপ্তাহ ধরে কাশি আর জ্বর,bn,3,bn-IN-BashkarNeural,male,bn_in,+8%,2.736,true,true,false,f43c87d528beaa29407e906f4b193f67a840141985246750363fa2d4e6992e07
+audio/cough_week_01.wav,cough_week,ek shoptaho dhore kashi ar jor,bl,3,bn-BD-PradeepNeural,male,bn_bd,-7%,3.048,true,true,false,47eeffc53a8715883f3ede5c0bfc774fb059c5b1e44242d32d76e1a2a2663fe7
+audio/cough_week_02.wav,cough_week,কাশির সাথে কফ আর রাতে ঘাম হয়,bn,3,bn-IN-TanishaaNeural,female,bn_in,+2%,3.192,true,true,false,8cb1864b659e409df4059d7473b5438d80b2da13477a391c342334c70eac7662
+audio/diarrhoea_00.wav,diarrhoea,দুই দিন ধরে পাতলা পায়খানা,bn,3,bn-IN-TanishaaNeural,female,bn_in,-9%,3.216,true,true,false,9aeaa14cd45266810730b74c4912084c64a1c59b983367c91a880b847f1f8020
+audio/diarrhoea_01.wav,diarrhoea,dui din dhore patla paykhana,bl,3,bn-BD-NabanitaNeural,female,bn_bd,+10%,2.352,true,true,false,0ffb30521b829de706f027d20907f253d6c0eca53c0db84b0a89bdc791f75738
+audio/diarrhoea_02.wav,diarrhoea,বারবার পাতলা পায়খানা হচ্ছে আর পেট ব্যথা,bn,3,bn-BD-PradeepNeural,male,bn_bd,+1%,3.312,true,true,false,39cdf3ec2fe0dfdf0761974013542d196266cea7b8a890d3a25c026237ee9975
+audio/burning_urination_00.wav,burning_urination,প্রস্রাব করতে জ্বালা করে,bn,2,bn-BD-PradeepNeural,male,bn_bd,+2%,2.352,true,true,false,6bd2b0d25705c70aacb250e8a1ff223be6e671381c390bad1cd3b801ca1ca8f5
+audio/burning_urination_01.wav,burning_urination,prosrab korte jala kore,bl,2,bn-IN-TanishaaNeural,female,bn_in,-10%,2.928,true,true,false,2f49108aa53deaf894bedd6d60529a64dd3d8deeeaf27bdfba434e2b7531e664
+audio/burning_urination_02.wav,burning_urination,মুত্রনালীতে জ্বালা আর বারবার প্রস্রাব,bn,2,bn-BD-PradeepNeural,male,bn_bd,+5%,2.88,true,true,false,fbe1ad6c56ce1248908518e370fdb1fcd1f39cf713bd28cdae0cc3522732ef20
+audio/mild_headache_00.wav,mild_headache,হালকা মাথাব্যথা,bn,1,bn-BD-NabanitaNeural,female,bn_bd,-5%,2.232,true,true,false,078100ff511911054c636697d71d35f5717c8abf435406b2c514157ddaadc0eb
+audio/mild_headache_01.wav,mild_headache,halka matha betha,bl,1,bn-BD-NabanitaNeural,female,bn_bd,+9%,1.872,true,true,false,ca089d272883a17b9baad9748caf52cf8e7f93ec83d8d184177d4ed79e141d4e
+audio/mild_headache_02.wav,mild_headache,একটু মাথা ব্যথা আছে,bn,1,bn-IN-BashkarNeural,male,bn_in,-7%,2.544,true,true,false,bfec06ca21ed4da6388ee849af2ca679f9beae5730be2c487b6d7d2a6f0287cd
+audio/mild_cough_00.wav,mild_cough,হালকা কাশি হচ্ছে,bn,1,bn-IN-BashkarNeural,male,bn_in,+5%,2.136,true,true,false,434e66d67a3cf0d9140644c3a7cc1fbfbf800773f7ebe1e37c5db0de791306d0
+audio/mild_cough_01.wav,mild_cough,halka kashi hocche,bl,1,bn-IN-TanishaaNeural,female,bn_in,-6%,2.304,true,true,false,0114af11f22d6f2383f64c51fbe613f0fdd07787532182737d90a6fe2335064d
+audio/mild_cough_02.wav,mild_cough,হালকা কাশি হচ্ছে,bn,1,bn-BD-PradeepNeural,male,bn_bd,-12%,2.472,true,true,false,21f691e54f8504854e65a28f95465c2784755824db334d93b97e548730af643c

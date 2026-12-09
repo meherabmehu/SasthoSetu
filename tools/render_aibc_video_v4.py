@@ -12,8 +12,8 @@ OUT = ROOT / "artifacts" / "aibc-video"
 ASSET = ROOT / "frontend" / "assets" / "images" / "aibc-video"
 SCREEN = OUT / "screens"
 LIVE_DIR = OUT / "live-demo-recording"
-FINAL = OUT / "SasthoSetu_AIBC_2026_180s_sync.mp4"
-TEMP_FINAL = OUT / "SasthoSetu_AIBC_2026_180s_sync.rendering.mp4"
+FINAL = Path(os.environ.get("AIBC_FINAL_VIDEO", OUT / "SasthoSetu_AIBC_2026_180s_sync.mp4"))
+TEMP_FINAL = FINAL.with_name(FINAL.stem + ".rendering.mp4")
 
 SECTIONS = [
     "In Bangladesh, a family can face chest pain, fever, or breathing difficulty far from care. Flooded travel routes, low bandwidth and language barriers make the first decision difficult. Our users are patients and families, especially outside urban centres. They do not need an autonomous diagnosis. They need a safe next step: self-care, clinician contact, or emergency help. A delayed first decision can turn uncertainty into risk.",
@@ -62,8 +62,14 @@ def main() -> None:
         for index, duration in enumerate(durations)
     ) + ";" + "".join(f"[a{index}]" for index in range(6)) + "concat=n=6:v=0:a=1[a]"
 
+    scenario_mode = os.environ.get("AIBC_SCENARIO_MODE", "cartoon")
+    scenario_visuals = (
+        [OUT / "motion" / "real-problem.webm", OUT / "motion" / "real-solution.webm"]
+        if scenario_mode == "real" else
+        [OUT / "motion" / "cartoon-problem-v5.webm", OUT / "motion" / "cartoon-solution-v5.webm"]
+    )
     visuals = [
-        OUT / "motion" / "cartoon-problem-v5.webm", OUT / "motion" / "cartoon-solution-v5.webm",
+        *scenario_visuals,
         OUT / "motion" / "ai-native-stable.webm", OUT / "motion" / "future-impact.webm",
     ]
     nav_audit = LIVE_DIR / "nav-audit.png"

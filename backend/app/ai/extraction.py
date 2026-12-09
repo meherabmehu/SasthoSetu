@@ -29,7 +29,12 @@ from .lexicon import BN_DIGITS, BN_NUM_WORDS, QUALIFIERS, SYMPTOMS
 # --------------------------------------------------------------------------
 # Normalisation
 # --------------------------------------------------------------------------
-_PUNCT_RE = re.compile(r"[,;:!?\u0964\u2018\u2019\"'()\[\]{}]")  # \u0964 = দাঁড়ি
+_PUNCT_RE = re.compile(r"[;:!?\u2018\u2019\"'()\[\]{}]")  # \u0964 = দাঁড়ি
+# A comma separates clauses. It is kept as a marker rather than deleted,
+# because a negation applies to its own clause and the comma is where that
+# clause ends: "no fever, cough for 3 days" denies the fever and keeps the
+# cough. The Bangla danda does the same job.
+_COMMA_RE = re.compile(r"[,।]")
 
 
 def normalize(text: str) -> str:
@@ -37,6 +42,7 @@ def normalize(text: str) -> str:
     text = unicodedata.normalize("NFC", text or "")
     text = "".join(BN_DIGITS.get(ch, ch) for ch in text)
     text = text.lower()
+    text = _COMMA_RE.sub(" , ", text)
     text = _PUNCT_RE.sub(" ", text)
     text = re.sub(r"\s+", " ", text).strip()
     return text
@@ -67,6 +73,18 @@ _SURFACE_INDEX = _build_surface_index()
 _NEG_AFTER = ["নেই", "নাই", "হয়নি", "হয় নি", "nei", "nai",
               "না", "হচ্ছে না", "হচ্ছেনা", "হয় না", "hocche na", "hoy na"]
 _NEG_BEFORE = ["no", "not", "without", "denies", "na"]
+
+# A negation belongs to the clause it sits in. Without this boundary,
+# "paresthesia and energy nai" negates the numbness as well, and the stroke
+# red flag disappears from a note that reports it. The separators are the ones
+# patients actually join complaints with, so "chest pain and no sweating"
+# keeps the chest pain and negates only the sweating.
+_CLAUSE_SEPARATORS = [
+    ",", ".", ";", "!", "?", "।",
+    " and ", " ar ", " but ", " kintu ",
+    " এবং ", " আর ", " কিন্তু ",
+    " ebong ", " ki ",
+]
 
 # Phrases where a negation token intensifies rather than negates the symptom.
 # "bleeding will not stop" is more severe, not absent - treating it as a
@@ -124,10 +142,27 @@ class ExtractionResult:
         }
 
 
+def _clause_bounds(norm: str, start: int, end: int) -> tuple[int, int]:
+    """The span of the clause that contains the symptom at [start:end)."""
+    left = 0
+    right = len(norm)
+
+    for separator in _CLAUSE_SEPARATORS:
+        index = norm.rfind(separator, 0, start)
+        if index > left:
+            left = index + len(separator)
+        index = norm.find(separator, end)
+        if index != -1 and index < right:
+            right = index
+
+    return left, right
+
+
 def _is_negated(norm: str, start: int, end: int) -> bool:
     """Decide whether the symptom span at [start:end) is negated."""
-    after = norm[end: end + 18]
-    before = norm[max(0, start - 22): start]
+    clause_start, clause_end = _clause_bounds(norm, start, end)
+    after = norm[end:clause_end]
+    before = norm[clause_start:start]
 
     context = (before + " " + norm[start:end] + " " + after).strip()
     if any(phrase in context for phrase in _NEG_EXEMPT):
@@ -137,8 +172,11 @@ def _is_negated(norm: str, start: int, end: int) -> bool:
         return True
 
     before_tokens = before.split()
-    if before_tokens and before_tokens[-3:]:
-        if any(tok in _NEG_BEFORE for tok in before_tokens[-3:]):
+    if before_tokens:
+        # Only the tokens immediately before the symptom, inside the same
+        # clause. Looking further back reaches into the previous clause and
+        # cancels a symptom the patient is actually reporting.
+        if any(tok in _NEG_BEFORE for tok in before_tokens[-2:]):
             return True
     return False
 

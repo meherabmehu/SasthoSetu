@@ -6,8 +6,10 @@ must uphold, not on exact probabilities, so retraining does not make them
 brittle. Tests that need a trained artifact skip cleanly when the artifact has
 not been built, which keeps a fresh clone runnable before the pipeline runs.
 """
+import csv
 import json
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,6 +26,9 @@ from app.ai.safety import apply_safety_override, check_red_flags  # noqa: E402
 ARTIFACTS = Path(__file__).resolve().parents[1] / "app" / "ai" / "artifacts"
 MODEL_FILE = ARTIFACTS / "triage_model.joblib"
 METRICS_FILE = ARTIFACTS / "triage_metrics.json"
+CORPUS_FILE = (
+    Path(__file__).resolve().parents[2] / "data" / "triage" / "symptom_triage_dataset.csv"
+)
 
 # Quality gates. A retrain that regresses past these should fail the build.
 MIN_MACRO_F1 = 0.75
@@ -319,6 +324,85 @@ class ModelQualityGateTests(unittest.TestCase):
             self.metrics["severe_band_errors"], MAX_SEVERE_BAND_ERRORS
         )
 
+
+
+@unittest.skipUnless(CORPUS_FILE.exists(), "triage corpus not built")
+class CorpusAgreementTests(unittest.TestCase):
+    """The corpus must label each note the way the runtime reads it.
+
+    A corpus row whose label disagrees with its own text teaches the model two
+    things about the same presentation. That is how a note reporting a stroke
+    ended up labelled as ordinary tiredness, and why the emergency recall
+    collapsed while the safety layer kept working.
+    """
+
+    MAX_MISMATCH_SHARE = 0.005
+
+    def test_every_corpus_label_matches_the_runtime_reading(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ml"))
+        from severity_rules import severity_for  # noqa: E402
+
+        from app.ai.lexicon import SYMPTOMS  # noqa: E402
+
+        levels = {name: entry["level"] for name, entry in SYMPTOMS.items()}
+        mismatches = []
+        total = 0
+
+        with CORPUS_FILE.open(encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                total += 1
+                extracted = extract(row["text"])
+                age = int(row["age"]) if row.get("age") else None
+                duration = int(row["duration_days"]) if row.get("duration_days") else None
+                qualifier = row.get("qualifier")
+                derived = severity_for(
+                    extracted.symptoms,
+                    age,
+                    qualifier if qualifier in ("severe", "mild") else None,
+                    duration,
+                    symptom_levels=levels,
+                    red_flag_check=check_red_flags,
+                )
+                if derived != int(row["triage_level"]):
+                    mismatches.append((row["text"], row["triage_level"], derived))
+
+        self.assertGreater(total, 0)
+        share = len(mismatches) / total
+        self.assertLessEqual(
+            share,
+            self.MAX_MISMATCH_SHARE,
+            f"{len(mismatches)} of {total} rows disagree with the runtime "
+            f"reading; first: {mismatches[:3]}",
+        )
+
+    def test_no_emergency_row_lacks_a_red_flag(self):
+        """Level 5 means the safety layer escalated it, and nothing else.
+
+        A level-5 row without a red flag teaches the model to escalate
+        presentations the safety layer would never escalate, and the two
+        definitions of emergency then disagree.
+        """
+        without_flag = []
+        total = 0
+
+        with CORPUS_FILE.open(encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                if int(row["triage_level"]) != 5:
+                    continue
+                total += 1
+                extracted = extract(row["text"])
+                age = int(row["age"]) if row.get("age") else None
+                if not check_red_flags(extracted.symptoms, age):
+                    without_flag.append(row["text"])
+
+        self.assertGreater(total, 0)
+        share = len(without_flag) / total
+        self.assertLessEqual(
+            share,
+            self.MAX_MISMATCH_SHARE,
+            f"{len(without_flag)} of {total} emergency rows carry no red flag; "
+            f"first: {without_flag[:3]}",
+        )
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,5 @@
 import logging
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, Depends, HTTPException
@@ -283,7 +284,8 @@ def health_check():
 # separately and this stays out of the way.
 _FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 _BUILT = _FRONTEND / "dist"
-_PAGES = _BUILT if (_BUILT / "index.html").exists() else _FRONTEND
+_test_source = settings.app_env == "test" and os.environ.get("QA_FRONTEND_SOURCE") == "1"
+_PAGES = _BUILT if not _test_source and (_BUILT / "index.html").exists() else _FRONTEND
 _DOCS_PAGE = _PAGES / "docs.html"
 if not _DOCS_PAGE.exists():
     # A stale local dist directory must not make the new public page vanish.

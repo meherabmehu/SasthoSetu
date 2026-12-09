@@ -57,11 +57,15 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - name: Install pinned accessibility engine
         run: npm ci --prefix tools/a11y --ignore-scripts --no-audit --no-fund
+      - name: Build the forecast artifact for readiness
+        run: |
+          python ml/generate_bed_logs.py
+          python ml/train_surge_model.py
       - name: Start isolated fixture application
         run: python tools/review_server.py > /tmp/sasthosetu-browser.log 2>&1 &
       - name: Wait for application
         run: |
-          python - <<'PY'
+          if ! python - <<'PY'
           import time, urllib.request
           for attempt in range(30):
               try:
@@ -72,6 +76,10 @@ jobs:
           else:
               raise SystemExit('Fixture server did not become ready')
           PY
+          then
+            tail -n 100 /tmp/sasthosetu-browser.log
+            exit 1
+          fi
       - run: python tools/browser_smoke.py
       - name: Keyboard navigation and dialog focus
         run: python tools/keyboard_smoke.py

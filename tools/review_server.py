@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 (ROOT / ".tmp").mkdir(exist_ok=True)
 os.environ["APP_ENV"] = "test"
+os.environ["QA_FRONTEND_SOURCE"] = "1"
 os.environ["DATABASE_URL"] = "sqlite:///" + (
     ROOT / ".tmp" / f"browser-review-{uuid.uuid4().hex}.db").as_posix()
 os.environ["ACCOUNT_EMAIL_MODE"] = "demo"

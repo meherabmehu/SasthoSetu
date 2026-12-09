@@ -50,6 +50,15 @@ STEPS = [
      "generate_surveillance.py"),
     ("Train triage classifier", "train_triage_model.py"),
     ("Train surge forecaster", "train_surge_model.py"),
+    # The learned ranking layers. These are served in every triage response,
+    # so they are built in the default path rather than the optional one.
+    ("Condition corpus (41 conditions, multilingual)",
+     "generate_condition_dataset.py"),
+    ("Train condition ranker (symptom sets)", "train_condition_ranker.py"),
+    ("Global disease corpus (85 labels, multilingual)",
+     "generate_global_disease_dataset.py"),
+    ("Train global discovery ranker", "train_global_disease_ranker.py"),
+    ("Global question corpus", "generate_global_question_dataset.py"),
 ]
 
 # The skin model needs 2.8 GB of dermatoscopic images, which is a long download

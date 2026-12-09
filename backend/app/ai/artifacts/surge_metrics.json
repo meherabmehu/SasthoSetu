@@ -1,18 +1,18 @@
 {
   "holdout_days": 60,
   "h1": {
-    "test_mae_beds": 2.72,
-    "test_mape_pct": 3.65,
+    "test_mae_beds": 2.74,
+    "test_mape_pct": 3.68,
     "naive_persistence_mae": 3.96
   },
   "h2": {
-    "test_mae_beds": 2.92,
-    "test_mape_pct": 3.82,
+    "test_mae_beds": 2.94,
+    "test_mape_pct": 3.87,
     "naive_persistence_mae": 4.05
   },
   "h3": {
     "test_mae_beds": 3.01,
-    "test_mape_pct": 3.92,
+    "test_mape_pct": 3.94,
     "naive_persistence_mae": 4.13
   }
 }

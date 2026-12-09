@@ -1,6 +1,8 @@
 # Python
 __pycache__/
 *.pyc
+.pytest_cache/
+.ruff_cache/
 
 # Virtual Environment
 venv/
@@ -74,6 +76,19 @@ backend/app/ai/artifacts/*
 !backend/app/ai/artifacts/*_holdout_predictions.csv
 !backend/app/ai/artifacts/imaging_release.json
 
+
+
+# The learned ranking layers. The condition ranker is served in every triage
+# response, so a deployment that lacks it falls back to the deterministic
+# rules alone, and the response says so.
+!backend/app/ai/artifacts/condition_ranker.joblib
+!backend/app/ai/artifacts/condition_ranker_metrics.json
+!backend/app/ai/artifacts/global_disease_ranker.joblib
+!backend/app/ai/artifacts/global_disease_ranker_metrics.json
+
+# The generated question corpus, read by the interview engine at runtime.
+!backend/app/ai/artifacts/global_question_dataset.csv
+
 # HAM10000 images: 2.8 GB, CC BY-NC (non-commercial), re-fetchable with
 # ml/fetch_skin_data.py. The derived metadata CSV is committed.
 data/real/skin/images/
@@ -94,4 +109,4 @@ data/real/imaging/oral/
 frontend/dist/
 .tmp/
 node_modules/
-artifacts/aibc-video/
+artifacts/

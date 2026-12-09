@@ -25,6 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT / "ml"))
 
 from app.ai.lexicon import (  # noqa: E402
     DURATIONS,
@@ -34,6 +35,8 @@ from app.ai.lexicon import (  # noqa: E402
     TRAILERS,
 )
 from app.ai.safety import check_red_flags  # noqa: E402
+
+from severity_rules import severity_for  # noqa: E402
 
 SEED = 42
 # The corpus is intentionally larger than the original prototype set. It is
@@ -123,34 +126,23 @@ def _duration(rng: random.Random, lang: str):
 
 
 def _label(symptoms, qualifier, duration_days, age) -> int:
-    """Derive triage severity from clinical features."""
-    flags = check_red_flags(symptoms, age)
-    if flags:
-        return 5
+    """Derive triage severity from clinical features.
 
-    level = max(SYMPTOMS[s]["level"] for s in symptoms)
-
-    # Multiple concurrent moderate symptoms raise concern.
-    if len(symptoms) >= 3 and level < 4:
-        level += 1
-
-    if qualifier == "severe" and level < 5:
-        level += 1
-    elif qualifier == "mild" and level > 1:
-        level -= 1
-
-    # Persistence matters: a complaint lasting weeks needs review.
-    if duration_days is not None:
-        if duration_days >= 14 and level < 4:
-            level += 1
-        elif duration_days == 0 and level > 1 and qualifier != "severe":
-            level -= 1
-
-    # Extremes of age lower the threshold for escalation.
-    if age is not None and (age < 5 or age >= 65) and level < 5:
-        level += 1
-
-    return max(1, min(5, level))
+    The rule itself lives in ``ml/severity_rules.py`` so that every corpus
+    generator and the serving path share one implementation. In particular
+    **only a red flag reaches level 5**: a "severe" qualifier used to be
+    able to push an ordinary presentation to emergency, which meant the same
+    clinical picture carried two different labels depending on which
+    generator wrote it, and the model's emergency recall fell.
+    """
+    return severity_for(
+        symptoms,
+        age,
+        qualifier,
+        duration_days,
+        symptom_levels={name: entry["level"] for name, entry in SYMPTOMS.items()},
+        red_flag_check=check_red_flags,
+    )
 
 
 def _compose(rng: random.Random, symptoms, lang, qualifier, duration_text, age):
@@ -272,18 +264,16 @@ def main() -> None:
             }
         )
 
-    # Block-interleaved split keeps the class mix stable across the three sets.
-    for index, row in enumerate(rows):
-        position = index % 10
-        row["split"] = "train" if position < 8 else ("val" if position == 8 else "test")
-
-    path = OUT / "symptom_triage_dataset.csv"
+    # The clean corpus is written to its own file. The assembled corpus that
+    # the model actually trains on is written by ml/build_triage_corpus.py,
+    # which combines this with the varied and real presentations.
+    path = OUT / "triage_clean_dataset.csv"
     with open(path, "w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(
             handle,
             fieldnames=[
                 "text", "language", "input_channel", "symptoms", "duration_days",
-                "qualifier", "age", "triage_level", "split",
+                "qualifier", "age", "triage_level",
             ],
         )
         writer.writeheader()
