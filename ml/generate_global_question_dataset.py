@@ -57,7 +57,13 @@ def main():
             grouped.setdefault(row["disease_bn"], set()).update(row["symptoms_bn"].split("|"))
     rows = []
     for disease, symptoms in grouped.items():
-        for symptom in symptoms:
+        # A set iterates in an order that depends on the interpreter's hash
+        # seed, so the same corpus came out in a different order on every run.
+        # The order reaches the patient: the index keeps the first entry per
+        # language, so a symptom shared by several diseases inherited
+        # whichever disease happened to be written first. Sorting makes the
+        # file reproducible and the tag it carries stable.
+        for symptom in sorted(symptoms):
             for lang in ("bn", "bl", "en"):
                 for template in Q_TEMPLATES[lang]:
                     shown = symptom if lang == "bn" else translit(symptom)

@@ -27,3 +27,49 @@ def configure_worker_cpus() -> int:
     cores = os.cpu_count() or 1
     os.environ["LOKY_MAX_CPU_COUNT"] = str(cores)
     return cores
+
+
+def strip_stop_word_address(model):
+    """Remove the memory address sklearn caches on its fitted vectorizers.
+
+    scikit-learn records ``id(self.stop_words)`` so it can skip re-checking
+    the stop-word list for consistency. That is a process memory address, so
+    two runs that produce an identical model pickle to different bytes: the
+    address lands in the artifact and changes on every rebuild.
+
+    This matters here because the artifacts are committed and rebuilt in CI.
+    A deployment that rebuilds the artifact and a developer who committed it
+    would otherwise always see a diff, and the diff would be noise rather
+    than a real change. Removing the attribute makes the artifact
+    byte-reproducible.
+
+    The attribute only guards a one-off warning, and sklearn's own test
+    suite deletes it for the same reason. The model is unchanged: the
+    vectorizer re-checks the stop-word list the first time it is used.
+    """
+    removed = 0
+
+    def walk(obj, depth=0):
+        nonlocal removed
+        if depth > 12:
+            return
+        state = getattr(obj, "__dict__", None)
+        if not isinstance(state, dict):
+            return
+        if "_stop_words_id" in state:
+            del state["_stop_words_id"]
+            removed += 1
+        for value in list(state.values()):
+            if isinstance(value, (list, tuple)):
+                for item in value:
+                    walk(item, depth + 1)
+            elif isinstance(value, dict):
+                for item in value.values():
+                    walk(item, depth + 1)
+            elif hasattr(value, "__dict__"):
+                walk(value, depth + 1)
+
+    for calibrated in getattr(model, "calibrated_classifiers_", []):
+        walk(calibrated.estimator)
+    walk(getattr(model, "estimator", None))
+    return removed
