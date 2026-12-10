@@ -44,6 +44,7 @@ from sklearn.svm import LinearSVC
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from runtime import configure_worker_cpus  # noqa: E402
+from runtime import configure_worker_cpus, strip_stop_word_address  # noqa: E402
 
 configure_worker_cpus()
 
@@ -193,6 +194,10 @@ def main() -> None:
     print("\n" + classification_report(y_test, predicted, zero_division=0))
 
     ART.mkdir(parents=True, exist_ok=True)
+    # The artifact is committed, so it has to be byte-reproducible. Without
+    # this, sklearn's cached stop-word address changes on every rebuild and
+    # the artifact differs even though the model does not.
+    strip_stop_word_address(model)
     joblib.dump(model, ART / "triage_model.joblib")
 
     metrics = {
