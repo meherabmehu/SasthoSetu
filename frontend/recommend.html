@@ -33,6 +33,14 @@
     <form class="card" id="filters">
       <div class="grid">
         <div class="field mb-0">
+          <label class="label" for="doctorName" id="doctorNameLabel">ডাক্তারের নাম</label>
+          <input id="doctorName" class="input" type="search" maxlength="100">
+        </div>
+        <div class="field mb-0">
+          <label class="label" for="hospitalName" id="hospitalNameLabel">হাসপাতাল বা ব্রাঞ্চ</label>
+          <input id="hospitalName" class="input" type="search" maxlength="150">
+        </div>
+        <div class="field mb-0">
           <label class="label" for="specialty" data-i18n="doctor.specialty">বিভাগ</label>
           <select id="specialty" class="select"></select>
         </div>
@@ -99,10 +107,15 @@ const urgent = params.get('urgent') === 'true';
 const hospitalId = params.get('hospital_id') || '';
 
 document.getElementById('districtLabel').textContent = BN ? 'জেলা' : 'District';
+document.getElementById('doctorNameLabel').textContent = BN ? 'ডাক্তারের নাম' : 'Doctor name';
+document.getElementById('hospitalNameLabel').textContent = BN ? 'হাসপাতাল বা ব্রাঞ্চ' : 'Hospital or branch';
 const districtInput = document.getElementById('district');
 districtInput.value = params.get('district') || '';
 document.getElementById('districts').innerHTML =
   DISTRICTS.map((d) => `<option value="${escapeHtml(d)}">`).join('');
+api.get('/recommendations/districts').then((districts) => {
+  if (districts.length) document.getElementById('districts').replaceChildren(...districts.map((district) => new Option(district)));
+}).catch(() => {}); // Free-text district search remains available.
 
 const specialtySelect = document.getElementById('specialty');
 specialtySelect.innerHTML =
@@ -155,6 +168,7 @@ function directoryDoctorCard(doctor) {
     </div>
     <div class="row">
       ${sourceLink(doctor.source_url, BN ? 'হাসপাতালের তালিকা' : 'Hospital listing')}
+      ${sourceLink(doctor.branch_url, BN ? 'ব্রাঞ্চের ঠিকানা' : 'Branch address')}
       ${phone ? `<a class="btn btn-sm" href="${phone}">${BN ? 'হাসপাতালে ফোন' : 'Call hospital'}</a>` : ''}
     </div>
   </article>`;
@@ -243,12 +257,16 @@ function doctorCard(doctor, index) {
   </article>`;
 }
 
-async function search() {
+async function search(offset = 0) {
   const id = ++searchId;
   resultsEl.innerHTML = skeletonList(3);
   const query = new URLSearchParams();
   if (specialtySelect.value) query.set('specialty', specialtySelect.value);
   if (condition) query.set('condition', condition);
+  const name = document.getElementById('doctorName').value.trim();
+  if (name) query.set('doctor_name', name);
+  const facility = document.getElementById('hospitalName').value.trim();
+  if (facility) query.set('hospital_name', facility);
   if (urgent) query.set('urgent', 'true');
   const district = districtInput.value.trim();
   if (coords && !district && !hospitalId) {
@@ -260,7 +278,9 @@ async function search() {
   if (hospitalId) query.set('hospital_id', hospitalId);
   const fee = document.getElementById('maxFee').value;
   if (fee) query.set('max_fee', fee);
-  query.set('limit', '20');
+  const pageSize = 20;
+  query.set('limit', String(pageSize));
+  query.set('offset', String(offset));
 
   try {
     const data = await api.get(`/recommendations/doctors?${query}`);
@@ -269,15 +289,26 @@ async function search() {
     const near = data.nearby_hospitals.map((facility) => `<li class="list-item"><div>
       <strong>${escapeHtml(facility.name)}</strong>
       <div class="small muted">${escapeHtml(facility.area || facility.district)}${escapeHtml(rangeLabel(facility.distance_km))}</div>
+      ${facility.facility_type ? `<div class="small muted">${escapeHtml(facility.facility_type)}</div>` : ''}
       </div><div class="row">
       ${facility.hospital_id ? `<a class="btn btn-sm btn-secondary" href="hospital-detail.html?id=${encodeURIComponent(facility.hospital_id)}">${BN ? 'হাসপাতালের তথ্য' : 'Hospital details'}</a>` : ''}
-      ${sourceLink(facility.source_url, BN ? 'ডাক্তারদের তালিকা' : 'Doctor directory')}
+      ${sourceLink(facility.source_url, facility.registry_id
+        ? (BN ? 'সরকারি রেজিস্ট্রি' : 'Government registry')
+        : (BN ? 'ডাক্তারদের তালিকা' : 'Doctor directory'))}
       ${sourceLink(mapLink(facility), i18n.t('nearby.openMap'))}
       </div></li>`).join('');
-    resultsEl.innerHTML = (cards || emptyState('doctor.noneFound', '👨‍⚕️')) + (near ? `<section class="card mt-4">
+    const pagination = data.total_results > pageSize ? `<div class="row mt-4">
+      <button type="button" class="btn btn-secondary" id="previousDoctors" ${offset ? '' : 'disabled'}>${BN ? 'আগের ফল' : 'Previous results'}</button>
+      <span>${offset + 1}–${offset + data.results.length} / ${data.total_results}</span>
+      <button type="button" class="btn btn-secondary" id="nextDoctors" ${offset + pageSize < data.total_results ? '' : 'disabled'}>${BN ? 'পরের ফল' : 'Next results'}</button>
+      </div>` : '';
+    resultsEl.innerHTML = (cards || emptyState('doctor.noneFound', '👨‍⚕️')) + pagination + (near ? `<section class="card mt-4">
       <h2 class="heading-sm">${BN ? 'এলাকার হাসপাতাল' : 'Hospitals in this area'}</h2>
       <p class="hint">${BN ? 'ডাক্তার তালিকায় না পেলে হাসপাতালের সঙ্গে যোগাযোগ করুন।' : 'Contact a hospital if the doctor you need is not listed.'}</p>
       <ul class="list">${near}</ul></section>` : '');
+    document.getElementById('previousDoctors')?.addEventListener('click', () => search(offset - pageSize));
+    document.getElementById('nextDoctors')?.addEventListener('click', () => search(offset + pageSize));
+    if (offset) resultsEl.scrollIntoView({ block: 'start' });
   } catch (error) {
     if (id === searchId) resultsEl.innerHTML = errorState(error.message);
   }

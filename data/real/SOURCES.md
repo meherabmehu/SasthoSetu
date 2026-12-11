@@ -14,6 +14,24 @@ and Enam Medical College Hospital. Branch map sources are stored per entry.
 Listings establish what the institution published. Appointment hours, fees
 and registration are confirmed through the institution's own channels.
 
+The national facility snapshot in `data/seed/dghs_care_facilities.json` is
+derived from the [DGHS Facility Registry](https://hrm.dghs.gov.bd/public/facility-registry)
+using the [ShasthoPath public export and coordinate review](https://bipul-roy-ai.github.io/Health_care_accessibility/overview.html).
+It includes 17,832 active hospital, health complex and diagnostic centre
+records across 64 districts. Of these, 11,139 pass the location filters.
+Missing, invalid and flagged coordinates are usable only for district
+search. Each result retains its public registry profile link.
+
+`data/seed/popular_consultant_branches.json` adds doctor names, specialties and
+published branch assignments from the [Popular Diagnostic doctor directory](https://www.populardiagnostic.com/our-doctors)
+and [branch directory](https://www.populardiagnostic.com/our-branches), checked
+on December 11, 2026. The 3,758 associations are based on 3,502 source
+doctor entries and span 27 published branch labels. Seventeen labels have a
+mapped branch point. For multi-unit listings that point is a branch reference,
+and the exact chamber should be confirmed on the hospital profile. The remaining
+branch labels can be searched by district. The two import scripts in `scripts/`
+rebuild the compact snapshots from the public source inputs.
+
 Pharmacy location suggestions use the existing `data/seed/pharmacies.json`
 snapshot derived from Bangladesh Healthsites and OpenStreetMap contributors
 under ODbL. The location records contain no medicine inventory. The search

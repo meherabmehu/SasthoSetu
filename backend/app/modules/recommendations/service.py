@@ -18,6 +18,7 @@ reputation matters more than saving twenty minutes of travel.
 from __future__ import annotations
 
 from datetime import date
+from functools import lru_cache
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -28,7 +29,7 @@ from app.models.doctor_availability import DoctorAvailability
 from app.models.hospital import Hospital, Ward
 from app.models.review import DoctorRatingSummary
 from app.models.user import User
-from app.modules.local_directory import read_directory
+from app.modules.local_directory import DGHS_PROFILE, read_directory
 
 # Lexicon and profile vocabularies differ; this keeps matching from silently
 # returning nothing.
@@ -77,6 +78,11 @@ DEPARTMENT_ALIASES = {
     "diabetology & endocrinology": "Endocrinology",
     "endocrinology & diabetology": "Endocrinology",
     "gastroenterology & hepatology": "Gastroenterology",
+    "chest medicine": "Pulmonology",
+    "medicine": "Internal Medicine",
+    "nephrology/kidney medicine": "Nephrology",
+    "endocrine medicine": "Endocrinology",
+    "ent, head & neck surgery": "ENT",
     "paediatrics & neonatology": "Paediatrics",
     "paediatrics & picu": "Paediatrics",
     "psychiatry & mental health": "Psychiatry",
@@ -95,12 +101,33 @@ def _linked_facility(directory, hospitals):
     for hospital in hospitals:
         if _hospital_key(hospital.name) not in names or district_key(hospital.district) != district_key(directory["district"]):
             continue
-        distance = haversine_km(directory["latitude"], directory["longitude"], hospital.latitude, hospital.longitude)
+        distance = haversine_km(directory.get("latitude"), directory.get("longitude"),
+                                hospital.latitude, hospital.longitude)
         if distance is not None and distance <= 1:
             matches.append((distance, hospital))
     return min(matches, key=lambda match: match[0])[1] if matches else None
 
 
+def _registry_matches(hospitals, featured):
+    """Merge known campuses by name, district and coordinates, preserving branches."""
+    def key(row):
+        return district_key(row["district"]), _hospital_key(row["name"])
+
+    positions = {}
+    for row in hospitals:
+        positions.setdefault(key(row), []).append((row["latitude"], row["longitude"]))
+
+    for row in featured:
+        lat, lon = row.get("latitude"), row.get("longitude")
+        if any(
+            (distance := haversine_km(lat, lon, *point)) is not None and distance <= 0.7
+            for point in positions.get(key(row), ())
+        ):
+            continue
+        yield row
+
+
+@lru_cache(maxsize=1024)
 def _specialty_score(doctor_specialty: str, target: Optional[str]) -> float:
     if not target:
         return 0.5
@@ -145,11 +172,17 @@ def recommend_doctors_service(
     limit: int = 10,
     radius_km: float = DEFAULT_SEARCH_KM,
     hospital_id: str | None = None,
+    doctor_name: str | None = None,
+    hospital_name: str | None = None,
+    offset: int = 0,
 ):
     """Rank doctors for a condition, near a location, by verified quality."""
     positioned = check_location(latitude, longitude)
     district = district_key(district)
-    scoped = positioned or bool(district) or bool(hospital_id)
+    requested_name = " ".join((doctor_name or "").casefold().split())
+    requested_hospital = _hospital_key(hospital_name)
+    show_facilities = bool(positioned or district or hospital_id or requested_hospital)
+    scoped = show_facilities or bool(requested_name)
     query = db.query(Doctor, User).join(User, Doctor.user_id == User.id).filter(
         Doctor.verification_status.is_(True),
         User.is_active.is_(True),
@@ -167,7 +200,7 @@ def recommend_doctors_service(
     by_name = {}
     for hospital in hospitals:
         by_name.setdefault(_hospital_key(hospital.name), []).append(hospital)
-    directories = read_directory("hospital_doctor_directories.json")
+    directories = read_directory("hospital_doctor_directories.json") + read_directory("popular_consultant_branches.json")
 
     def matches(location_district, distance):
         return (not district or district_key(location_district) == district) and (
@@ -186,6 +219,10 @@ def recommend_doctors_service(
 
     results = []
     for doctor, user in doctors:
+        if requested_name and requested_name not in " ".join(user.full_name.casefold().split()):
+            continue
+        if requested_hospital and requested_hospital not in _hospital_key(doctor.hospital_name):
+            continue
         candidates = by_name.get(_hospital_key(doctor.hospital_name), [])
         hospital = candidates[0] if len(candidates) == 1 else None
         if hospital_id and (not hospital or hospital.id != hospital_id):
@@ -278,7 +315,9 @@ def recommend_doctors_service(
 
     nearby_hospitals = []
     if scoped:
-        for hospital in hospitals:
+        for hospital in (hospitals if show_facilities else ()):
+            if requested_hospital and requested_hospital not in _hospital_key(hospital.name):
+                continue
             distance = haversine_km(latitude, longitude, hospital.latitude, hospital.longitude)
             if (not hospital_id or hospital.id == hospital_id) and matches(hospital.district, distance):
                 nearby_hospitals.append({
@@ -288,24 +327,33 @@ def recommend_doctors_service(
                     "distance_km": distance,
                 })
         for directory in directories:
+            if requested_hospital and not any(
+                requested_hospital in _hospital_key(name)
+                for name in (directory["name"], *directory.get("aliases", []))
+            ):
+                continue
             linked = _linked_facility(directory, hospitals)
             if hospital_id and (not linked or linked.id != hospital_id):
                 continue
-            distance = haversine_km(latitude, longitude, directory["latitude"], directory["longitude"])
+            distance = haversine_km(latitude, longitude, directory.get("latitude"), directory.get("longitude"))
             if not matches(directory["district"], distance):
                 continue
             if linked:
                 nearby_hospitals = [row for row in nearby_hospitals if row["hospital_id"] != linked.id]
-            nearby_hospitals.append({
-                "hospital_id": linked.id if linked else None, "name": directory["name"],
-                "district": directory["district"], "area": directory["area"],
-                "distance_km": distance, "source_url": directory["source_url"],
-                "latitude": directory["latitude"], "longitude": directory["longitude"],
-                "phone": directory.get("phone"),
-            })
+            if show_facilities:
+                nearby_hospitals.append({
+                    "hospital_id": linked.id if linked else None, "name": directory["name"],
+                    "district": directory["district"], "area": directory["area"],
+                    "distance_km": distance, "source_url": directory["source_url"],
+                    "latitude": directory.get("latitude"), "longitude": directory.get("longitude"),
+                    "phone": directory.get("phone"),
+                    "linked_registry_id": directory.get("linked_registry_id"),
+                })
             if max_fee is not None:
                 continue  # The directory does not publish a comparable fee.
             for doctor in directory["doctors"]:
+                if requested_name and requested_name not in " ".join(doctor["name"].casefold().split()):
+                    continue
                 score = _specialty_score(doctor["specialization"], specialty)
                 if specialty and score < 0.35:
                     continue
@@ -316,8 +364,28 @@ def recommend_doctors_service(
                     "area": directory["area"], "hospital_phone": directory.get("phone"),
                     "distance_km": distance, "source_url": doctor.get("profile_url") or directory["source_url"],
                     "source_checked_on": directory.get("retrieved_on"),
+                    "branch_url": directory.get("branch_url"),
                     "match_score": score, "score_breakdown": {"specialty": score},
                 })
+        if show_facilities and not hospital_id:
+            government = []
+            linked_ids = {row.get("linked_registry_id") for row in nearby_hospitals}
+            for record in read_directory("dghs_care_facilities.json"):
+                if record["registry_id"] in linked_ids:
+                    continue
+                if requested_hospital and requested_hospital not in _hospital_key(record["name"]):
+                    continue
+                lat, lon = record.get("latitude"), record.get("longitude")
+                distance = haversine_km(latitude, longitude, lat, lon)
+                if not matches(record["district"], distance):
+                    continue
+                ident = record["registry_id"]
+                government.append({
+                    **record, "hospital_id": None, "distance_km": distance,
+                    "source_url": DGHS_PROFILE.format(ident),
+                    "latitude": lat, "longitude": lon, "registry_id": ident,
+                })
+            nearby_hospitals.extend(_registry_matches(nearby_hospitals, government))
     if positioned:
         results.sort(key=lambda item: (
             bool(specialty and item["score_breakdown"]["specialty"] < 0.8),
@@ -337,10 +405,11 @@ def recommend_doctors_service(
         "urgent": urgent,
         "radius_km": radius_km if positioned else None,
         "nearby_hospitals": nearby_hospitals[:8],
+        "total_results": len(results),
         "ranked_by": (
             "proximity and availability (urgent)"
             if urgent
             else "specialty match and verified rating"
         ),
-        "results": results[:limit],
+        "results": results[offset:offset + limit],
     }

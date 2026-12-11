@@ -49,7 +49,18 @@ class LocationSearchTests(unittest.TestCase):
         self.assertTrue(entries)
         self.assertTrue(all(row["listing_source"] == "hospital_directory" for row in entries))
         self.assertTrue(all(row["doctor_id"] is None for row in entries))
-        self.assertTrue(all(row["source_url"].startswith("https://www.evercarebd.com/") for row in entries))
+        self.assertTrue(any(row["source_url"].startswith("https://www.evercarebd.com/") for row in entries))
+        self.assertTrue(all(row["source_url"].startswith((
+            "https://www.evercarebd.com/", "https://www.populardiagnostic.com/",
+        )) for row in entries))
+
+    def test_bangla_district_and_name_find_published_branch_without_gps(self):
+        response = recommend_doctors_service(
+            self.db, district="কুড়িগ্রাম", doctor_name="Dr.",
+        )
+        self.assertTrue(response["results"])
+        self.assertTrue(all(row["district"] == "Kurigram" and row["distance_km"] is None
+                            for row in response["results"]))
 
     def test_pharmacy_locations_and_provider_stock_are_separate(self):
         for code, latitude, price in (("REAL1", 23.76, 9.0), ("REAL2", 23.81, 1.0), ("PHAR0001", 23.75, 0.5)):
@@ -74,3 +85,17 @@ class LocationSearchTests(unittest.TestCase):
         payload = search_stock_service(self.db, "Napa", district="চট্টগ্রাম")
         self.assertTrue(payload["nearby_pharmacies"])
         self.assertTrue(all(row["district"] == "Chattogram" for row in payload["nearby_pharmacies"]))
+
+    def test_registry_branch_without_coordinates_is_only_available_by_district(self):
+        records = [
+            {"registry_id": "10", "code": "10", "name": "One campus",
+             "district": "Rangpur", "latitude": 25.75, "longitude": 89.25},
+            {"registry_id": "11", "code": "11", "name": "Another campus", "district": "Rangpur"},
+        ]
+        with patch("app.modules.recommendations.service.read_directory",
+                   side_effect=lambda filename: records if filename == "dghs_care_facilities.json" else []):
+            nearby = recommend_doctors_service(self.db, latitude=25.75, longitude=89.25)
+            district = recommend_doctors_service(self.db, district="Rangpur")
+        self.assertEqual([r["registry_id"] for r in nearby["nearby_hospitals"]], ["10"])
+        self.assertEqual({r["registry_id"] for r in district["nearby_hospitals"]}, {"10", "11"})
+        self.assertTrue(nearby["nearby_hospitals"][0]["source_url"].startswith("https://hrm.dghs.gov.bd/"))

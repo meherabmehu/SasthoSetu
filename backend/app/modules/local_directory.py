@@ -6,9 +6,10 @@ from pathlib import Path
 
 SEEDS = Path(__file__).resolve().parents[3] / "data" / "seed"
 PHARMACY_SOURCE = "https://data.humdata.org/dataset/bangladesh-healthsites"
+DGHS_PROFILE = "https://hrm.dghs.gov.bd/public/facility-registry/facilities/{}/profile?tab=detailed-information"
 
 
-@lru_cache(maxsize=3)
+@lru_cache(maxsize=4)
 def read_directory(filename):
     path = SEEDS / filename
     if not path.is_file():
