@@ -178,10 +178,7 @@ const NAV_BY_ROLE = {
   PATIENT: [
     ['index.html', 'nav.home'],
     ['triage.html', 'nav.triage'],
-    ['skin.html', 'nav.skin'],
-    ['xray.html', 'nav.xray'],
-    ['eye.html', 'eye.title'],
-    ['oral.html', 'oral.title'],
+    ['triage.html?image=1', 'nav.imaging'],
     ['recommend.html', 'nav.doctors'],
     ['appointments.html', 'nav.appointments'],
     ['consultations.html', 'consult.title'],
@@ -416,7 +413,11 @@ export function requireAuth(...roles) {
       || (roles.includes('ADMIN') && roles.length === 1
         ? 'staff-portal.html'
         : 'login.html');
-    window.location.href = `${portal}?next=${encodeURIComponent(page)}`;
+    const image = page === 'triage.html'
+      ? new URLSearchParams(location.search).get('image') : null;
+    const destination = ['1', 'skin', 'xray', 'eye', 'oral'].includes(image)
+      ? `${page}?image=${image}` : page;
+    window.location.href = `${portal}?next=${encodeURIComponent(destination)}`;
     return false;
   }
   if (roles.length && !session.hasRole(...roles)) {

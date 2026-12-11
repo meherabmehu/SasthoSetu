@@ -155,11 +155,18 @@ class SpeechConfigurationTests(unittest.TestCase):
     def test_speech_is_off_until_a_provider_is_configured(self):
         previous = {
             key: os.environ.pop(key, None)
-            for key in ("SPEECH_API_KEY", "SPEECH_MODEL")
+            for key in ("SPEECH_API_KEY", "SPEECH_API_URL", "SPEECH_MODEL", "SPEECH_LOCAL_MODEL")
         }
         try:
             self.assertFalse(asr_enabled())
             os.environ["SPEECH_MODEL"] = "whisper-1"
+            self.assertFalse(asr_enabled())
+            os.environ["SPEECH_LOCAL_MODEL"] = "small"
+            self.assertTrue(asr_enabled())
+            os.environ.pop("SPEECH_LOCAL_MODEL")
+            os.environ["SPEECH_API_KEY"] = "fixture-token"
+            self.assertFalse(asr_enabled())
+            os.environ["SPEECH_API_URL"] = "https://example.test/transcribe"
             self.assertTrue(asr_enabled())
         finally:
             for key, value in previous.items():

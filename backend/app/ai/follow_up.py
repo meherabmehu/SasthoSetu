@@ -8,22 +8,24 @@ engine after normalisation.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
+from functools import lru_cache
 from typing import Any
 
 from app.schemas.triage import to_celsius
+from app.modules.symptom_checker.rules import CONDITION_RULES, SEVERITY_PRIORITY
 
 from .conditions import CONDITIONS
 from .differential import differential
 from .extraction import ExtractionResult, extract
-from .generated_questions import generated_questions
 from .lexicon import SYMPTOMS
 from .safety import check_red_flags
 
 FEVER_EMERGENCY_TEMP_C = 40.0
 IMAGE_QUESTIONS = {
-    "skin": {"skin_change", "skin_exposure"},
-    "xray": {"cough_features"},
+    "skin": {"skin_change"},
+    "xray": {"symptom:shortness_of_breath"},
     "eye": {"vision_change"},
     "oral": {"oral_lesion"},
 }
@@ -31,7 +33,7 @@ IMAGE_QUESTIONS = {
 
 def apply_interview_answers(result: ExtractionResult, answers: dict[str, str]) -> None:
     """Merge explicitly reported symptoms and duration into the encounter."""
-    for key in ("image_symptom_context", "skin_change", "oral_lesion", "diarrhea_severity"):
+    for key in ("clarify_symptom", "image_symptom_context", "skin_change", "vision_change", "oral_lesion", "diarrhea_severity"):
         if answers.get(key) and answers[key] != "unknown":
             additional = extract(answers[key])
             result.symptoms.extend(symptom for symptom in additional.symptoms if symptom not in result.symptoms)
@@ -92,53 +94,209 @@ YES_NO = (
 
 
 QUESTIONS: tuple[Question, ...] = (
+    Question(
+        "clarify_symptom",
+        "What is the main symptom you are feeling?",
+        "আপনার প্রধান উপসর্গটি কী?",
+        "free_text", priority=100,
+    ),
     Question("duration", "How long have these symptoms been present?", "কতদিন ধরে এই উপসর্গগুলো আছে?", "duration", priority=100),
-    Question("fever_temperature", "What was the highest measured temperature, and how was it measured?", "সর্বোচ্চ মাপা তাপমাত্রা কত ছিল, এবং কীভাবে মাপা হয়েছে?", "number", priority=96, trigger=("fever", "high_fever")),
-    Question("fever_pattern", "Is the fever continuous, or does it come and go?", "জ্বর কি সারাক্ষণ থাকে, নাকি আসে-যায়?", "single_choice", YES_NO, 65, ("fever", "high_fever"), ("dengue", "typhoid", "malaria")),
-    Question("dengue_body_ache", "With the fever, do you have strong body/joint pain, headache, pain behind the eyes, or a rash?", "জ্বরের সঙ্গে কি শরীর/জয়েন্টে বেশি ব্যথা, মাথাব্যথা, চোখের পেছনে ব্যথা বা র‍্যাশ আছে?", "multi_choice", YES_NO, 88, ("fever", "high_fever", "body_ache", "headache"), ("dengue", "chikungunya")),
     Question("dengue_warning_abdomen", "Do you have severe or persistent abdominal pain, repeated vomiting, bleeding from nose/gums, blood in vomit/stool, or unusual sleepiness/restlessness?", "তীব্র বা একটানা পেটব্যথা, বারবার বমি, নাক/মাড়ি দিয়ে রক্ত, বমি/পায়খানায় রক্ত, অস্বাভাবিক ঝিমুনি বা অস্থিরতা আছে কি?", "single_choice", YES_NO, 120, ("fever", "high_fever", "abdominal_pain", "vomiting"), ("dengue",)),
-    Question("hydration_urine", "Are you able to drink fluids and pass urine normally?", "আপনি কি পানি/ওআরএস রাখতে পারছেন এবং স্বাভাবিকভাবে প্রস্রাব হচ্ছে?", "single_choice", YES_NO, 112, ("fever", "vomiting", "diarrhea", "weakness"), ("dengue", "acute_gastroenteritis")),
-    Question("typhoid_gut", "Do you have abdominal pain with constipation or diarrhoea, loss of appetite, or gradually increasing fever?", "পেটব্যথার সঙ্গে কোষ্ঠকাঠিন্য বা পাতলা পায়খানা, ক্ষুধামন্দা, বা ধীরে ধীরে বাড়া জ্বর আছে কি?", "single_choice", YES_NO, 89, ("fever", "high_fever", "abdominal_pain", "headache"), ("typhoid",)),
-    Question("food_water_exposure", "In the last month, was there unsafe drinking water, street food, or someone nearby with prolonged fever/diarrhoea?", "গত এক মাসে অনিরাপদ পানি, রাস্তার খাবার, বা আশেপাশে দীর্ঘদিন জ্বর/ডায়রিয়ায় আক্রান্ত কেউ ছিল কি?", "single_choice", YES_NO, 58, ("fever", "abdominal_pain", "diarrhea"), ("typhoid", "acute_gastroenteritis")),
-    Question("chest_onset", "Did the chest pain start suddenly, get worse with walking, or spread to the arm, jaw, back, or shoulder?", "বুকের ব্যথা কি হঠাৎ শুরু হয়েছে, হাঁটলে বাড়ে, বা হাত, চোয়াল, পিঠ বা কাঁধে ছড়ায়?", "single_choice", YES_NO, 125, ("chest_pain",), ("acute_coronary_syndrome",)),
-    Question("chest_associated", "Is the chest pain accompanied by breathlessness, sweating, faintness, or nausea?", "বুকব্যথার সঙ্গে শ্বাসকষ্ট, ঘাম, অজ্ঞান লাগা বা বমিভাব আছে কি?", "single_choice", YES_NO, 124, ("chest_pain",), ("acute_coronary_syndrome",)),
-    Question("breathing_severity", "Can you speak a full sentence, or are you struggling to breathe at rest?", "আপনি কি পুরো বাক্য বলতে পারছেন, নাকি বিশ্রামেও শ্বাস নিতে খুব কষ্ট হচ্ছে?", "single_choice", YES_NO, 126, ("shortness_of_breath",), ("pneumonia", "asthma_exacerbation")),
-    Question("cough_duration", "How long have you been coughing, and is it getting worse?", "কতদিন ধরে কাশি, এবং এটি কি বাড়ছে?", "duration", priority=92, trigger=("cough",), disease_tags=("influenza", "pneumonia", "tuberculosis")),
-    Question("cough_features", "Is there phlegm, blood, chest pain, night sweats, weight loss, or contact with someone with tuberculosis?", "কফ/রক্ত, বুকব্যথা, রাতে ঘাম, ওজন কমা, বা যক্ষ্মা রোগীর সংস্পর্শ হয়েছে কি?", "single_choice", YES_NO, 90, ("cough",), ("pneumonia", "tuberculosis")),
-    Question("diarrhea_severity", "How many loose stools or vomiting episodes have there been, and is there blood?", "কতবার পাতলা পায়খানা বা বমি হয়েছে, এবং রক্ত আছে কি?", "number", 118, ("diarrhea", "vomiting"), ("acute_gastroenteritis", "cholera")),
-    Question("diarrhea_dehydration", "Do you have dizziness, very little urine, dry mouth, faintness, or inability to keep fluids down?", "মাথা ঘোরা, খুব কম প্রস্রাব, মুখ শুকানো, অজ্ঞান লাগা, বা পানি রাখতে না পারা আছে কি?", "single_choice", YES_NO, 122, ("diarrhea", "vomiting", "dizziness"), ("cholera",)),
-    Question("pregnancy_status", "Could you be pregnant, or have you recently given birth?", "আপনি কি গর্ভবতী হতে পারেন, বা সম্প্রতি সন্তান জন্ম দিয়েছেন?", "single_choice", YES_NO, 115, ("abdominal_pain", "bleeding", "dizziness")),
-    Question("medical_risk", "Do you have diabetes, high blood pressure, kidney/liver/heart disease, asthma, immune problems, or take blood thinners?", "ডায়াবেটিস, উচ্চ রক্তচাপ, কিডনি/লিভার/হৃদরোগ, হাঁপানি, রোগপ্রতিরোধের সমস্যা, বা রক্ত পাতলা করার ওষুধ আছে কি?", "single_choice", YES_NO, 86),
-    Question("skin_change", "When did the skin change start, and is it spreading, painful, bleeding, or infected?", "What is happening to the skin and when did it start?", "duration", priority=108, trigger=("skin_rash", "rash", "itching")),
-    Question("skin_exposure", "Did a new medicine, food, cosmetic, or insect bite come before the skin change?", "চামড়ার পরিবর্তনের আগে নতুন ওষুধ, খাবার, প্রসাধনী বা পোকা কামড়েছিল কি?", "single_choice", YES_NO, 78, ("skin_rash", "rash", "itching")),
-    Question("vision_change", "Is the vision change sudden, in one eye, painful, or associated with weakness or speech difficulty?", "দৃষ্টির পরিবর্তন কি হঠাৎ, এক চোখে বা ব্যথাসহ হয়েছে?", "single_choice", YES_NO, 123, ("blurred_vision", "eye_pain")),
+    Question("skin_change", "When did the skin change start?", "ত্বকের পরিবর্তন কবে থেকে?", "duration", priority=108),
+    Question("vision_change", "What change have you noticed in your vision, if any?", "দৃষ্টিতে কোনো পরিবর্তন খেয়াল করেছেন কি? হলে কী পরিবর্তন?", "free_text", priority=123),
     Question("oral_lesion", "How long has the mouth sore or patch been present, and does it bleed or make swallowing difficult?", "মুখের ঘা বা দাগ কতদিন ধরে, রক্ত পড়ে বা গিলতে কষ্ট হয় কি?", "duration", priority=105, trigger=("sore_throat", "toothache")),
-    Question("image_symptom_context", "What symptoms do you feel along with what the image shows?", "ছবিতে যা দেখা যাচ্ছে তার সঙ্গে কী কী উপসর্গ হচ্ছে?", "free_text", priority=75),
 )
 
 
-def _matches(question: Question, symptoms: set[str]) -> bool:
-    return not question.trigger or bool(symptoms.intersection(question.trigger))
+_BANK = {question.id: question for question in QUESTIONS}
+_BREATHING = Question(
+    "symptom:shortness_of_breath",
+    "Are you having trouble breathing right now?",
+    "এখন কি শ্বাস নিতে কষ্ট হচ্ছে?",
+    options=YES_NO,
+    priority=130,
+)
+_FEVER = {"fever", "high_fever"}
+_FEVER_CONTEXT = {"body_ache", "eye_pain", "rash", "skin_rash", "abdominal_pain", "vomiting"}
+_COMMON_COLD = {"fever", "cough", "runny_nose", "sore_throat"}
+_EQUIVALENT_FOR_ASKING = ({"fever", "high_fever"}, {"rash", "skin_rash"})
+_GUT_CHECKS = {
+    "vomiting": Question(
+        "symptom:blood_vomiting", "Have you vomited blood?", "বমির সঙ্গে রক্ত দেখেছেন কি?",
+        options=YES_NO, priority=119,
+    ),
+    "diarrhea": Question(
+        "symptom:bloody_stool", "Have you noticed blood in your stool?",
+        "পায়খানার সঙ্গে রক্ত দেখেছেন কি?", options=YES_NO, priority=118,
+    ),
+}
+_CURATED_SYMPTOM_QUESTIONS = (_BREATHING, *_GUT_CHECKS.values())
+_FEVER_WARNING_QUESTIONS = {"symptom:blood_vomiting", "symptom:bloody_stool"}
 
 
 def _already_answered(answer: Any) -> bool:
     return answer not in (None, "", [], {})
 
 
-def _knowledge_questions(extracted: ExtractionResult) -> list[Question]:
+def _known_symptoms(extracted: ExtractionResult) -> set[str]:
     known = set(extracted.symptoms) | set(extracted.negated_symptoms)
+    for equivalents in _EQUIVALENT_FOR_ASKING:
+        if known & equivalents:
+            known.update(equivalents)
+    return known
+
+
+def _score_order(candidates: list[dict]) -> list[dict]:
+    return sorted(candidates, key=lambda item: -item["relative_to_top"])
+
+
+def _matched_rule_level(symptoms: set[str]) -> int:
+    """Severity of the strongest existing triage rule for these symptoms."""
+    levels = []
+    for rule in CONDITION_RULES:
+        required = set(rule["symptoms"])
+        matches = required <= symptoms if rule["match"] == "all" else bool(required & symptoms)
+        if matches:
+            levels.append(SEVERITY_PRIORITY[rule["severity"]])
+    return max(levels, default=0)
+
+
+@lru_cache(maxsize=None)
+def _symptom_question(symptom: str) -> Question | None:
+    labels = []
+    for language in ("en", "bn"):
+        # Some aliases are shared by two lexicon entries. Only ask a phrase
+        # that actually resolves to the symptom the answer will record.
+        label = next((
+            title for title in SYMPTOMS[symptom].get(language, ())
+            if extract(title).symptoms == [symptom]
+        ), None)
+        if label is None:
+            return None
+        labels.append(label)
+    return Question(
+        f"symptom:{symptom}", f"Do you have {labels[0]}?", f"{labels[1]} আছে কি?",
+        options=YES_NO, priority=94,
+    )
+
+
+def _knowledge_question(
+    extracted: ExtractionResult, answers: dict[str, str], *, safety_only: bool = False
+) -> Question | None:
+    """Choose a missing clue that could materially change the differential."""
+    now = datetime.now(timezone.utc)
+    duration = extracted.duration_days
+    symptoms = extracted.symptoms
+    candidates = _score_order(differential(symptoms, duration_days=duration, now=now))
+    if not candidates:
+        return None
+    leader = candidates[0]
+    close = [item for item in candidates if item["relative_to_top"] >= 0.55]
+    known = _known_symptoms(extracted)
     weights: dict[str, float] = {}
-    for candidate in differential(extracted.symptoms, duration_days=extracted.duration_days):
-        supporting = CONDITIONS[candidate["condition"]]["supporting"]
-        for symptom, weight in supporting.items():
-            if symptom in SYMPTOMS and symptom not in known:
-                weights[symptom] = max(weights.get(symptom, 0), weight * candidate["relative_to_top"])
-    ranked = sorted(weights, key=lambda symptom: (-weights[symptom], symptom))[:3]
-    return [
-        Question(f"symptom:{symptom}", f"Do you have {SYMPTOMS[symptom]['en'][0]}?",
-                 f"{SYMPTOMS[symptom]['bn'][0]} আছে কি?", options=YES_NO, priority=94 - index)
-        for index, symptom in enumerate(ranked)
-    ]
+    for item in close:
+        for symptom, weight in CONDITIONS[item["condition"]]["supporting"].items():
+            if symptom in SYMPTOMS and symptom not in known and f"symptom:{symptom}" not in answers:
+                weights[symptom] = max(weights.get(symptom, 0), weight * item["relative_to_top"])
+
+    best = None
+    close_keys = {item["condition"] for item in close}
+    current_rule_level = _matched_rule_level(set(symptoms))
+    for symptom in sorted(weights, key=lambda key: (-weights[key], key))[:8]:
+        # Standalone emergency symptoms are handled by reviewed prompts and
+        # the initial safety gate, rather than inferred from an association.
+        if check_red_flags([symptom]):
+            continue
+        question = _symptom_question(symptom)
+        if question is None:
+            continue
+        with_symptom = [*symptoms, symptom]
+        reranked = _score_order(differential(with_symptom, duration_days=duration, now=now))
+        if not reranked:
+            continue
+        new_lead = reranked[0]
+        scores = {item["condition"]: item["relative_to_top"] for item in reranked}
+        if check_red_flags(with_symptom):
+            gain = 4.0
+        elif safety_only:
+            continue
+        elif _matched_rule_level(set(with_symptom)) > current_rule_level:
+            gain = 3.0
+        elif (
+            new_lead["condition"] in close_keys
+            and new_lead["condition"] != leader["condition"]
+            and scores.get(leader["condition"], 0) <= 0.85
+        ):
+            gain = 2.0
+        elif len(close) > 1 and scores.get(close[1]["condition"], 0) <= close[1]["relative_to_top"] - 0.20:
+            gain = 1.0
+        elif len(symptoms) == 1 and symptom in new_lead["matched_symptoms"]:
+            gain = 0.5
+        else:
+            continue
+        score = (gain, weights[symptom])
+        if best is None or score > best[0]:
+            best = (score, question)
+    if best is not None:
+        return best[1]
+    if not safety_only and duration is None and not _already_answered(answers.get("duration")) and any(
+        CONDITIONS[item["condition"]].get("duration_days_min") is not None for item in close
+    ):
+        return _BANK["duration"]
+    return None
+
+
+def _presentation_questions(extracted: ExtractionResult, image_kind: str | None) -> list[Question]:
+    symptoms = set(extracted.symptoms)
+    questions = []
+    if symptoms & {"chest_pain", "cough"} and (
+        symptoms & {"chest_pain", "high_fever", "fever"} or image_kind == "xray"
+    ):
+        questions.append(_BREATHING)
+    if symptoms & _FEVER and (
+        symptoms & (_FEVER_CONTEXT | {"high_fever"})
+        or ("cough" not in symptoms and (extracted.duration_days or 0) >= 3)
+    ):
+        questions.append(_BANK["dengue_warning_abdomen"])
+    elif symptoms and symptoms <= _COMMON_COLD:
+        # Routine respiratory notes use a single breathing check or a
+        # missing duration. They do not walk the full differential.
+        if "cough" not in symptoms or "fever" not in symptoms:
+            questions.append(_BANK["duration"])
+        if image_kind is None:
+            return questions
+
+    questions.extend(question for trigger, question in _GUT_CHECKS.items() if trigger in symptoms)
+    if symptoms & {"skin_rash", "rash", "itching"}:
+        questions.append(_BANK["skin_change"])
+    if image_kind:
+        for key in sorted(IMAGE_QUESTIONS[image_kind]):
+            questions.append(_BREATHING if key == _BREATHING.id else _BANK[key])
+    return questions
+
+
+def _confirmed_new_information(
+    original: ExtractionResult, updated: ExtractionResult, answers: dict[str, str]
+) -> bool:
+    """A previous useful answer should not make every later turn eligible."""
+    if not answers:
+        return True
+    key, value = next(reversed(answers.items()))
+    if key in {"duration", "cough_duration"}:
+        return original.duration_days is None and updated.duration_days is not None
+    if key.startswith("symptom:"):
+        symptom = key.removeprefix("symptom:")
+        if symptom not in updated.symptoms or symptom in original.symptoms or value != "yes":
+            return False
+        before = set(updated.symptoms) - {symptom}
+        return (
+            _matched_rule_level(set(updated.symptoms)) != _matched_rule_level(before)
+            or bool(set(original.symptoms) != set(updated.symptoms) and len(before) == 1)
+        )
+    if key in {"clarify_symptom", "skin_change", "vision_change", "oral_lesion"} and value != "unknown":
+        information = extract(value)
+        return bool(set(information.symptoms) - set(original.symptoms))
+    return False
 
 
 def next_questions(
@@ -150,11 +308,17 @@ def next_questions(
     image_kind: str | None = None,
     age_years: int | None = None,
     temperature_c: float | None = None,
-    limit: int = 5,
+    limit: int = 1,
 ) -> dict:
     """Return the next highest-information questions for this presentation."""
-    answers = {key: value for key, value in (answers or {}).items() if isinstance(value, str)}
-    extracted = extract(note or "")
+    answers = {
+        key: value.strip() for key, value in (answers or {}).items()
+        if isinstance(value, str) and value.strip()
+    }
+    original = extract(note or "")
+    extracted = replace(
+        original, symptoms=list(original.symptoms), negated_symptoms=list(original.negated_symptoms),
+    )
     apply_interview_answers(extracted, answers)
     symptoms = set(extracted.symptoms)
     for item in observed_symptoms or []:
@@ -163,46 +327,49 @@ def next_questions(
 
     extracted.symptoms = sorted(symptoms)
     flags = interview_safety_flags(extracted, answers, age_years, temperature_c)
-    bank = (*QUESTIONS, *_knowledge_questions(extracted)) if not flags else ()
-    image_questions = IMAGE_QUESTIONS.get(image_kind, set()) if modality == "image" else set()
+    image_context = image_kind if modality == "image" and image_kind in IMAGE_QUESTIONS else None
+    known = _known_symptoms(extracted)
+    can_ask = not flags
+    bank = _presentation_questions(extracted, image_context) if can_ask else []
+    insufficient = not symptoms and not flags
+    if can_ask and insufficient and not image_context:
+        bank = [_BANK["clarify_symptom"]]
+    # A negative answer to the reviewed fever warning question already
+    # covers both kinds of bleeding. An uncertain answer covers neither.
+    covered = _FEVER_WARNING_QUESTIONS if answers.get("dengue_warning_abdomen") == "no" else set()
     candidates = [
         q for q in bank
-        if (_matches(q, symptoms) or q.id in image_questions) and not _already_answered(answers.get(q.id))
-        and (q.id != "image_symptom_context" or modality == "image")
-        and (q.id != "duration" or extracted.duration_days is None)
-        and (q.id != "fever_temperature" or temperature_c is None)
+        if not _already_answered(answers.get(q.id))
+        and q.id not in covered
+        and (not q.id.startswith("symptom:") or q.id.removeprefix("symptom:") not in known)
+        and (q.id not in {"duration", "skin_change"} or extracted.duration_days is None)
     ]
-    # Safety gates first; then questions that distinguish the local febrile
-    # differential. Stable ordering keeps the interview calm and testable.
+    # Once the targeted checks cover a presentation, stop. Otherwise, the
+    # differential may ask another question when new information justifies it.
+    if can_ask and not insufficient and not candidates and not symptoms <= _COMMON_COLD:
+        informative = _confirmed_new_information(original, extracted, answers)
+        # Image questions cover the selected screening. They do not replace
+        # the interview for other symptoms described alongside the upload.
+        symptom_bank = _presentation_questions(extracted, None) if image_context else bank
+        if image_context and original.symptoms and answers:
+            image_only = IMAGE_QUESTIONS[image_context] - {q.id for q in symptom_bank}
+            informative |= next(reversed(answers)) in image_only
+        question = _knowledge_question(extracted, answers, safety_only=bool(symptom_bank) or not informative)
+        if question:
+            candidates.append(question)
     candidates.sort(key=lambda q: (-q.priority, q.id))
-    selected = candidates[: max(1, min(limit, 8))]
-
-    # The generated tier fills whatever room the reviewed questions left. It
-    # is asked only about symptoms the lexicon can name, and it never
-    # displaces a reviewed question.
-    generated = []
-    if not flags and len(selected) < limit:
-        generated = [
-            q for q in generated_questions(extracted.symptoms)
-            if not _already_answered(answers.get(q["id"]))
-        ]
-        room = max(0, min(limit, 8) - len(selected))
-        generated = generated[:room]
-    else:
-        generated = []
+    # Preserve the old API parameter while enforcing one question per response.
+    selected = candidates[:min(limit, 1)]
 
     return {
         "symptoms_detected": sorted(symptoms),
         "safety_flags": [flag["flag"] for flag in flags],
         "modality": modality,
         "data_driven": True,
-        # Only the sources that actually contributed. A blank entry here
-        # would read as a missing basis rather than an unused one.
         "data_basis": [
-            "SasthoSetu condition knowledge base",
-            *(
-                ["generated multilingual question corpus"] if generated else []
-            ),
+            "SasthoSetu condition knowledge base" if q.id.startswith("symptom:") and q not in _CURATED_SYMPTOM_QUESTIONS
+            else "curated interview"
+            for q in selected
         ],
         "questions": [
             {
@@ -213,11 +380,21 @@ def next_questions(
                 "options": list(q.options),
                 "priority": q.priority,
                 "disease_tags": list(q.disease_tags),
-                "question_basis": "condition_knowledge_base" if q.id.startswith("symptom:") else "curated_interview",
+                "question_basis": (
+                    "condition_knowledge_base" if q.id.startswith("symptom:") and q not in _CURATED_SYMPTOM_QUESTIONS
+                    else "curated_interview"
+                ),
             }
             for q in selected
-        ] + generated,
-        "complete_enough_for_triage": len(selected) == 0 and not generated,
+        ],
+        "status": (
+            "emergency" if flags else
+            "needs_clarification" if selected and insufficient else
+            "follow_up" if selected else
+            "insufficient_information" if insufficient else
+            "ready"
+        ),
+        "complete_enough_for_triage": not selected and not insufficient,
         "disclaimer_en": "These questions improve urgency and differential support; they do not confirm a diagnosis.",
         "disclaimer_bn": "এই প্রশ্নগুলো জরুরি মাত্রা ও সম্ভাব্য কারণ বুঝতে সাহায্য করে; নিশ্চিত রোগ নির্ণয় করে না।",
     }

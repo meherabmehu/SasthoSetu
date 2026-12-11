@@ -83,7 +83,7 @@ def triage(notes: str, age: Optional[int] = None,
     eff_age = age if age is not None else ents.age
 
     model = _model()
-    frame = pd.DataFrame([{"text": notes or "", "age": eff_age}])
+    frame = pd.DataFrame([{"text": notes or "", "age": eff_age, "interview_entities": ents}])
 
     try:
         proba = model.predict_proba(frame)[0]
@@ -105,6 +105,9 @@ def triage(notes: str, age: Optional[int] = None,
     level = apply_safety_override(ml_level, flags)
     if flags:                      # rule override is deterministic, not probabilistic
         confidence = max(confidence, 0.98)
+    elif not ents.symptoms:
+        level = max(level, 2)
+        confidence = 0.0
 
     confidence_percent = round(confidence * 100)
     if confidence_percent >= 85:
@@ -126,6 +129,7 @@ def triage(notes: str, age: Optional[int] = None,
         "confidence": confidence_percent,
         "confidence_band": confidence_band,
         "low_confidence": low_confidence,
+        "insufficient_information": not ents.symptoms and not flags,
         "uncertainty_note": (
             "The ML score is suggestive and is not a diagnosis. "
             "Safety red flags and clinician review remain authoritative."

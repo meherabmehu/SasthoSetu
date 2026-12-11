@@ -21,6 +21,7 @@
     <div class="page-head">
       <h1 data-i18n="triage.title">উপসর্গ পরীক্ষা</h1>
       <p data-i18n="triage.subtitle">আপনার সমস্যা বাংলায় লিখুন বা বলুন</p>
+      <a id="screeningModeLink" href="triage.html?image=1" class="btn btn-secondary mt-2" data-i18n="nav.imaging">ছবি দিয়ে পরীক্ষা</a>
     </div>
 
     <div class="triage-shell">
@@ -28,6 +29,28 @@
         <h2 id="formHeading" class="sr-only">Symptom entry</h2>
 
         <form id="triageForm" novalidate>
+          <div id="imagingFields" hidden>
+            <div class="field">
+              <label for="imageKind" class="label" data-i18n="imaging.category">ছবির ধরন</label>
+              <select id="imageKind" class="select" required>
+                <option value="" data-i18n="imaging.selectCategory">ছবির ধরন বেছে নিন</option>
+                <option value="skin" data-i18n="nav.skin">ত্বক পরীক্ষা</option>
+                <option value="xray" data-i18n="xray.title">বুকের এক্স-রে পরীক্ষা</option>
+                <option value="eye" data-i18n="eye.title">চোখের রেটিনা পরীক্ষা</option>
+                <option value="oral" data-i18n="oral.title">মুখের পরীক্ষা</option>
+              </select>
+            </div>
+            <div class="field" id="imageFileField" hidden>
+              <label for="imageUpload" class="label" data-i18n="skin.choose">ছবি বাছুন বা তুলুন</label>
+              <input id="imageUpload" class="input" type="file" accept="image/jpeg,image/png,image/webp"
+                aria-describedby="imageTip imageAvailability imageError">
+              <p class="hint" id="imageTip"></p>
+              <img id="imagePreview" alt="আপলোড করা ছবির প্রিভিউ"
+                style="max-width:100%;max-height:240px;object-fit:contain;border-radius:var(--radius)" hidden>
+            </div>
+            <p id="imageAvailability" class="hint" role="status" hidden></p>
+            <p id="imageError" class="error-text" role="alert" hidden></p>
+          </div>
           <div class="field">
             <label class="label" for="symptoms" data-i18n="triage.symptomsLabel">আপনার উপসর্গ</label>
             <div class="row" style="align-items:flex-start">
@@ -46,6 +69,12 @@
                 <option value="en-US">English</option>
               </select>
             </label>
+            <div class="field">
+              <label for="voiceUpload" class="label" id="voiceUploadLabel">অডিও ফাইল</label>
+              <input id="voiceUpload" type="file" accept="audio/*,.wav" class="input">
+              <button id="transcribeBtn" class="btn btn-secondary mt-2" type="button">লেখায় রূপান্তর করুন</button>
+              <p id="voiceUploadStatus" class="hint" role="status"></p>
+            </div>
             <p id="symptomHint" class="hint" data-i18n="triage.subtitle">
               আপনার সমস্যা বাংলায় লিখুন বা বলুন
             </p>
@@ -80,6 +109,7 @@
 
       <section class="result-panel" aria-live="polite" aria-atomic="true">
         <div id="result"></div>
+        <div id="imageResult"></div>
       </section>
     </div>
 
@@ -92,14 +122,18 @@
 
 <script type="module">
 import { i18n } from './assets/js/i18n.js';
-import { api, session } from './assets/js/api.js';
+import { API_BASE, api, session } from './assets/js/api.js';
 import {
   renderChrome, renderFooter, toast, escapeHtml, severityChip,
   severityNumber, setBusy, formatDateTime, emptyState,
   requireAuth,
 } from './assets/js/ui.js';
 
-renderChrome({ active: 'triage.html' });
+const imageParam = new URLSearchParams(location.search).get('image');
+const imageKinds = ['skin', 'xray', 'eye', 'oral'];
+let imageKind = imageKinds.includes(imageParam) ? imageParam : '';
+const hasImageContext = imageParam === '1' || Boolean(imageKind);
+renderChrome({ active: hasImageContext ? 'triage.html?image=1' : 'triage.html' });
 if (!requireAuth()) throw new Error('unauthenticated');
 
 // Common presentations offered as one-tap chips. This is the difference
@@ -126,13 +160,156 @@ const resultEl = document.getElementById('result');
 const errorEl = document.getElementById('symptomError');
 const form = document.getElementById('triageForm');
 const submitBtn = document.getElementById('submitBtn');
+const audioFile = document.getElementById('voiceUpload');
+const transcribeBtn = document.getElementById('transcribeBtn');
+const voiceStatus = document.getElementById('voiceUploadStatus');
+const banglaUI = i18n.lang === 'bn';
+document.getElementById('voiceUploadLabel').textContent = banglaUI ? 'অডিও ফাইল' : 'Audio recording';
+transcribeBtn.textContent = banglaUI ? 'লেখায় রূপান্তর করুন' : 'Transcribe recording';
+transcribeBtn.addEventListener('click', async () => {
+  const file = audioFile.files[0];
+  if (!file || file.size > 12 * 1024 * 1024) {
+    voiceStatus.textContent = banglaUI ? '১২ এমবির মধ্যে একটি অডিও ফাইল বাছুন।'
+      : 'Choose an audio file of up to 12 MB.';
+    return;
+  }
+  const body = new FormData();
+  body.append('audio', file);
+  transcribeBtn.disabled = true;
+  voiceStatus.textContent = banglaUI ? 'অডিও থেকে লেখা হচ্ছে…' : 'Transcribing…';
+  try {
+    const response = await fetch(`${API_BASE}/ai/voice/transcribe`, {
+      method: 'POST', body, headers: { Authorization: `Bearer ${session.token}` },
+    });
+    const data = await response.json();
+    if (!response.ok || typeof data.transcript !== 'string' || !data.transcript.trim()) {
+      throw new Error('transcript unavailable');
+    }
+    const note = [symptomsEl.value.trim(), data.transcript.trim()].filter(Boolean).join(', ');
+    if (note.length > symptomsEl.maxLength) {
+      voiceStatus.textContent = banglaUI ? 'আগের লেখা ছোট করে আবার চেষ্টা করুন।'
+        : 'Shorten the existing description and try again.';
+      return;
+    }
+    symptomsEl.value = note;
+    if (!hasImageContext) inputModality = 'voice';
+    const recognized = !Array.isArray(data.symptoms_detected) || data.symptoms_detected.length > 0;
+    voiceStatus.textContent = recognized
+      ? (banglaUI ? 'লেখাটি দেখে ঠিক থাকলে পরীক্ষা করুন।' : 'Review the transcript, then check your symptoms.')
+      : (banglaUI ? 'লেখা থেকে কোনো উপসর্গ বোঝা যায়নি। পরীক্ষা করার আগে লেখাটি ঠিক করুন।'
+        : 'No symptoms were recognized. Correct the transcript before checking symptoms.');
+    symptomsEl.focus();
+  } catch {
+    voiceStatus.textContent = banglaUI ? 'অডিও থেকে লেখা যায়নি। উপসর্গ লিখে বা মাইক্রোফোনে বলে চেষ্টা করুন।'
+      : 'Could not transcribe the recording. Try typing your symptoms or using the microphone.';
+  } finally {
+    transcribeBtn.disabled = false;
+  }
+});
 let followUpAnswers = {};
 let pendingFollowUps = [];
-const imageKind = new URLSearchParams(location.search).get('image');
-const hasImageContext = ['skin', 'xray', 'eye', 'oral'].includes(imageKind);
 let inputModality = hasImageContext ? 'image' : 'text';
 let interviewKey = '';
 let finishInterview = false;
+let submitting = false;
+
+const imageCategory = document.getElementById('imageKind');
+const imageUpload = document.getElementById('imageUpload');
+const imagePreview = document.getElementById('imagePreview');
+const imageError = document.getElementById('imageError');
+const imageAvailability = document.getElementById('imageAvailability');
+const imageResult = document.getElementById('imageResult');
+let imageModelStatus;
+
+function showImageError(message, field) {
+  imageError.textContent = message;
+  imageError.hidden = !message;
+  if (field) {
+    field.setAttribute('aria-invalid', 'true');
+    field.focus();
+  }
+}
+
+function resetImageInterview() {
+  interviewKey = '';
+  resultEl.replaceChildren();
+  imageResult.replaceChildren();
+  imageCategory.removeAttribute('aria-invalid');
+  imageUpload.removeAttribute('aria-invalid');
+  showImageError('');
+}
+
+function renderImageLabels() {
+  document.title = `${i18n.t('nav.imaging')} · SasthoSetu`;
+  imagePreview.alt = i18n.t('imaging.preview');
+  document.getElementById('imageTip').textContent = imageKind ? i18n.t(`${imageKind}.tips`) : '';
+  const unavailable = imageModelStatus?.available === false;
+  const partialXray = imageKind === 'xray' && imageModelStatus?.available
+    && imageModelStatus.tuberculosis_available === false;
+  imageAvailability.hidden = !unavailable && !partialXray;
+  imageAvailability.textContent = unavailable ? i18n.t('imaging.offline')
+    : partialXray ? i18n.t('imaging.xrayPartial') : '';
+}
+
+async function updateImageCategory() {
+  document.getElementById('imageFileField').hidden = !imageKind;
+  imageModelStatus = undefined;
+  renderImageLabels();
+  if (!imageKind) return;
+  const kind = imageKind;
+  try {
+    const status = await api.get(`/ai/${kind}-check/status`);
+    if (imageKind !== kind) return;
+    imageModelStatus = status;
+    renderImageLabels();
+  } catch {
+    // A failed status request is inconclusive. Let the upload report its own status.
+  }
+}
+
+function updateImagePreview(file) {
+  if (imagePreview.src) URL.revokeObjectURL(imagePreview.src);
+  imagePreview.removeAttribute('src');
+  imagePreview.hidden = !file;
+  if (file) imagePreview.src = URL.createObjectURL(file);
+}
+
+if (hasImageContext) {
+  const switchLink = document.getElementById('screeningModeLink');
+  switchLink.href = 'triage.html';
+  switchLink.dataset.i18n = 'nav.triage';
+  document.querySelector('.page-head h1').dataset.i18n = 'nav.imaging';
+  document.querySelector('.page-head p').dataset.i18n = 'imaging.subtitle';
+  document.querySelector('label[for="symptoms"]').dataset.i18n = 'imaging.message';
+  document.getElementById('symptomHint').dataset.i18n = 'imaging.messageHint';
+  submitBtn.dataset.i18n = 'imaging.start';
+  symptomsEl.required = false;
+  document.getElementById('imagingFields').hidden = false;
+  imageCategory.value = imageKind;
+  imageCategory.addEventListener('change', () => {
+    imageKind = imageCategory.value;
+    const url = new URL(location.href);
+    url.searchParams.set('image', imageKind || '1');
+    history.replaceState(null, '', url);
+    imageUpload.value = '';
+    updateImagePreview();
+    resetImageInterview();
+    updateImageCategory();
+  });
+  imageUpload.addEventListener('change', () => {
+    resetImageInterview();
+    const file = imageUpload.files[0];
+    if (file?.size > 12 * 1024 * 1024) {
+      imageUpload.value = '';
+      updateImagePreview();
+      showImageError(i18n.t('skin.tooBig'), imageUpload);
+      return;
+    }
+    updateImagePreview(file);
+  });
+  window.addEventListener('languagechange', renderImageLabels);
+  updateImageCategory();
+}
 
 const selected = new Set();
 
@@ -442,8 +619,7 @@ function renderFollowUps(payload) {
   if (!pendingFollowUps.length) return false;
   const bn = i18n.lang === 'bn';
   resultEl.innerHTML = `<div class="card" id="followUpCard">
-    <h3>${bn ? 'আরও কিছু প্রশ্ন' : 'A few questions to understand this safely'}</h3>
-    <p class="hint">${bn ? payload.disclaimer_bn : payload.disclaimer_en}</p>
+    <h3>${bn ? 'পরবর্তী প্রশ্ন' : 'Follow-up question'}</h3>
     <div class="stack mt-4">${pendingFollowUps.map((q) => {
       const options = q.options || [];
       if (['number', 'duration', 'free_text'].includes(q.kind)) {
@@ -459,39 +635,97 @@ function renderFollowUps(payload) {
       return `<fieldset class="field" style="border:0;padding:0"><legend class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</legend>
         <div class="symptom-chips">${choices.map((o) => `<label class="chip"><input type="radio" name="follow-${escapeHtml(q.id)}" data-question="${escapeHtml(q.id)}" value="${escapeHtml(o.value)}"> ${escapeHtml(bn ? o.label_bn : o.label_en)}</label>`).join('')}</div></fieldset>`;
     }).join('')}</div>
-    <button type="button" class="btn btn-block mt-4" id="continueFollowUp">${bn ? 'উত্তর দিয়ে ফলাফল দেখুন' : 'Continue to results'}</button>
-    <button type="button" class="btn btn-secondary btn-block mt-2" id="finishInterview">${bn ? 'এখন ফলাফল দেখুন' : 'See results now'}</button>
+    <button type="button" class="btn btn-block mt-4" id="continueFollowUp">${bn ? 'চালিয়ে যান' : 'Continue'}</button>
+    <button type="button" class="btn btn-secondary btn-block mt-2" id="finishInterview">${bn ? 'প্রশ্ন এড়িয়ে ফল দেখুন' : 'Skip to results'}</button>
   </div>`;
   document.getElementById('finishInterview').addEventListener('click', () => {
     finishInterview = true;
     document.getElementById('continueFollowUp').click();
   });
   document.getElementById('continueFollowUp').addEventListener('click', () => {
+    const previousCount = Object.keys(followUpAnswers).length;
     document.querySelectorAll('.follow-up-answer').forEach((el) => {
       if (el.value.trim()) followUpAnswers[el.dataset.question] = el.value.trim();
     });
     document.querySelectorAll('input[type="radio"][data-question]:checked').forEach((el) => {
       followUpAnswers[el.dataset.question] = el.value;
     });
+    if (Object.keys(followUpAnswers).length === previousCount) finishInterview = true;
     form.dispatchEvent(new Event('submit', { cancelable: true }));
   });
   resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  resultEl.querySelector('input')?.focus({ preventScroll: true });
   return true;
+}
+
+async function screenImage(file, age, kind) {
+  if (imageModelStatus?.available === false) {
+    imageResult.innerHTML = `<div class="alert alert-warning mt-4">${escapeHtml(i18n.t('imaging.offline'))}</div>`;
+    return;
+  }
+  const body = new FormData();
+  body.append('image', file);
+  if (age !== '') body.append('age_years', age);
+
+  try {
+    const response = await fetch(`${API_BASE}/ai/${kind}-check`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.token}` },
+      body,
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) {
+      throw new Error(response.status === 503 ? i18n.t('imaging.offline')
+        : typeof data?.detail === 'string' ? data.detail : i18n.t('status.error'));
+    }
+    const tone = data.urgent ? 'danger' : data.band === 'watch_it' ? 'success' : 'warning';
+    const findings = (data.findings ?? data.differential ?? []).map((item) =>
+      `<li>${escapeHtml(i18n.pick(item.name_en, item.name_bn))} · ${Math.round(item.likelihood * 100)}%</li>`
+    ).join('');
+    const doctorLink = data.recommended_specialty ? `<a class="btn btn-secondary mt-4" href="recommend.html?${new URLSearchParams({
+      specialty: data.recommended_specialty, urgent: Boolean(data.urgent),
+    })}">${escapeHtml(i18n.t('rec.title'))}</a>` : '';
+    imageResult.innerHTML = `<div class="card mt-4">
+      <h3>${escapeHtml(i18n.t('imaging.result'))} · ${escapeHtml(i18n.t(kind === 'skin' ? 'nav.skin' : `${kind}.title`))}</h3>
+      <p class="alert alert-${tone}">${escapeHtml(i18n.pick(data.advice, data.advice_bn))}</p>
+      ${findings ? `<ul>${findings}</ul>` : ''}
+      <p class="hint">${escapeHtml(i18n.pick(data.disclaimer, data.disclaimer_bn) || i18n.t('disclaimer'))}</p>
+      ${doctorLink}
+    </div>`;
+  } catch (error) {
+    imageResult.innerHTML = `<div class="alert alert-danger mt-4" role="alert">${escapeHtml(error.message)}</div>`;
+  }
 }
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (submitting) return;
   const text = symptomsEl.value.trim();
+  const file = imageUpload.files[0];
 
   errorEl.classList.add('hidden');
   symptomsEl.removeAttribute('aria-invalid');
 
-  if (text.length < 3) {
+  if ((!hasImageContext || text) && text.length < 3) {
     errorEl.textContent = i18n.t('triage.emptyInput');
     errorEl.classList.remove('hidden');
     symptomsEl.setAttribute('aria-invalid', 'true');
     symptomsEl.focus();
     return;
+  }
+
+  if (hasImageContext) {
+    showImageError('');
+    imageCategory.removeAttribute('aria-invalid');
+    imageUpload.removeAttribute('aria-invalid');
+    if (!imageKind) {
+      showImageError(i18n.t('imaging.selectCategory'), imageCategory);
+      return;
+    }
+    if (!file && !text) {
+      showImageError(i18n.t('skin.needPhoto'), imageUpload);
+      return;
+    }
   }
 
   const body = { symptoms: text, language: i18n.lang === 'bn' ? 'bn' : 'en' };
@@ -507,7 +741,10 @@ form.addEventListener('submit', async (event) => {
   }
   body.answers = followUpAnswers;
 
+  submitting = true;
+  imageCategory.disabled = imageUpload.disabled = true;
   setBusy(submitBtn, true, i18n.t('triage.analyzing'));
+  imageResult.replaceChildren();
   resultEl.innerHTML = `<div class="card"><div class="skeleton" style="height:80px"></div></div>`;
 
   try {
@@ -515,20 +752,36 @@ form.addEventListener('submit', async (event) => {
     // and observations supplied by an image/record workflow. It asks only
     // unanswered, presentation-specific questions and never replaces the
     // deterministic emergency checks in the API.
-    const followUp = finishInterview ? null : await api.post('/triage/follow-up', {
+    const followUp = finishInterview && !hasImageContext ? null : await api.post('/triage/follow-up', {
       ...body,
       modality: inputModality,
       image_kind: hasImageContext ? imageKind : null,
-      limit: 5,
+      limit: 1,
     }, { auth: session.isAuthenticated });
-    if (followUp && renderFollowUps(followUp)) {
-      setBusy(submitBtn, false);
+    if (hasImageContext && !file && followUp.status !== 'emergency') {
+      resultEl.replaceChildren();
+      showImageError(i18n.t('skin.needPhoto'), imageUpload);
       return;
     }
-    const data = await api.post('/triage/sessions', body, { auth: session.isAuthenticated });
-    renderResult(data);
+    if (!finishInterview && followUp && renderFollowUps(followUp)) return;
+    const hasReportedSymptoms = text || followUp?.symptoms_detected?.length || followUp?.safety_flags?.length;
+    let emergency = followUp?.status === 'emergency';
+    if (!hasImageContext || hasReportedSymptoms) {
+      const data = await api.post('/triage/sessions', {
+        ...body, symptoms: text || i18n.t('nav.imaging'),
+      }, { auth: session.isAuthenticated });
+      renderResult(data);
+      emergency ||= data.triage_level === 'EMERGENCY';
+      if (session.isAuthenticated) loadHistory();
+    } else {
+      resultEl.replaceChildren();
+    }
+    if (hasImageContext && file && !emergency) {
+      imageResult.innerHTML = `<div class="card"><div class="skeleton" style="height:80px"></div></div>`;
+      await screenImage(file, age, imageKind);
+      if (!hasReportedSymptoms) imageResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
     interviewKey = '';
-    if (session.isAuthenticated) loadHistory();
   } catch (error) {
     // A rejected field is a correction to make in the form, so it belongs
     // beside the form. Showing it in the results panel put the message at the
@@ -543,6 +796,8 @@ form.addEventListener('submit', async (event) => {
         `<div class="alert alert-danger">${escapeHtml(error.message)}</div>`;
     }
   } finally {
+    submitting = false;
+    imageCategory.disabled = imageUpload.disabled = false;
     setBusy(submitBtn, false);
   }
 });

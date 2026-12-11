@@ -27,12 +27,36 @@ The API is `POST /v1/triage/follow-up` and accepts `symptoms`, `answers`,
 `form`), an `image_kind`, and a question limit. The browser symptom flow calls
 it before creating a triage session.
 
-The runtime uses three tiers, and every question says which one it came from
-in its `question_basis`: the reviewed `curated_interview` bank, the
-`condition_knowledge_base` questions built from symptoms missing in the
-differential, and the `generated_corpus` tier from the global question
-corpus. The generated tier sits last, fills only the room the reviewed
-questions left, and never displaces a reviewed question.
+The runtime asks one question at a time and reevaluates after every answer.
+A routine fever and cough note gets a breathing check when the note lacks
+that information. A reported emergency goes straight to triage. Multiple
+independent warning signs can need more checks. A negative answer skips
+equivalent checks, and known details are not asked again. The browser moves
+to the result automatically when the server has no relevant question left.
+Each question identifies its source in `question_basis`, either the
+curated bank or a missing symptom in the condition knowledge base. The
+generated corpus remains available for offline evaluation.
+
+Outside the reviewed checks, the interviewer uses the same selection rule for
+every condition in the knowledge base. It checks whether a missing symptom
+could trigger an existing safety rule, change the triage advice, distinguish
+close candidates, or add evidence to a single-symptom note. An uncertain or
+unhelpful answer ends diagnostic exploration while leaving relevant safety
+checks eligible. If no useful question is available, the interview ends.
+
+If no symptom is recognized, the API offers one clarification and returns
+`insufficient_information` if the reply stays unclear. It then directs the
+user to the existing clinical-review result. The rural sandbox accepts
+`adaptive: true` for SMS, IVR and community health worker submissions. A
+gateway or worker client can resend the original input with the returned
+question ID and an `answers` value. IVR includes the keypad answer mapping.
+Pending assessments do not create a triage record. `finish: true` lets a client
+proceed to assessment with the information collected so far.
+
+Run `python ml/evaluate_interview.py` for the synthetic interview regression
+suite. It covers the question selected, the stop condition and the final
+emergency decision across language and input variants. CI publishes the CSV
+alongside model metrics. These examples are held out from training.
 
 ## Clinical grounding
 
@@ -183,10 +207,13 @@ recording it can act on. This matters because a speech model returns a
 confident empty transcript for silence, and an empty transcript entering
 triage would be scored as a patient with no symptoms.
 
-The endpoint is `POST /v1/ai/voice/transcribe`. It accepts a multipart audio
+The endpoint is `POST /api/v1/ai/voice/transcribe`. It accepts a multipart audio
 upload and an optional age. It answers 422 for a recording the gate refuses
 and 503 when no speech model is configured. The audio is decoded in memory
 and discarded; it is never written to disk or stored against the patient.
+The web form loads the transcript into the editable description for review
+before assessment. Server-side transcription is configured independently of
+the browser microphone.
 
 `av` and `faster_whisper` are optional imports. A deployment without them
 still serves the endpoint: it accepts WAV, refuses other containers with a

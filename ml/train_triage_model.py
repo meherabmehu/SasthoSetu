@@ -43,8 +43,8 @@ from sklearn.svm import LinearSVC
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from runtime import configure_worker_cpus  # noqa: E402
 from runtime import configure_worker_cpus, strip_stop_word_address  # noqa: E402
+
 
 configure_worker_cpus()
 

@@ -146,6 +146,9 @@ jobs:
           SECRET_KEY: ci-secret-key-at-least-32-characters-long
         run: python -m unittest discover -s tests -v
 
+      - name: Evaluate synthetic adaptive interview cases
+        run: python ml/evaluate_interview.py
+
       - name: Upload model metrics
         if: always()
         uses: actions/upload-artifact@v4
@@ -154,6 +157,7 @@ jobs:
           path: |
             backend/app/ai/artifacts/*.json
             backend/app/ai/artifacts/*.csv
+            .tmp/synthetic-interview-evaluation.csv
           if-no-files-found: ignore
 
   smoke:

@@ -84,6 +84,7 @@ def main() -> None:
         "--limit", type=int, default=0,
         help="Only score the first N clips.",
     )
+    parser.add_argument("--output-dir", type=Path, default=OUT)
     args = parser.parse_args()
 
     manifest = list(csv.DictReader((VOICE_DIR / "manifest.csv").open(encoding="utf-8")))
@@ -139,7 +140,8 @@ def main() -> None:
 
         from app.ai.triage_service import triage
 
-        triage_result = triage(transcript, age=30)
+        age = 0 if entry["presentation"] == "infant_fever" else 30
+        triage_result = triage(transcript, age=age)
         predicted = triage_result["severity_level"]
         severity_total += 1
         if predicted == int(entry["severity_level"]):
@@ -171,13 +173,18 @@ def main() -> None:
         "human_speech": False,
         "corpus": "data/voice/manifest.csv",
         "clips": len(manifest),
-        "accepted_by_quality_gate": accepted,
+        "accepted_by_quality_gate": accepted + unavailable,
+        "transcribed": accepted,
         "rejected_by_quality_gate": rejected,
         "transcription_unavailable": unavailable,
         "word_error_rate": round(total_error / total_words, 4) if total_words else None,
         "symptom_recall": round(symptom_hits / symptom_total, 4) if symptom_total else None,
         "severity_agreement": round(severity_matches / severity_total, 4) if severity_total else None,
         "missed_emergencies": missed_emergencies,
+        "emergency_clips": sum(row["expected_severity"] == 5 for row in rows),
+        "untranscribed_emergency_clips": sum(
+            row["expected_severity"] == 5 and row["outcome"] != "transcribed" for row in rows
+        ),
         "clinically_validated": False,
         "note": (
             "Measured on synthetic Bangla speech. These numbers do not "
@@ -185,11 +192,11 @@ def main() -> None:
         ),
     }
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "voice_evaluation.json").write_text(
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    (args.output_dir / "voice_evaluation.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
     )
-    with (OUT / "voice_evaluation.csv").open("w", encoding="utf-8", newline="") as handle:
+    with (args.output_dir / "voice_evaluation.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
             handle,
             fieldnames=[

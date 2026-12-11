@@ -21,7 +21,7 @@ from typing import Iterable, Optional
 
 import numpy as np
 
-from .extraction import extract
+from .extraction import ExtractionResult, extract
 from .lexicon import SYMPTOMS
 from .safety import RED_FLAG_RULES, check_red_flags
 
@@ -58,8 +58,8 @@ FEATURE_NAMES = (
 )
 
 
-def _row(text: str, age: Optional[float]) -> np.ndarray:
-    result = extract(text or "")
+def _row(text: str, age: Optional[float], result: ExtractionResult | None = None) -> np.ndarray:
+    result = result if result is not None else extract(text or "")
     symptoms = result.symptoms
 
     effective_age: Optional[int] = None
@@ -140,10 +140,12 @@ def clinical_feature_matrix(frame) -> np.ndarray:
             if "age" in frame.columns
             else [None] * len(texts)
         )
+        entities = frame["interview_entities"].tolist() if "interview_entities" in frame.columns else [None] * len(texts)
     else:
         texts = [row[0] for row in frame]
         ages = [row[1] for row in frame]
+        entities = [None] * len(texts)
 
     return np.vstack(
-        [_row(text, age) for text, age in zip(texts, ages, strict=False)]
+        [_row(text, age, result) for text, age, result in zip(texts, ages, entities, strict=True)]
     )

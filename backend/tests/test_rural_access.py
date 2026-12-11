@@ -58,6 +58,19 @@ class RuralTestCase(unittest.TestCase):
 
 
 class SmsTests(RuralTestCase):
+    def test_adaptive_sms_uses_reply_and_preserves_emergency_routing(self):
+        endpoint = "/api/v1/rural/sms/triage"
+        payload = {"text": "জ্বর ও কাশি", "adaptive": True}
+        initial = self.client.post(endpoint, json=payload).json()
+        self.assertTrue(initial["needs_follow_up"])
+        self.assertEqual("symptom:shortness_of_breath", initial["question"]["id"])
+        self.assertNotIn("triage_session_id", initial)
+        final = self.client.post(endpoint, json={
+            **payload, "answers": {initial["question"]["id"]: "yes"},
+        }).json()
+        self.assertTrue(final["is_emergency"])
+        self.assertTrue(final["triage_session_id"])
+
     def test_emergency_sms_is_recognised(self):
         response = self.client.post(
             "/api/v1/rural/sms/triage",
@@ -115,6 +128,21 @@ class SmsTests(RuralTestCase):
 
 
 class IvrTests(RuralTestCase):
+    def test_adaptive_ivr_returns_a_keypad_mapping_and_uses_the_answer(self):
+        endpoint = "/api/v1/rural/ivr/select"
+        choice = next(
+            (node, digit) for node, entry in IVR_MENU.items() if entry.get("terminal")
+            for digit, symptoms in entry["options"].items() if symptoms == "বুকে ব্যথা"
+        )
+        payload = {"node": choice[0], "digit": choice[1], "adaptive": True}
+        initial = self.client.post(endpoint, json=payload).json()
+        self.assertTrue(initial["needs_follow_up"])
+        self.assertEqual("yes", initial["answer_by_digit"]["1"])
+        final = self.client.post(endpoint, json={
+            **payload, "answers": {initial["question_id"]: initial["answer_by_digit"]["1"]},
+        }).json()
+        self.assertTrue(final["is_emergency"])
+
     def test_root_menu_is_reachable(self):
         response = self.client.get("/api/v1/rural/ivr/menu")
         self.assertEqual(200, response.status_code)
@@ -215,6 +243,26 @@ class ChwBatchTests(RuralTestCase):
             headers=headers,
         ).json()
         self.assertEqual("abc-123", body["results"][0]["client_reference"])
+
+    def test_adaptive_worker_batch_returns_pending_and_immediate_emergencies(self):
+        headers = self._worker()
+        endpoint = "/api/v1/rural/chw/batch"
+        visit = {"client_reference": "question", "symptoms": "জ্বর ও কাশি", "adaptive": True}
+        emergency = {
+            "client_reference": "urgent", "symptoms": "বুকে ব্যথা আর শ্বাস নিতে কষ্ট",
+            "adaptive": True,
+        }
+        response = self.client.post(endpoint, json={"assessments": [visit, emergency]}, headers=headers)
+        self.assertEqual(200, response.status_code)
+        body = response.json()
+        self.assertEqual(1, body["accepted"])
+        self.assertEqual("urgent", body["emergencies"][0]["client_reference"])
+        pending = body["pending_follow_up"][0]
+        self.assertEqual("question", pending["client_reference"])
+        visit["answers"] = {pending["question"]["id"]: "no"}
+        response = self.client.post(endpoint, json={"assessments": [visit]}, headers=headers)
+        self.assertEqual(1, response.json()["accepted"])
+        self.assertEqual([], response.json()["pending_follow_up"])
 
     def test_batch_requires_authentication(self):
         response = self.client.post(

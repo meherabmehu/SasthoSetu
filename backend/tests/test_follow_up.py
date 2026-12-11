@@ -3,20 +3,19 @@ import unittest
 from app.ai.follow_up import next_questions
 
 
-def test_fever_questions_are_dengue_and_typhoid_specific():
+def test_fever_with_body_ache_prioritizes_warning_signs():
     result = next_questions("৩ দিন ধরে জ্বর ও শরীর ব্যথা", limit=8)
     ids = {item["id"] for item in result["questions"]}
     assert "dengue_warning_abdomen" in ids
-    assert "typhoid_gut" in ids
-    assert "chest_onset" not in ids
+    assert ids == {"dengue_warning_abdomen"}
 
 
 def test_questions_change_after_answer_and_include_safety_gate():
     first = next_questions("fever and chest pain")
     ids = {item["id"] for item in first["questions"]}
-    assert "chest_associated" in ids or "chest_onset" in ids
-    answered = next_questions("fever and chest pain", answers={"chest_onset": "no", "chest_associated": "no"})
-    assert "chest_onset" not in {item["id"] for item in answered["questions"]}
+    assert ids == {"symptom:shortness_of_breath"}
+    answered = next_questions("fever and chest pain", answers={"symptom:shortness_of_breath": "no"})
+    assert not answered["questions"]
 
 
 def test_image_observations_use_same_question_engine():
@@ -38,11 +37,22 @@ def test_answer_is_applied_to_next_round_and_final_triage():
 
 
 def test_image_type_selects_questions_without_inventing_symptoms():
-    for image_kind, question in (("skin", "skin_change"), ("xray", "cough_features"),
+    for image_kind, question in (("skin", "skin_change"), ("xray", "symptom:shortness_of_breath"),
                                  ("eye", "vision_change"), ("oral", "oral_lesion")):
         result = next_questions("", modality="image", image_kind=image_kind, limit=8)
         assert result["symptoms_detected"] == []
         assert question in {item["id"] for item in result["questions"]}
+
+
+def test_image_interview_keeps_questions_for_other_reported_symptoms():
+    image = {"modality": "image", "image_kind": "skin"}
+    result = next_questions("burning urination", **image)
+    assert [item["id"] for item in result["questions"]] == ["skin_change"]
+
+    result = next_questions("burning urination", answers={"skin_change": "two days"}, **image)
+    symptom_interview = next_questions("burning urination")
+    assert symptom_interview["questions"]
+    assert result["questions"] == symptom_interview["questions"]
 
 
 def test_temperature_and_dengue_warning_bypass_interview():
@@ -88,23 +98,138 @@ def test_the_data_basis_lists_only_the_sources_that_contributed():
         assert "generated multilingual question corpus" not in result["data_basis"]
 
 
-def test_a_generated_question_never_displaces_a_reviewed_one():
-    result = next_questions("itching all over the body", limit=8)
-    reviewed = [
-        question for question in result["questions"]
-        if question["question_basis"] != "generated_corpus"
-    ]
-    generated = [
-        question for question in result["questions"]
-        if question["question_basis"] == "generated_corpus"
-    ]
-    assert reviewed
-    assert generated
-    # The generated tier comes last in the list it was returned in.
-    ids = [question["id"] for question in result["questions"]]
-    assert ids.index(generated[0]["id"]) > max(
-        ids.index(question["id"]) for question in reviewed
+def test_simple_fever_and_cough_ask_once_across_languages_and_modalities():
+    for note, modality in (("fever and cough", "text"), ("জ্বর ও কাশি", "voice"),
+                           ("jor ar kashi", "record"), ("three days of fever and cough", "form")):
+        result = next_questions(note, modality=modality, limit=8)
+        assert [q["id"] for q in result["questions"]] == ["symptom:shortness_of_breath"]
+        for answer in ("no", "unknown"):
+            result = next_questions(note, modality=modality, answers={"symptom:shortness_of_breath": answer})
+            assert result["complete_enough_for_triage"]
+
+
+def test_already_reported_breathing_information_is_not_asked_again():
+    assert not next_questions("fever and cough, no shortness of breath")["questions"]
+    result = next_questions("fever and cough, shortness of breath")
+    assert not result["questions"]
+    assert result["safety_flags"]
+
+
+def test_later_relevant_information_can_trigger_one_more_question():
+    result = next_questions("fever", answers={"duration": "3 days"})
+    assert [q["id"] for q in result["questions"]] == ["dengue_warning_abdomen"]
+    assert not next_questions(
+        "fever", answers={"duration": "3 days", "dengue_warning_abdomen": "unknown"}
+    )["questions"]
+
+
+def test_independent_warning_checks_are_not_cut_off_after_two_answers():
+    note = "chest pain, vomiting and diarrhea"
+    answers = {}
+    for expected in ("symptom:shortness_of_breath", "symptom:blood_vomiting", "symptom:bloody_stool"):
+        result = next_questions(note, answers=answers)
+        assert [q["id"] for q in result["questions"]] == [expected]
+        answers[expected] = "no"
+    assert next_questions(note, answers=answers)["complete_enough_for_triage"]
+
+
+def test_fever_warning_answer_prevents_repeating_the_bleeding_checks():
+    note = "high fever, vomiting and diarrhea"
+    assert next_questions(note)["questions"][0]["id"] == "dengue_warning_abdomen"
+    result = next_questions(note, answers={"dengue_warning_abdomen": "no"})
+    assert result["complete_enough_for_triage"]
+
+
+def test_emergency_answer_ends_the_interview_even_with_more_checks_available():
+    result = next_questions(
+        "chest pain, vomiting and diarrhea", answers={"symptom:shortness_of_breath": "yes"}
     )
+    assert result["status"] == "emergency"
+    assert not result["questions"]
+
+
+def test_the_corpus_is_not_used_to_repeat_already_reported_symptoms():
+    result = next_questions("itching all over the body", answers={"skin_change": "2 days"})
+    assert not result["questions"]
+
+
+def test_other_common_presentations_do_not_share_the_fever_interview():
+    for note, expected in (
+        ("diarrhea", "symptom:bloody_stool"),
+        ("vomiting", "symptom:blood_vomiting"),
+        ("itching", "skin_change"),
+        ("back pain", "symptom:joint_pain"),
+    ):
+        result = next_questions(note, limit=8)
+        assert [q["id"] for q in result["questions"]] == [expected]
+        assert not next_questions(note, answers={expected: "unknown"})["questions"]
+
+
+def test_known_patterns_can_finish_with_no_question():
+    assert not next_questions("anxiety and insomnia")["questions"]
+    assert not next_questions("diarrhea, no blood in stool")["questions"]
+
+
+def test_unrecognized_text_has_one_clarification_then_a_clear_outcome():
+    for note in ("not feeling right", "bhalo lagche na", "ভালো লাগছে না"):
+        initial = next_questions(note)
+        assert initial["status"] == "needs_clarification"
+        assert [q["id"] for q in initial["questions"]] == ["clarify_symptom"]
+        unclear = next_questions(note, answers={"clarify_symptom": "still unsure"})
+        assert unclear["status"] == "insufficient_information"
+        assert not unclear["complete_enough_for_triage"]
+        assert not unclear["questions"]
+        clear = next_questions(note, answers={"clarify_symptom": "chest pain and difficulty breathing"})
+        assert clear["status"] == "emergency"
+        assert clear["safety_flags"]
+
+
+def test_ml_features_include_confirmed_symptoms_with_the_same_feature_shape():
+    import pandas as pd
+
+    from app.ai.extraction import extract
+    from app.ai.features import SYMPTOM_INDEX, clinical_feature_matrix
+    from app.ai.follow_up import apply_interview_answers
+
+    note = "fever"
+    original = clinical_feature_matrix(pd.DataFrame([{"text": note, "age": 30}]))
+    entities = extract(note)
+    apply_interview_answers(entities, {"symptom:shortness_of_breath": "yes"})
+    updated = clinical_feature_matrix(pd.DataFrame([
+        {"text": note, "age": 30, "interview_entities": entities},
+    ]))
+    index = SYMPTOM_INDEX["shortness_of_breath"]
+    assert updated.shape == original.shape
+    assert original[0, index] == 0 and updated[0, index] == 1
+
+
+def test_interview_invariants_for_every_condition_in_the_knowledge_base():
+    from app.ai.conditions import CONDITIONS
+    from app.ai.extraction import extract
+    from app.ai.lexicon import SYMPTOMS
+
+    for name, condition in CONDITIONS.items():
+        symptoms = [key for key in condition["supporting"] if key in SYMPTOMS]
+        for observed in (symptoms[:1], symptoms):
+            answers = {}
+            for _ in range(12):
+                result = next_questions("", observed_symptoms=observed, answers=answers, limit=8)
+                questions = result["questions"]
+                assert len(questions) <= 1, name
+                if result["safety_flags"]:
+                    assert not questions, name
+                if not questions:
+                    assert result["complete_enough_for_triage"], name
+                    break
+                question = questions[0]
+                key = question["id"]
+                assert key not in answers and key.removeprefix("symptom:") not in observed, name
+                if question["question_basis"] == "condition_knowledge_base":
+                    assert key.removeprefix("symptom:") in extract(question["text_en"]).symptoms, name
+                    assert key.removeprefix("symptom:") in extract(question["text_bn"]).symptoms, name
+                answers[key] = "yes" if key.startswith("symptom:") else "unknown"
+            else:
+                raise AssertionError(f"The interview did not finish for {name}")
 
 
 def load_tests(loader, suite, pattern):

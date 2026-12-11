@@ -102,21 +102,11 @@ class AudioQuality:
 def _decode_to_wav(payload: bytes) -> bytes:
     """Turn any supported audio container into 16 kHz mono PCM WAV.
 
-    Only the standard library is used. A deployment that cannot install a
-    media stack still gets the endpoint, with a clear message that the
-    recording format is unsupported, rather than a stack trace.
+    WAV uses the standard library and NumPy. Other formats use the optional
+    media decoder.
     """
-    try:
-        import audioop  # type: ignore[import-not-found]
-    except ImportError:  # pragma: no cover - Python 3.13 removed audioop
-        raise AudioRejected(
-            "This deployment cannot decode audio. Please type the symptoms "
-            "instead."
-        ) from None
-
-    # A WAV file is the common case and needs no decoding at all.
     if payload[:4] == b"RIFF" and payload[8:12] == b"WAVE":
-        return _resample_wav(payload, audioop)
+        return _resample_wav(payload)
 
     # Everything else needs a real decoder.
     try:
@@ -140,12 +130,16 @@ def _decode_to_wav(payload: bytes) -> bytes:
         resampler = av.audio.resampler.AudioResampler(format="s16",
                                                        layout="mono",
                                                        rate=TARGET_SAMPLE_RATE)
-        frames = b""
+        frames = bytearray()
         for frame in container.decode(stream):
             for resampled in resampler.resample(frame):
-                frames += resampled.to_ndarray().tobytes()
+                frames.extend(resampled.to_ndarray().tobytes())
+                if len(frames) > MAX_AUDIO_SECONDS * TARGET_SAMPLE_RATE * 2:
+                    raise AudioRejected("That recording is longer than 30 seconds.")
         for resampled in resampler.resample(None):
-            frames += resampled.to_ndarray().tobytes()
+            frames.extend(resampled.to_ndarray().tobytes())
+    except AudioRejected:
+        raise
     except Exception as error:  # noqa: BLE001
         raise AudioRejected(
             "That recording could not be read. Please record again, or type "
@@ -163,13 +157,17 @@ def _decode_to_wav(payload: bytes) -> bytes:
     return output.getvalue()
 
 
-def _resample_wav(payload: bytes, audioop) -> bytes:
+def _resample_wav(payload: bytes) -> bytes:
     """Convert a WAV file to 16 kHz mono, whatever it arrived as."""
+    import numpy as np
+
     try:
         with wave.open(io.BytesIO(payload), "rb") as source:
             channels = source.getnchannels()
             width = source.getsampwidth()
             rate = source.getframerate()
+            if source.getnframes() > MAX_AUDIO_SECONDS * rate:
+                raise AudioRejected("That recording is longer than 30 seconds.")
             frames = source.readframes(source.getnframes())
     except (wave.Error, EOFError):
         raise AudioRejected(
@@ -177,15 +175,23 @@ def _resample_wav(payload: bytes, audioop) -> bytes:
             "the symptoms instead."
         ) from None
 
-    if channels > 1:
-        frames = audioop.tomono(frames, width, 0.5, 0.5)
-    if rate != TARGET_SAMPLE_RATE:
-        frames, _ = audioop.ratecv(
-            frames, width, 1, rate, TARGET_SAMPLE_RATE, None
-        )
-    if width != 2:
-        frames = audioop.lin2lin(frames, width, 2)
-        width = 2
+    if width not in {1, 2, 3, 4} or len(frames) % (channels * width):
+        raise AudioRejected("That recording contains incomplete samples.")
+    if width == 1:
+        samples = (np.frombuffer(frames, dtype=np.uint8).astype(np.float64) - 128) * 256
+    elif width == 3:
+        parts = np.frombuffer(frames, dtype=np.uint8).reshape(-1, 3).astype(np.int32)
+        packed = parts[:, 0] | (parts[:, 1] << 8) | (parts[:, 2] << 16)
+        samples = ((packed ^ 0x800000) - 0x800000) / 256
+    else:
+        samples = np.frombuffer(frames, dtype=f"<i{width}").astype(np.float64)
+        if width == 4:
+            samples /= 65536
+    samples = samples.reshape(-1, channels).mean(axis=1)
+    if rate != TARGET_SAMPLE_RATE and samples.size:
+        positions = np.arange(round(samples.size * TARGET_SAMPLE_RATE / rate)) * rate / TARGET_SAMPLE_RATE
+        samples = np.interp(positions, np.arange(samples.size), samples)
+    frames = np.clip(samples, -32768, 32767).astype("<i2").tobytes()
 
     output = io.BytesIO()
     with wave.open(output, "wb") as handle:
@@ -278,7 +284,13 @@ def inspect_audio(payload: bytes) -> AudioQuality:
 
 def asr_enabled() -> bool:
     """Whether a speech model is configured."""
-    return bool(os.environ.get("SPEECH_API_KEY") or os.environ.get("SPEECH_MODEL"))
+    return bool(
+        os.environ.get("SPEECH_LOCAL_MODEL", "").strip()
+        or (
+            os.environ.get("SPEECH_API_KEY", "").strip()
+            and os.environ.get("SPEECH_API_URL", "").strip()
+        )
+    )
 
 
 def _wav_to_samples(wav_bytes: bytes):

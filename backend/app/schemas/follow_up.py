@@ -14,7 +14,7 @@ class FollowUpRequest(BaseModel):
     modality: Literal["text", "voice", "image", "record", "form"] = "text"
     image_kind: Literal["skin", "xray", "eye", "oral"] | None = None
     language: Literal["auto", "bn", "en"] = "auto"
-    limit: int = Field(default=5, ge=1, le=8)
+    limit: int = Field(default=1, ge=1, le=8)
 
     @field_validator("temperature_c", mode="before")
     @classmethod
