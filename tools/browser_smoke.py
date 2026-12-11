@@ -32,7 +32,32 @@ def run():
 
         page.goto(BASE + "/triage.html")
         page.locator("#chips .chip").first.wait_for()
-        page.locator("#symptoms").fill("fever")
+        transcribe_url = "**/ai/voice/transcribe"
+        page.route(transcribe_url, lambda route: route.fulfill(json={"transcript": "fever and cough"}))
+        page.locator("#voiceUpload").set_input_files({
+            "name": "fixture.wav", "mimeType": "audio/wav", "buffer": b"synthetic fixture",
+        })
+        page.locator("#transcribeBtn").click()
+        page.wait_for_function("document.querySelector('#symptoms').value === 'fever and cough'")
+        page.unroute(transcribe_url)
+        page.locator("#symptoms").fill("fever and cough")
+        with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as simple:
+            page.locator("#submitBtn").click()
+        assert [q["id"] for q in simple.value.json()["questions"]] == ["symptom:shortness_of_breath"]
+        page.locator('input[data-question="symptom:shortness_of_breath"][value="no"]').check()
+        with page.expect_response(lambda response: response.url.endswith("/triage/sessions")) as routine:
+            page.locator("#continueFollowUp").click()
+        assert routine.value.ok
+        page.locator("#result .severity-banner").wait_for()
+
+        page.locator("#symptoms").fill("chest pain, vomiting and diarrhea")
+        page.locator("#submitBtn").click()
+        for question in ("shortness_of_breath", "blood_vomiting", "bloody_stool"):
+            page.locator(f'input[data-question="symptom:{question}"][value="no"]').check()
+            page.locator("#continueFollowUp").click()
+        page.locator("#result .severity-banner").wait_for()
+
+        page.locator("#symptoms").fill("high fever and body ache")
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as interview:
             page.locator("#submitBtn").click()
         assert interview.value.ok
@@ -41,6 +66,56 @@ def run():
             page.locator("#continueFollowUp").click()
         assert assessment.value.json()["triage_level"] == "EMERGENCY"
         page.locator("#result .severity-banner.severity-5").wait_for()
+
+        uploads = []
+
+        def screen_fixture(route):
+            uploads.append(route.request.url.rsplit("/", 1)[-1])
+            assert "multipart/form-data" in route.request.headers["content-type"]
+            route.fulfill(json={
+                "band": "doctor_review", "advice": "Image review fixture",
+                "advice_bn": "ছবি স্ক্রিনিং টেস্ট", "disclaimer": "Fixture",
+                "findings": [{"name_en": "Fixture finding", "likelihood": 0.6}],
+            })
+
+        photo = {"name": "fixture.png", "mimeType": "image/png", "buffer": b"synthetic fixture"}
+        for kind, question in (
+            ("skin", "skin_change"), ("xray", "symptom:shortness_of_breath"),
+            ("eye", "vision_change"), ("oral", "oral_lesion"),
+        ):
+            page.route(f"**/ai/{kind}-check/status", lambda route: route.fulfill(json={"available": True}))
+            page.route(f"**/ai/{kind}-check", screen_fixture)
+            page.goto(f"{BASE}/{kind}.html")
+            page.wait_for_url(f"**/triage.html?image={kind}")
+            assert page.locator("#imageKind").input_value() == kind
+            assert page.locator("#imageKind option").count() == 5
+            page.locator("#imageUpload").set_input_files(photo)
+            page.locator("#imagePreview").wait_for()
+            page.locator("#submitBtn").click()
+            page.locator(f'[data-question="{question}"]').first.wait_for(state="attached")
+            assert len(uploads) == ("skin", "xray", "eye", "oral").index(kind)
+            page.locator("#finishInterview").click()
+            page.locator("#imageResult .card").wait_for()
+            assert uploads[-1] == f"{kind}-check"
+
+        page.locator("#imageKind").select_option("xray")
+        assert not page.locator("#imageUpload").input_value()
+        assert not page.locator("#imageResult .card").count()
+        page.locator("#imageUpload").set_input_files(photo)
+        page.locator("#symptoms").fill("vomiting")
+        page.locator("#submitBtn").click()
+        for question in ("shortness_of_breath", "blood_vomiting"):
+            page.locator(f'input[data-question="symptom:{question}"][value="no"]').check()
+            page.locator("#continueFollowUp").click()
+        page.locator("#result .severity-banner").wait_for()
+        page.locator("#imageResult .card").wait_for()
+        assert uploads[-1] == "xray-check"
+
+        page.locator("#symptoms").fill("chest pain and difficulty breathing")
+        page.locator("#submitBtn").click()
+        page.locator("#result .severity-banner.severity-5").wait_for()
+        assert not page.locator("#followUpCard").count()
+        assert len(uploads) == 5
 
         def sign_in(name):
             page.goto(BASE + "/index.html")

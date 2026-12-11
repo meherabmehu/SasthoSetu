@@ -355,6 +355,7 @@ def triage_symptoms(request: TriageRequest) -> TriageResponse:
         possible_condition_bn="উপসর্গগুলোর জন্য চিকিৎসকের পর্যালোচনা প্রয়োজন",
         recommended_specialty="General Physician",
         confidence=0,
+        is_underdetermined=True,
         confidence_band=band,
         uncertainty_note=notes[0],
         uncertainty_note_bn=notes[1],

@@ -24,8 +24,7 @@ from fastapi import HTTPException
 
 from sqlalchemy.orm import Session
 
-from app.ai.extraction import extract
-from app.ai.safety import check_red_flags
+from app.ai.follow_up import next_questions
 from app.models.triage_session import TriageSession
 from app.modules.symptom_checker.service import triage_symptoms
 from app.schemas.triage import TriageRequest
@@ -185,12 +184,30 @@ def compose_sms_reply(result, language: str = "bn") -> str:
     return _fit(advice + suffix)
 
 
+def _pending_question(payload, request: TriageRequest, *, modality="text"):
+    if not payload.adaptive or payload.finish:
+        return None
+    interview = next_questions(
+        request.symptoms, answers=request.answers, modality=modality,
+        age_years=request.age_years, temperature_c=request.temperature_c,
+    )
+    return next(iter(interview["questions"]), None)
+
+
 def sms_triage_service(payload, db: Session):
     """Handle an inbound SMS and return the reply to send back."""
     request = TriageRequest(
         symptoms=payload.text,
         age_years=payload.age_years,
+        answers=payload.answers,
     )
+    if (question := _pending_question(payload, request)) is not None:
+        reply = _fit(question[f"text_{payload.language}"])
+        return {
+            "reply": reply, "question": question, "needs_follow_up": True,
+            "is_sandbox": True, "message_sent": False, "is_emergency": False,
+            "segments": (len(reply) + 69) // 70, "characters": len(reply),
+        }
     result = triage_symptoms(request)
 
     # Sandbox input is not verified by a telecom provider, so it must not
@@ -283,7 +300,24 @@ def ivr_select_service(payload, db: Session):
         return ivr_menu_service(selection, payload.language)
 
     age = payload.age_years if payload.age_years is not None else entry.get("age")
-    result = triage_symptoms(TriageRequest(symptoms=selection, age_years=age))
+    request = TriageRequest(symptoms=selection, age_years=age, answers=payload.answers)
+    question = _pending_question(payload, request, modality="voice")
+    if question and question["kind"] in {"single_choice", "duration"}:
+        if question["kind"] == "duration":
+            options = {"0": "unknown", **{str(days): f"{days} days" for days in range(1, 10)}}
+            hint = {"bn": "দিনের সংখ্যা চাপুন, অথবা এড়িয়ে যেতে ০ চাপুন।",
+                    "en": "Press the number of days, or press zero to skip."}
+        else:
+            options = {"1": "yes", "2": "no", "3": "unknown"}
+            hint = {"bn": "হ্যাঁ হলে ১, না হলে ২, নিশ্চিত না হলে ৩ চাপুন।",
+                    "en": "Press 1 for yes, 2 for no, or 3 if unsure."}
+        return {
+            "node": payload.node, "digit": payload.digit, "is_terminal": False,
+            "needs_follow_up": True, "question_id": question["id"],
+            "options": sorted(options), "answer_by_digit": options,
+            "prompt": f'{question[f"text_{payload.language}"]} {hint[payload.language]}',
+        }
+    result = triage_symptoms(request)
 
     session = TriageSession(
         input_text=selection,
@@ -331,6 +365,7 @@ def chw_batch_service(payload, current_user, db: Session):
     """
     accepted = []
     rejected = []
+    pending = []
 
     for index, record in enumerate(payload.assessments):
         try:
@@ -338,11 +373,12 @@ def chw_batch_service(payload, current_user, db: Session):
                 symptoms=record.symptoms,
                 age_years=record.age_years,
                 temperature_c=record.temperature_c,
+                answers=record.answers,
             )
+            if (question := _pending_question(record, request, modality="record")) is not None:
+                pending.append({"client_reference": record.client_reference, "question": question})
+                continue
             result = triage_symptoms(request)
-
-            entities = extract(record.symptoms)
-            flags = check_red_flags(entities.symptoms, record.age_years)
 
             session = TriageSession(
                 input_text=record.symptoms,
@@ -373,7 +409,7 @@ def chw_batch_service(payload, current_user, db: Session):
                     "client_reference": record.client_reference,
                     "triage_session_id": session.id,
                     "triage_level": result.triage_level.value,
-                    "is_emergency": bool(flags),
+                    "is_emergency": result.triage_level.value == "EMERGENCY",
                     "recommended_specialty": result.recommended_specialty,
                 }
             )
@@ -398,4 +434,5 @@ def chw_batch_service(payload, current_user, db: Session):
         "emergencies": urgent,
         "results": accepted,
         "errors": rejected,
+        "pending_follow_up": pending,
     }

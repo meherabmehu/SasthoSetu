@@ -51,24 +51,29 @@ def strip_stop_word_address(model):
 
     def walk(obj, depth=0):
         nonlocal removed
-        if depth > 12:
+        if depth > 12 or id(obj) in visited:
             return
+        visited.add(id(obj))
+
         state = getattr(obj, "__dict__", None)
-        if not isinstance(state, dict):
-            return
-        if "_stop_words_id" in state:
+        if isinstance(state, dict) and "_stop_words_id" in state:
             del state["_stop_words_id"]
             removed += 1
-        for value in list(state.values()):
-            if isinstance(value, (list, tuple)):
-                for item in value:
-                    walk(item, depth + 1)
-            elif isinstance(value, dict):
-                for item in value.values():
-                    walk(item, depth + 1)
-            elif hasattr(value, "__dict__"):
+
+        if isinstance(obj, dict):
+            for value in list(obj.values()):
+                walk(value, depth + 1)
+        elif isinstance(obj, (list, tuple)):
+            # A FeatureUnion holds (name, transformer) pairs, so the
+            # vectorizer is reached through the tuple, not through a
+            # dictionary.
+            for item in obj:
+                walk(item, depth + 1)
+        elif isinstance(state, dict):
+            for value in list(state.values()):
                 walk(value, depth + 1)
 
+    visited: set[int] = set()
     for calibrated in getattr(model, "calibrated_classifiers_", []):
         walk(calibrated.estimator)
     walk(getattr(model, "estimator", None))

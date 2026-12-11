@@ -141,35 +141,20 @@ class ReproducibleArtifactTests(unittest.TestCase):
             self.skipTest("the triage model is not built in this checkout")
 
         model = joblib.load(model_path)
-        carriers = []
-
-        def walk(obj, depth=0):
-            if depth > 12:
-                return
-            state = getattr(obj, "__dict__", None)
-            if not isinstance(state, dict):
-                return
-            if "_stop_words_id" in state:
-                carriers.append(obj)
-            for value in list(state.values()):
-                if isinstance(value, (list, tuple)):
-                    for item in value:
-                        walk(item, depth + 1)
-                elif isinstance(value, dict):
-                    for item in value.values():
-                        walk(item, depth + 1)
-                elif hasattr(value, "__dict__"):
-                    walk(value, depth + 1)
-
-        for calibrated in getattr(model, "calibrated_classifiers_", []):
-            walk(calibrated.estimator)
-        walk(getattr(model, "estimator", None))
-
         self.assertEqual(
-            [], carriers,
-            "the model carries sklearn's cached stop-word address; "
-            "strip_stop_word_address must run before it is dumped",
+            0, strip_stop_word_address(model),
+            "the model carries sklearn's cached stop-word address",
         )
+
+    def test_stripping_reaches_nested_transformers_and_handles_shared_objects(self):
+        from types import SimpleNamespace
+
+        vectorizer = SimpleNamespace(_stop_words_id=123)
+        transforms = {"stages": [("word", vectorizer), ("shared", vectorizer)]}
+        transforms["cycle"] = transforms
+        model = SimpleNamespace(estimator=SimpleNamespace(transforms=transforms))
+        self.assertEqual(1, strip_stop_word_address(model))
+        self.assertEqual(0, strip_stop_word_address(model))
 
     def test_stripping_the_address_does_not_change_the_model(self):
         """Removing the address must leave the model answering the same."""

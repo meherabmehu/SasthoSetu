@@ -2,10 +2,16 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.schemas.triage import to_celsius
+from app.schemas.triage import InterviewAnswers, to_celsius
 
 
-class SmsInbound(BaseModel):
+class RuralInterview(BaseModel):
+    adaptive: bool = False
+    answers: InterviewAnswers = Field(default_factory=dict)
+    finish: bool = False
+
+
+class SmsInbound(RuralInterview):
     """An inbound SMS forwarded by the gateway."""
 
     phone: str | None = Field(default=None, max_length=20)
@@ -14,7 +20,7 @@ class SmsInbound(BaseModel):
     age_years: int | None = Field(default=None, ge=0, le=120)
 
 
-class IvrSelection(BaseModel):
+class IvrSelection(RuralInterview):
     node: str = Field(default="root", max_length=32)
     digit: str = Field(min_length=1, max_length=1, pattern=r"^[0-9*#]$")
     language: Literal["bn", "en"] = "bn"
@@ -22,7 +28,7 @@ class IvrSelection(BaseModel):
     caller_id: str | None = Field(default=None, max_length=20)
 
 
-class ChwAssessment(BaseModel):
+class ChwAssessment(RuralInterview):
     """One household assessment captured during a home visit."""
 
     # Set by the tablet so a retried batch can be reconciled without

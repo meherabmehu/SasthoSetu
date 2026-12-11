@@ -117,12 +117,13 @@ async def transcribe_voice(
     disk and never stored against the patient.
     """
     from app.ai.voice import (
+        MAX_AUDIO_BYTES,
         AudioRejected,
         TranscriptionUnavailable,
         transcribe,
     )
 
-    payload = await audio.read()
+    payload = await audio.read(MAX_AUDIO_BYTES + 1)
     try:
         transcript, provenance = transcribe(payload)
     except AudioRejected as error:
@@ -139,6 +140,7 @@ async def transcribe_voice(
 
     return {
         "transcript": transcript,
+        "needs_confirmation": True,
         "language": "bn",
         "entities": entities.to_dict(),
         "symptoms_detected": interview["symptoms_detected"],
@@ -443,6 +445,7 @@ def ai_telemetry_summary(
 @router.get("/ai/data-sources/status")
 def ai_data_sources_status(current_user=Depends(get_current_user)):
     from app.ai.ranking import ranker_status
+    from app.ai.voice import asr_enabled
 
     rankers = ranker_status()
     return {
@@ -476,6 +479,12 @@ def ai_data_sources_status(current_user=Depends(get_current_user)):
         "follow_up": {
             "runtime_basis": ["curated_interview", "condition_knowledge_base"],
             "synthetic_question_corpus": "offline_research",
+        },
+        "voice": {
+            "server_transcription_configured": asr_enabled(),
+            "transcript_requires_confirmation": True,
+            "evaluation_scope": "synthetic_speech",
+            "clinically_validated": False,
         },
         "surge": {
             "status": "synthetic_demo",
