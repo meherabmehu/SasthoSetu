@@ -12,6 +12,21 @@ DISTRICT_ALIASES = {
     "ময়মনসিংহ": "mymensingh", "ময়মনসিংহ": "mymensingh", "গাজীপুর": "gazipur",
     "কুমিল্লা": "cumilla", "comilla": "cumilla", "নারায়ণগঞ্জ": "narayanganj",
     "যশোর": "jashore", "jessore": "jashore", "বগুড়া": "bogura", "bogra": "bogura",
+    "বাগেরহাট": "bagerhat", "বান্দরবান": "bandarban", "বরগুনা": "barguna", "ভোলা": "bhola",
+    "ব্রাহ্মণবাড়িয়া": "brahmanbaria", "চাঁদপুর": "chandpur", "চাঁপাইনবাবগঞ্জ": "chapainawabganj",
+    "চুয়াডাঙ্গা": "chuadanga", "কক্সবাজার": "cox's bazar", "cox’s bazar": "cox's bazar",
+    "দিনাজপুর": "dinajpur", "ফরিদপুর": "faridpur", "ফেনী": "feni", "গাইবান্ধা": "gaibandha",
+    "গোপালগঞ্জ": "gopalganj", "হবিগঞ্জ": "habiganj", "জামালপুর": "jamalpur", "ঝালকাঠি": "jhalokathi",
+    "ঝিনাইদহ": "jhenaidah", "জয়পুরহাট": "joypurhat", "খাগড়াছড়ি": "khagrachari",
+    "কিশোরগঞ্জ": "kishoreganj", "কুড়িগ্রাম": "kurigram", "কুষ্টিয়া": "kushtia",
+    "লক্ষ্মীপুর": "lakshmipur", "লালমনিরহাট": "lalmonirhat", "মাদারীপুর": "madaripur",
+    "মাগুরা": "magura", "মানিকগঞ্জ": "manikganj", "মৌলভীবাজার": "maulvibazar",
+    "মেহেরপুর": "meherpur", "মুন্সিগঞ্জ": "munshiganj", "নওগাঁ": "naogaon", "নড়াইল": "narail",
+    "নরসিংদী": "narsingdi", "নাটোর": "natore", "নেত্রকোণা": "netrakona", "নেত্রকোনা": "netrakona",
+    "নীলফামারী": "nilphamari", "নোয়াখালী": "noakhali", "পাবনা": "pabna", "পঞ্চগড়": "panchagarh",
+    "পটুয়াখালী": "patuakhali", "পিরোজপুর": "pirojpur", "রাজবাড়ী": "rajbari", "রাঙ্গামাটি": "rangamati",
+    "রাঙামাটি": "rangamati", "সাতক্ষীরা": "satkhira", "শরীয়তপুর": "shariatpur", "শেরপুর": "sherpur",
+    "সিরাজগঞ্জ": "sirajganj", "সুনামগঞ্জ": "sunamganj", "টাঙ্গাইল": "tangail", "ঠাকুরগাঁও": "thakurgaon",
 }
 
 
