@@ -9,7 +9,7 @@ PHARMACY_SOURCE = "https://data.humdata.org/dataset/bangladesh-healthsites"
 DGHS_PROFILE = "https://hrm.dghs.gov.bd/public/facility-registry/facilities/{}/profile?tab=detailed-information"
 
 
-@lru_cache(maxsize=5)
+@lru_cache(maxsize=6)
 def read_directory(filename):
     path = SEEDS / filename
     if not path.is_file():

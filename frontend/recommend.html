@@ -157,17 +157,29 @@ function sourceLink(url, label) {
   return url ? `<a class="btn btn-sm btn-secondary" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>` : '';
 }
 
+function facilitySectorLabel(sector) {
+  if (sector === 'private') return BN ? 'বেসরকারি' : 'Private';
+  if (sector === 'public') return BN ? 'সরকারি' : 'Public';
+  if (sector === 'non_government') return BN ? 'বেসরকারি সংস্থা' : 'Non-government organisation';
+  return '';
+}
+
 function directoryDoctorCard(doctor) {
   const phone = telephoneLink(doctor.hospital_phone);
+  const sector = facilitySectorLabel(doctor.facility_sector);
+  const publisher = doctor.directory_publisher;
+  const listing = publisher
+    ? (BN ? `${publisher} ডিরেক্টরির তথ্য` : `Listed by ${publisher}`)
+    : (BN ? 'হাসপাতালের প্রকাশিত তালিকা' : 'Listed by the hospital');
   return `<article class="list-item">
     <div class="flex-1">
       <h2 class="heading-sm mb-0">${escapeHtml(doctor.name)}</h2>
-      <p class="list-meta">${escapeHtml(doctor.specialization)} · ${escapeHtml(doctor.hospital_name)}${escapeHtml(rangeLabel(doctor.distance_km))}</p>
-      <p class="hint">${BN ? 'হাসপাতালের প্রকাশিত তালিকা। চেম্বারের সময় ও ফি হাসপাতাল থেকে নিশ্চিত করুন।'
-        : 'Listed by the hospital. Confirm consultation hours and fees with the hospital.'}</p>
+      <p class="list-meta">${escapeHtml(doctor.specialization)} · ${escapeHtml(doctor.hospital_name)}${sector ? ` · ${sector}` : ''}${escapeHtml(rangeLabel(doctor.distance_km))}</p>
+      <p class="hint">${escapeHtml(listing)}. ${BN ? 'চেম্বারের সময় ও ফি হাসপাতাল থেকে নিশ্চিত করুন।'
+        : 'Confirm consultation hours and fees with the hospital.'}</p>
     </div>
     <div class="row">
-      ${sourceLink(doctor.source_url, BN ? 'হাসপাতালের তালিকা' : 'Hospital listing')}
+      ${sourceLink(doctor.source_url, publisher || (BN ? 'হাসপাতালের তালিকা' : 'Hospital listing'))}
       ${sourceLink(doctor.branch_url, BN ? 'ব্রাঞ্চের ঠিকানা' : 'Branch address')}
       ${phone ? `<a class="btn btn-sm" href="${phone}">${BN ? 'হাসপাতালে ফোন' : 'Call hospital'}</a>` : ''}
     </div>
@@ -292,9 +304,9 @@ async function search(offset = 0) {
       ${facility.facility_type ? `<div class="small muted">${escapeHtml(facility.facility_type)}</div>` : ''}
       </div><div class="row">
       ${facility.hospital_id ? `<a class="btn btn-sm btn-secondary" href="hospital-detail.html?id=${encodeURIComponent(facility.hospital_id)}">${BN ? 'হাসপাতালের তথ্য' : 'Hospital details'}</a>` : ''}
-      ${sourceLink(facility.source_url, facility.registry_id
+      ${sourceLink(facility.source_url, facility.directory_publisher || (facility.registry_id
         ? (BN ? 'সরকারি রেজিস্ট্রি' : 'Government registry')
-        : (BN ? 'ডাক্তারদের তালিকা' : 'Doctor directory'))}
+        : (BN ? 'ডাক্তারদের তালিকা' : 'Doctor directory')))}
       ${sourceLink(mapLink(facility), i18n.t('nearby.openMap'))}
       </div></li>`).join('');
     const pagination = data.total_results > pageSize ? `<div class="row mt-4">
