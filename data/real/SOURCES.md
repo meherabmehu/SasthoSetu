@@ -32,6 +32,11 @@ and the exact chamber should be confirmed on the hospital profile. The remaining
 branch labels can be searched by district. The two import scripts in `scripts/`
 rebuild the compact snapshots from the public source inputs.
 
+The supplemental branch map checks raise Popular GPS coverage to 20 labels.
+They use the official [Narayanganj map](https://old.populardiagnostic.com/our-branches/5/Narayangonj),
+[Mymensingh map](https://old.populardiagnostic.com/our-branches/26/Mymensingh),
+and the Cumilla branch's [published map pin](https://maps.app.goo.gl/Tpasm9aBGiwcw2tBA).
+
 `data/seed/additional_hospital_doctors.json` extends the snapshot with the
 public rosters of [Parkview](https://parkview.com.bd/our-consultant-doctors/),
 [Labaid](https://labaid.com.bd/en/doctors), [Labaid Cancer Hospital](https://labaidcancer.com/doctors),
@@ -58,6 +63,31 @@ and `phone` fields, and each branch's visible roster as
 `ib-full-<slug>.json` with a `doctors` array of `name` and `specialization`.
 The app links to the independent [Healthindex.bd directory](https://healthindex.bd/en/doctors)
 when a local search returns no doctors.
+
+`data/seed/regional_doctor_directories.json` adds 1,820 doctor, specialty and
+branch associations from 243 regional branches across 43 districts.
+This includes 137 branches identified as private by published registry
+ownership or type, and 106 branches with a map point. The combined doctor
+datasets cover all 64 districts by district search and 57 by GPS. The numbers
+describe the published directory snapshot, and the same clinician may consult
+at several branches.
+
+The regional snapshot uses names, professional specialties and listed chamber
+relationships from [Healthindex.bd](https://healthindex.bd/en/sources),
+the [Jhalokathi public hospital listing](https://www.healthcarebd.com/institution/jhalokati-sadar-hospital/),
+the [New Labaid private chamber listing](https://www.healthcarebd.com/institution/new-labaid-medical-services/)
+and the [Rangamati chamber roster](https://inhealthylife.com/rangamati-popular-diagnostic-and-hospital-doctor-list/).
+These records retain the directory publisher, source page and date checked.
+The source's private contacts, fees, hours, degrees, and photos are excluded.
+Registry links match a published DGHS code or a unique name in the same
+district. Reviewed map overrides record their own source. Branches without a
+usable point remain eligible for district search.
+
+To rebuild, save the public hospital pages as `hospital_<slug>.html` alongside
+a `candidates.json` array of `[district, public path, published count]`.
+Save the Rangamati page as `rangamati-map.html`. Run
+`scripts/import_regional_doctor_directories.py <pages> <DGHS export> --checked-on YYYY-MM-DD`
+with Beautiful Soup installed.
 
 Pharmacy location suggestions use the existing `data/seed/pharmacies.json`
 snapshot derived from Bangladesh Healthsites and OpenStreetMap contributors

@@ -232,6 +232,7 @@ def recommend_doctors_service(
         read_directory("hospital_doctor_directories.json")
         + read_directory("popular_consultant_branches.json")
         + read_directory("additional_hospital_doctors.json")
+        + read_directory("regional_doctor_directories.json")
     )
 
     def matches(location_district, distance):
@@ -380,6 +381,9 @@ def recommend_doctors_service(
                     "latitude": directory.get("latitude"), "longitude": directory.get("longitude"),
                     "phone": directory.get("phone"),
                     "linked_registry_id": directory.get("linked_registry_id"),
+                    "facility_type": directory.get("facility_type"),
+                    "facility_sector": directory.get("facility_sector"),
+                    "directory_publisher": directory.get("directory_publisher"),
                 })
             if max_fee is not None:
                 continue  # The directory does not publish a comparable fee.
@@ -396,7 +400,9 @@ def recommend_doctors_service(
                     "area": directory["area"], "hospital_phone": directory.get("phone"),
                     "distance_km": distance, "source_url": doctor.get("profile_url") or directory["source_url"],
                     "source_checked_on": directory.get("retrieved_on"),
+                    "directory_publisher": directory.get("directory_publisher"),
                     "branch_url": directory.get("branch_url"),
+                    "facility_sector": directory.get("facility_sector"),
                     "match_score": score, "score_breakdown": {"specialty": score},
                 })
         if show_facilities and not hospital_id:

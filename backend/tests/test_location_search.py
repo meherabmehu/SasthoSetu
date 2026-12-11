@@ -9,6 +9,7 @@ from app.models.doctor import Doctor
 from app.models.hospital import Hospital
 from app.models.provider import PharmacyStock, Provider
 from app.models.user import User
+from app.modules.local_directory import read_directory
 from app.modules.providers.service import search_stock_service
 from app.modules.recommendations.service import _specialty_score, recommend_doctors_service
 
@@ -82,6 +83,25 @@ class LocationSearchTests(unittest.TestCase):
         self.assertEqual(_specialty_score("Senior Consultant Cardiologist", "Cardiology"), 0.8)
         self.assertEqual(_specialty_score("Cardiac Surgeon", "Cardiology"), 0.1)
         self.assertEqual(_specialty_score("General Dentistry", "ENT"), 0.1)
+
+    def test_regional_rosters_cover_each_registry_district(self):
+        files = ("hospital_doctor_directories.json", "popular_consultant_branches.json",
+                 "additional_hospital_doctors.json", "regional_doctor_directories.json")
+        populated = {row["district"] for name in files for row in read_directory(name) if row["doctors"]}
+        self.assertEqual(populated, {row["district"] for row in read_directory("dghs_care_facilities.json")})
+
+    def test_regional_private_and_public_results_keep_source_and_location(self):
+        result = recommend_doctors_service(
+            self.db, latitude=22.643156, longitude=90.204817, radius_km=1, district="ঝালকাঠি",
+        )
+        self.assertTrue(result["results"])
+        first = result["results"][0]
+        self.assertEqual(first["hospital_name"], "New Labaid Medical Services")
+        self.assertEqual(first["facility_sector"], "private")
+        self.assertEqual(first["directory_publisher"], "HealthCareBD")
+        self.assertEqual(first["distance_km"], 0)
+        self.assertTrue(first["branch_url"].endswith("/39882/profile"))
+        self.assertTrue(any(r["facility_sector"] == "public" for r in result["results"]))
 
     def test_pharmacy_locations_and_provider_stock_are_separate(self):
         for code, latitude, price in (("REAL1", 23.76, 9.0), ("REAL2", 23.81, 1.0), ("PHAR0001", 23.75, 0.5)):

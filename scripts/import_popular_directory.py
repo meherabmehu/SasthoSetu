@@ -22,6 +22,11 @@ DISTRICT_BY_BRANCH = {
     27: "Gazipur", 29: "Barishal", 30: "Kushtia", 31: "Noakhali",
     32: "Kurigram", 33: "Khulna", 36: "Tangail", 37: "Cumilla",
 }
+OFFICIAL_MAPS = {
+    5: (23.6223054, 90.5004152, "27403", "https://old.populardiagnostic.com/our-branches/5/Narayangonj"),
+    17: (24.744623, 90.408583, "25417", "https://old.populardiagnostic.com/our-branches/26/Mymensingh"),
+}
+CUMILLA_MAP = "https://maps.app.goo.gl/Tpasm9aBGiwcw2tBA"
 
 
 def build(consultants, registry, checked_on):
@@ -53,7 +58,12 @@ def build(consultants, registry, checked_on):
             "retrieved_on": checked_on,
             "doctors": sorted(doctors.values(), key=lambda row: (row["name"].casefold(), row["specialization"])),
         }
-        if branch_id == 1:
+        if branch_id in OFFICIAL_MAPS:
+            lat, lon, registry_id, map_source = OFFICIAL_MAPS[branch_id]
+            record.update(latitude=lat, longitude=lon, linked_registry_id=registry_id, map_source=map_source)
+        elif branch_id == 37:
+            record.update(latitude=23.459514, longitude=91.1806027, map_source=CUMILLA_MAP)
+        elif branch_id == 1:
             record.update(latitude=23.73902, longitude=90.38166, map_source="https://www.openstreetmap.org/way/438512214")
         elif registry_id := GPS_REGISTRY_IDS.get(branch_id):
             facility = registry_by_id[registry_id]
