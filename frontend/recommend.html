@@ -93,7 +93,7 @@ const SPECIALTIES = [
   'Gastroenterology', 'Orthopedics', 'Gynaecology & Obstetrics',
   'Paediatrics', 'Dermatology', 'ENT', 'Urology', 'Ophthalmology',
   'Psychiatry', 'Endocrinology', 'Nephrology', 'Dentistry',
-  'Emergency Medicine', 'Internal Medicine',
+  'Emergency Medicine', 'Internal Medicine', 'Oncology',
 ];
 const DISTRICTS = [
   'Dhaka', 'Chattogram', 'Sylhet', 'Rajshahi', 'Khulna', 'Barishal',
@@ -302,10 +302,14 @@ async function search(offset = 0) {
       <span>${offset + 1}–${offset + data.results.length} / ${data.total_results}</span>
       <button type="button" class="btn btn-secondary" id="nextDoctors" ${offset + pageSize < data.total_results ? '' : 'disabled'}>${BN ? 'পরের ফল' : 'Next results'}</button>
       </div>` : '';
+    const directoryFallback = cards ? '' : `<p class="hint mt-4">${sourceLink(
+      'https://healthindex.bd/en/doctors',
+      BN ? 'Healthindex.bd আলাদা ডিরেক্টরিতে ডাক্তার খুঁজুন' : 'Search the independent Healthindex.bd directory',
+    )}</p>`;
     resultsEl.innerHTML = (cards || emptyState('doctor.noneFound', '👨‍⚕️')) + pagination + (near ? `<section class="card mt-4">
       <h2 class="heading-sm">${BN ? 'এলাকার হাসপাতাল' : 'Hospitals in this area'}</h2>
       <p class="hint">${BN ? 'ডাক্তার তালিকায় না পেলে হাসপাতালের সঙ্গে যোগাযোগ করুন।' : 'Contact a hospital if the doctor you need is not listed.'}</p>
-      <ul class="list">${near}</ul></section>` : '');
+      <ul class="list">${near}</ul></section>` : '') + directoryFallback;
     document.getElementById('previousDoctors')?.addEventListener('click', () => search(offset - pageSize));
     document.getElementById('nextDoctors')?.addEventListener('click', () => search(offset + pageSize));
     if (offset) resultsEl.scrollIntoView({ block: 'start' });

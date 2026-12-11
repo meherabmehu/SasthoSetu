@@ -1,22 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Location-aware doctor recommendation for an identified condition.
+"""Find doctors by published branch, specialty, and available profile data.
 
-Ranking combines four signals that pull in different directions, so the
-weighting is explicit rather than emergent:
-
-* **specialty match** — does this doctor treat the condition at all
-* **proximity** — a brilliant doctor four hours away is not the answer to
-  chest pain today
-* **verified rating** — Bayesian-shrunk so a single review cannot outrank a
-  long track record
-* **availability** — a doctor with no free slot this week cannot help now
-
-Weighting shifts with urgency. For an emergency, distance and availability
-dominate because time is the binding constraint; for a routine complaint,
-reputation matters more than saving twenty minutes of travel.
+GPS searches prioritize matching specialties and straight-line distance.
+Platform ratings and availability contribute to the profile score.
 """
 from __future__ import annotations
 
+import re
 from datetime import date
 from functools import lru_cache
 from typing import Optional
@@ -88,6 +78,37 @@ DEPARTMENT_ALIASES = {
     "psychiatry & mental health": "Psychiatry",
     "dental & maxillofacial surgery": "Dentistry",
     "dermatology & venereology": "Dermatology",
+    "neuromedicine": "Neurology",
+    "gyne & obs.": "Gynaecology & Obstetrics",
+    "skin & vd": "Dermatology",
+    "chest disease": "Pulmonology",
+    "kidney disease specialist": "Nephrology",
+    "diabetes, thyroid & hormone": "Endocrinology",
+    "eye": "Ophthalmology",
+}
+
+PUBLISHED_SPECIALTY_TERMS = {
+    "Internal Medicine": r"internal[- ]medicine|medicine specialist|মেডিসিন",
+    "Cardiology": r"cardiolog(?:y|ists?)|হৃদরোগ",
+    "Pulmonology": r"pulmonolog(?:y|ists?)|respiratory medicine|বক্ষব্যাধি",
+    "Neurology": r"neurolog(?:y|ists?)|স্নায়ুরোগ|নিউরোলজি",
+    "Gastroenterology": r"gastroenterolog(?:y|ists?)|পরিপাকতন্ত্র|গ্যাস্ট্রোএন্টারোলজি",
+    "Dermatology": r"dermatolog(?:y|ists?)|চর্ম ও যৌন|চর্মরোগ",
+    "ENT": r"ent|otolaryngolog(?:y|ists?)|নাক[ ,\-–]+কান[ ,ও\-–]+গলা",
+    "Orthopedics": r"orthop[ae]+dic(?:s)?|অর্থোপেডিক|হাড় ও জোড়া",
+    "Paediatrics": r"p[ae]+diatricians?|p[ae]+diatrics|শিশু (?:রোগ |ও কিশোর রোগ )?বিশেষজ্ঞ",
+    "Gynaecology & Obstetrics": r"gyn[ae]+colog(?:y|ists?)|obstetric(?:s|ians?)|গাইন[িী]|প্রসূতি|প্রসুতি",
+    "Psychiatry": r"psychiatr(?:y|ists?)|মনোরোগ|মানসিক রোগ",
+    "Endocrinology": r"endocrinolog(?:y|ists?)|diabetes, thyroid|থাইরয়েড ও হরমোন",
+    "Nephrology": r"nephrolog(?:y|ists?)|kidney diseases? specialist|কিডন[িী] রোগ",
+    "Urology": r"urolog(?:y|ists?)|ইউরোলজি",
+    "Ophthalmology": r"ophthalmolog(?:y|ists?)|চক্ষু বিশেষজ্ঞ",
+    "Dentistry": r"dentistry|dentists?|dental surgeons?|দন্ত",
+    "Oncology": r"oncolog(?:y|ists?)|cancer specialist|ক্যান্সার বিশেষজ্ঞ",
+}
+PUBLISHED_SPECIALTY_PATTERNS = {
+    name: re.compile(rf"(?<![a-z])(?:{terms})(?![a-z])")
+    for name, terms in PUBLISHED_SPECIALTY_TERMS.items()
 }
 
 
@@ -138,7 +159,14 @@ def _specialty_score(doctor_specialty: str, target: Optional[str]) -> float:
         return 1.0
     if doctor_specialty in {item.casefold() for item in accepted}:
         return 0.8
-    if doctor_specialty in ("general medicine", "general physician", "internal medicine"):
+    matched_departments = {
+        name.casefold() for name, pattern in PUBLISHED_SPECIALTY_PATTERNS.items()
+        if pattern.search(doctor_specialty)
+    }
+    if matched_departments.intersection(item.casefold() for item in accepted):
+        return 0.8
+    if (doctor_specialty in ("general medicine", "general physician", "internal medicine")
+            or matched_departments == {"internal medicine"}):
         # A generalist can always triage onward, so never score them at zero.
         return 0.35
     return 0.1
@@ -200,7 +228,11 @@ def recommend_doctors_service(
     by_name = {}
     for hospital in hospitals:
         by_name.setdefault(_hospital_key(hospital.name), []).append(hospital)
-    directories = read_directory("hospital_doctor_directories.json") + read_directory("popular_consultant_branches.json")
+    directories = (
+        read_directory("hospital_doctor_directories.json")
+        + read_directory("popular_consultant_branches.json")
+        + read_directory("additional_hospital_doctors.json")
+    )
 
     def matches(location_district, distance):
         return (not district or district_key(location_district) == district) and (
@@ -369,7 +401,7 @@ def recommend_doctors_service(
                 })
         if show_facilities and not hospital_id:
             government = []
-            linked_ids = {row.get("linked_registry_id") for row in nearby_hospitals}
+            linked_ids = {directory.get("linked_registry_id") for directory in directories}
             for record in read_directory("dghs_care_facilities.json"):
                 if record["registry_id"] in linked_ids:
                     continue
@@ -406,10 +438,8 @@ def recommend_doctors_service(
         "radius_km": radius_km if positioned else None,
         "nearby_hospitals": nearby_hospitals[:8],
         "total_results": len(results),
-        "ranked_by": (
-            "proximity and availability (urgent)"
-            if urgent
-            else "specialty match and verified rating"
+        "ranked_by": "specialty match and proximity" if positioned else (
+            "proximity and availability (urgent)" if urgent else "specialty match and verified rating"
         ),
         "results": results[offset:offset + limit],
     }
