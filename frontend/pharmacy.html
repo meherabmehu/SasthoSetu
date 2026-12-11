@@ -32,10 +32,19 @@
           <label class="label" for="district" id="districtLabel">জেলা</label>
           <input id="district" class="input" placeholder="Dhaka">
         </div>
+        <div class="field mb-0">
+          <label class="label" for="radius" data-i18n="nearby.radius">অনুসন্ধানের ব্যাসার্ধ</label>
+          <select id="radius" class="select">
+            <option value="5">5 km</option><option value="10">10 km</option>
+            <option value="25" selected>25 km</option><option value="50">50 km</option>
+          </select>
+        </div>
         <div class="field mb-0" style="align-self:end">
           <button class="btn btn-block" type="submit" data-i18n="action.search">খুঁজুন</button>
         </div>
       </div>
+      <button class="btn btn-secondary mt-4" type="button" id="locatePharmacy" data-i18n="rec.useLocation">আমার অবস্থান দিয়ে খুঁজুন</button>
+      <p class="hint" id="locationStatus" role="status"></p>
     </form>
 
     <div id="results" class="mt-4" aria-live="polite"></div>
@@ -46,34 +55,71 @@
 import { i18n } from './assets/js/i18n.js';
 import { api } from './assets/js/api.js';
 import { bootstrap } from './assets/js/page.js';
+import { locateForSearch, mapLink, telephoneLink } from './assets/js/local-search.js';
 import {
-  escapeHtml, formatBdt, skeletonList, emptyState, errorState,
+  escapeHtml, formatBdt, skeletonList, errorState,
   requireAuth,
 } from './assets/js/ui.js';
 
 bootstrap('pharmacy.html');
 if (!requireAuth()) throw new Error('unauthenticated');
 
-document.getElementById('subtitle').textContent = i18n.lang === 'bn'
-  ? 'ব্র্যান্ড নাম দিলেও একই উপাদানের সব ওষুধ দেখানো হবে।'
-  : 'Search any brand - every equivalent medicine in stock is shown.';
+const bn = i18n.lang === 'bn';
+document.getElementById('subtitle').textContent = bn
+  ? 'ওষুধের নাম লিখে কাছের ফার্মেসি এবং দোকানের জানানো স্টক দেখুন।'
+  : 'Search by medicine name to find nearby pharmacies and stock reported by participating stores.';
 document.getElementById('districtLabel').textContent =
   i18n.lang === 'bn' ? 'জেলা' : 'District';
 
 const resultsEl = document.getElementById('results');
+const form = document.getElementById('searchForm');
+const statusEl = document.getElementById('locationStatus');
+let coords = null;
+let locationAttempted = false;
+let searchId = 0;
 
-document.getElementById('searchForm').addEventListener('submit', async (event) => {
+const directions = (row) => {
+  const href = mapLink(row);
+  return href ? `<a class="btn btn-sm btn-secondary" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(i18n.t('nearby.openMap'))}</a>` : '';
+};
+const distance = (row) => row.distance_km == null ? '' : ` · ${row.distance_km} km`;
+
+document.getElementById('locatePharmacy').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  locationAttempted = true;
+  try {
+    coords = await locateForSearch(statusEl);
+    if (coords) document.getElementById('district').value = '';
+    if (coords && document.getElementById('medicine').value.trim().length >= 2) form.requestSubmit();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  const id = ++searchId;
   const medicine = document.getElementById('medicine').value.trim();
   const district = document.getElementById('district').value.trim();
   if (medicine.length < 2) return;
 
   resultsEl.innerHTML = skeletonList(2);
+  if (!district && !coords && !locationAttempted) {
+    locationAttempted = true;
+    coords = await locateForSearch(statusEl);
+  }
+  if (id !== searchId) return;
   const query = new URLSearchParams({ medicine });
   if (district) query.set('district', district);
+  if (coords && !district) {
+    for (const [key, value] of Object.entries(coords)) query.set(key, value);
+    query.set('radius_km', document.getElementById('radius').value);
+  }
 
   try {
-    const data = await api.get(`/pharmacies/search?${query}`, { cache: true });
+    const data = await api.get(`/pharmacies/search?${query}`);
+    if (id !== searchId) return;
 
     const header = `<div class="alert alert-info">
       <div><strong>${escapeHtml(data.searched_for)}</strong> →
@@ -81,16 +127,11 @@ document.getElementById('searchForm').addEventListener('submit', async (event) =
         <strong>${escapeHtml(data.resolved_generic)}</strong></div>
     </div>`;
 
-    if (!data.results.length) {
-      resultsEl.innerHTML = header + emptyState('status.none', '💊');
-      return;
-    }
-
     const rows = data.results.map((row) => `<tr>
       <td data-label="${escapeHtml(i18n.t('pharmacy.title'))}">
         <strong>${escapeHtml(row.provider_name)}</strong>
         ${row.is_verified ? '<span class="badge badge-success">✔</span>' : ''}
-        <div class="small muted">${escapeHtml(row.area || '')} ${escapeHtml(row.district)}</div>
+        <div class="small muted">${escapeHtml(row.area || '')} ${escapeHtml(row.district)}${escapeHtml(distance(row))}</div>
       </td>
       <td data-label="${escapeHtml(i18n.t('prescription.medicine'))}">
         ${escapeHtml(row.brand_name)}
@@ -98,12 +139,13 @@ document.getElementById('searchForm').addEventListener('submit', async (event) =
       </td>
       <td data-label="${escapeHtml(i18n.t('pharmacy.price'))}">${formatBdt(row.unit_price_bdt)}</td>
       <td data-label="${escapeHtml(i18n.t('pharmacy.inStock'))}">${row.quantity_available}</td>
-      <td data-label="">${row.phone
-        ? `<a class="btn btn-sm btn-secondary" href="tel:${escapeHtml(row.phone)}">📞</a>` : ''}</td>
+      <td data-label="${escapeHtml(i18n.t('nearby.openMap'))}">${directions(row)} ${telephoneLink(row.phone)
+        ? `<a class="btn btn-sm btn-secondary" href="${telephoneLink(row.phone)}">${bn ? 'ফোন' : 'Call'}</a>` : ''}</td>
     </tr>`).join('');
 
-    resultsEl.innerHTML = `${header}
+    const stock = rows ? `
       <div class="card">
+        <h2 class="heading-sm">${bn ? 'ফার্মেসির জানানো স্টক' : 'Pharmacy-reported stock'}</h2>
         <div class="table-wrap">
           <table class="table">
             <thead><tr>
@@ -111,14 +153,29 @@ document.getElementById('searchForm').addEventListener('submit', async (event) =
               <th>${escapeHtml(i18n.t('prescription.medicine'))}</th>
               <th>${escapeHtml(i18n.t('pharmacy.price'))}</th>
               <th>${escapeHtml(i18n.t('pharmacy.inStock'))}</th>
-              <th></th>
+              <th>${bn ? 'যোগাযোগ' : 'Find and contact'}</th>
             </tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
-      </div>`;
+      </div>` : `<p class="hint">${bn ? 'এই অনুসন্ধানে ফার্মেসির জানানো স্টক পাওয়া যায়নি।' : 'No participating pharmacy reported matching stock for this search.'}</p>`;
+    const listings = data.nearby_pharmacies.map((row) => `<li class="list-item">
+      <div><strong>${escapeHtml(row.name)}</strong>
+        <div class="small muted">${escapeHtml(row.area || row.district)}${escapeHtml(distance(row))}</div></div>
+      ${directions(row)}
+    </li>`).join('');
+    const nearby = `<section class="card mt-4" id="nearbyPharmacies">
+      <h2 class="heading-sm">${bn ? 'ম্যাপে কাছের ফার্মেসি' : 'Nearby pharmacies on the map'}</h2>
+      <p class="hint">${bn ? 'ম্যাপের তালিকা দেখে ওষুধের স্টক বোঝা যায় না। যাওয়ার আগে দোকানে জেনে নিন।'
+        : 'Map listings show pharmacy locations. Check availability with the store before travelling.'}</p>
+      ${listings ? `<ul class="list">${listings}</ul>` : `<p>${bn
+        ? 'এই এলাকায় ম্যাপের ফল নেই। অবস্থান দিন, জেলা লিখুন বা অনুসন্ধানের ব্যাসার্ধ বদলান।'
+        : 'No mapped pharmacies in this search. Use your location, enter a district, or change the radius.'}</p>`}
+      <p class="hint"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
+    </section>`;
+    resultsEl.innerHTML = header + stock + nearby;
   } catch (error) {
-    resultsEl.innerHTML = errorState(error.message);
+    if (id === searchId) resultsEl.innerHTML = errorState(error.message);
   }
 });
 </script>

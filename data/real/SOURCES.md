@@ -4,6 +4,22 @@ These files are derived from public sources. Unlike everything under
 `data/triage/`, `data/surge/` and `data/surveillance/`, the rows here are real
 observations rather than generated ones.
 
+## Nearby doctor and pharmacy search
+
+The hospital directory snapshot in `data/seed/hospital_doctor_directories.json`
+records public doctor names, departments, profile URLs, branch coordinates
+and the date checked. It uses hospital publications from Evercare Dhaka and
+Chattogram, Square Hospitals, National Heart Foundation Hospital in Sylhet
+and Enam Medical College Hospital. Branch map sources are stored per entry.
+Listings establish what the institution published. Appointment hours, fees
+and registration are confirmed through the institution's own channels.
+
+Pharmacy location suggestions use the existing `data/seed/pharmacies.json`
+snapshot derived from Bangladesh Healthsites and OpenStreetMap contributors
+under ODbL. The location records contain no medicine inventory. The search
+shows platform inventory reported by participating providers separately and
+excludes generated seed stock and seed phone numbers from those results.
+
 Rebuild any of them with:
 
 ```bash

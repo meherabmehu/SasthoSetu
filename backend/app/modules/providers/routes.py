@@ -6,6 +6,7 @@ from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db
+from app.core.geography import DEFAULT_SEARCH_KM
 from app.core.security import get_current_user, require_admin
 
 from app.schemas.provider import (
@@ -207,7 +208,11 @@ def upsert_stock(
 def search_stock(
     medicine: str = Query(min_length=2, max_length=120),
     district: str | None = None,
+    latitude: float | None = Query(default=None, ge=-90, le=90),
+    longitude: float | None = Query(default=None, ge=-180, le=180),
+    radius_km: float = Query(default=DEFAULT_SEARCH_KM, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
-    return search_stock_service(db, medicine=medicine, district=district)
+    return search_stock_service(db, medicine=medicine, district=district,
+                                latitude=latitude, longitude=longitude, radius_km=radius_km)

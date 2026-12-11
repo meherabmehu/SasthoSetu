@@ -1,9 +1,8 @@
-from math import asin, cos, radians, sin, sqrt
-
 from fastapi import HTTPException
 
 from sqlalchemy.orm import Session
 
+from app.core.geography import haversine_km as _distance_km
 from app.models.hospital import (
     BedStatusHistory,
     Hospital,
@@ -13,20 +12,6 @@ from app.models.hospital import (
 
 # Wards that can receive an emergency admission, in order of preference.
 EMERGENCY_WARDS = ["emergency", "icu", "hdu", "general"]
-
-
-def _distance_km(lat1, lon1, lat2, lon2):
-    """Great-circle distance. Returns None when either point is unknown."""
-    if None in (lat1, lon1, lat2, lon2):
-        return None
-    radius = 6371.0
-    d_lat = radians(lat2 - lat1)
-    d_lon = radians(lon2 - lon1)
-    a = (
-        sin(d_lat / 2) ** 2
-        + cos(radians(lat1)) * cos(radians(lat2)) * sin(d_lon / 2) ** 2
-    )
-    return round(2 * radius * asin(sqrt(a)), 2)
 
 
 def _ward_payload(ward: Ward) -> dict:
