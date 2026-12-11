@@ -10,7 +10,7 @@ from app.models.hospital import Hospital
 from app.models.provider import PharmacyStock, Provider
 from app.models.user import User
 from app.modules.providers.service import search_stock_service
-from app.modules.recommendations.service import recommend_doctors_service
+from app.modules.recommendations.service import _specialty_score, recommend_doctors_service
 
 
 class LocationSearchTests(unittest.TestCase):
@@ -44,6 +44,7 @@ class LocationSearchTests(unittest.TestCase):
     def test_hospital_directory_entries_use_official_profiles_without_platform_booking(self):
         payload = recommend_doctors_service(
             self.db, specialty="ENT", latitude=23.810188, longitude=90.431355, radius_km=3,
+            hospital_name="Evercare",
         )
         entries = payload["results"]
         self.assertTrue(entries)
@@ -61,6 +62,26 @@ class LocationSearchTests(unittest.TestCase):
         self.assertTrue(response["results"])
         self.assertTrue(all(row["district"] == "Kurigram" and row["distance_km"] is None
                             for row in response["results"]))
+
+    def test_new_public_roster_uses_branch_coordinates_for_gps(self):
+        close = recommend_doctors_service(
+            self.db, specialty="Cardiology", latitude=22.36329, longitude=91.83577, radius_km=1,
+            hospital_name="Parkview",
+        )
+        distant = recommend_doctors_service(
+            self.db, specialty="Cardiology", latitude=23.74167, longitude=90.38316, radius_km=10,
+            hospital_name="Parkview",
+        )
+        self.assertTrue(close["results"])
+        self.assertTrue(all(row["distance_km"] == 0 and row["source_url"].startswith("https://parkview.com.bd/")
+                            for row in close["results"]))
+        self.assertEqual(distant["results"], [])
+
+    def test_branch_labels_match_bangla_and_english_specialties(self):
+        self.assertEqual(_specialty_score("হৃদরোগ বিশেষজ্ঞ", "Cardiology"), 0.8)
+        self.assertEqual(_specialty_score("Senior Consultant Cardiologist", "Cardiology"), 0.8)
+        self.assertEqual(_specialty_score("Cardiac Surgeon", "Cardiology"), 0.1)
+        self.assertEqual(_specialty_score("General Dentistry", "ENT"), 0.1)
 
     def test_pharmacy_locations_and_provider_stock_are_separate(self):
         for code, latitude, price in (("REAL1", 23.76, 9.0), ("REAL2", 23.81, 1.0), ("PHAR0001", 23.75, 0.5)):

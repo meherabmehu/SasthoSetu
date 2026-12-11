@@ -32,6 +32,33 @@ and the exact chamber should be confirmed on the hospital profile. The remaining
 branch labels can be searched by district. The two import scripts in `scripts/`
 rebuild the compact snapshots from the public source inputs.
 
+`data/seed/additional_hospital_doctors.json` extends the snapshot with the
+public rosters of [Parkview](https://parkview.com.bd/our-consultant-doctors/),
+[Labaid](https://labaid.com.bd/en/doctors), [Labaid Cancer Hospital](https://labaidcancer.com/doctors),
+[Mount Adora](https://mountadora.com/doctors/) and
+[Islami Bank Hospital branches](https://appointment.ibfbd.org/branches).
+The December 11, 2026 import adds 1,397 doctor, specialty and branch
+associations from 26 mapped branches in 13 districts. It includes all five public Labaid directory pages,
+five Labaid Cancer pages, five rendered Mount Adora pages and 18 populated
+Islami Bank branch pages. The Islami Bank Madaripur branch is in the facility
+registry, but its own appointment directory returned no doctors. Mount Adora
+uses the published branch name or a branch-specific appointment hotline to
+associate doctors with campuses. Each branch has a record-level location
+source. Where official links were incorrect, the published street address was
+matched to an OpenStreetMap point. OpenStreetMap coordinates © OpenStreetMap
+contributors, ODbL. Public listing details can change after the date checked.
+
+Rebuild using `scripts/import_official_hospital_rosters.py` with Beautiful
+Soup installed and a directory of saved source pages. Save Parkview as
+`parkview.html`, the numbered Labaid and Labaid Cancer pages with the
+`labaid` and `cancer` prefixes, and Mount Adora's browser-rendered pages with
+the `mountdocs` prefix. Save the Islami Bank home page as `islami.html`,
+branch links as `ib-branch-links.json` with the `path`, `heading`, `map`,
+and `phone` fields, and each branch's visible roster as
+`ib-full-<slug>.json` with a `doctors` array of `name` and `specialization`.
+The app links to the independent [Healthindex.bd directory](https://healthindex.bd/en/doctors)
+when a local search returns no doctors.
+
 Pharmacy location suggestions use the existing `data/seed/pharmacies.json`
 snapshot derived from Bangladesh Healthsites and OpenStreetMap contributors
 under ODbL. The location records contain no medicine inventory. The search
