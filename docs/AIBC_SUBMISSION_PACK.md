@@ -15,6 +15,7 @@ live-bed-capacity, or user-impact claims that are not evidenced here.
 | Domain | HealthSphere AI / CareAnywhere |
 | Product stage | Deployed functional prototype / sandbox |
 | Live demo | https://sasthosetu.onrender.com |
+| Judge walkthrough and engineering evidence | https://sasthosetu.onrender.com/docs |
 | Source repository | https://github.com/meherabmehu/SasthoSetu |
 | Demo video | `artifacts/aibc-video/SasthoSetu_AIBC_2026_180s_sync.mp4` |
 | Team | [Add team name, members, roles, school/organisation, email, country] |
@@ -56,8 +57,12 @@ emergency help—and makes the handoff practical.
 SasthoSetu provides a Bangla-first care-navigation journey:
 
 1. A patient writes or speaks symptoms in Bangla, Banglish, or English.
+   A single image intake accepts skin, chest X-ray, retina and oral images
+   with an optional note about other symptoms.
 2. The system normalises the input while protecting obvious identifiers.
-3. Deterministic red-flag rules check for emergency risk.
+3. Deterministic red-flag rules check for emergency risk. When more context
+   could change the assessment, the interview asks one relevant question and
+   reevaluates after the answer.
 4. ML confidence and WHO source retrieval support an explainable result.
 5. The patient sees a clear pathway, reason, evidence cards, and a handoff to
    emergency discovery or verified doctor matching.
@@ -99,9 +104,9 @@ for cases such as chest pain with breathing difficulty.
 ### 3. Calibrated ML
 
 The triage model uses TF-IDF word and character n-grams plus structured
-features. The repository reports macro-F1 0.8616 and emergency recall 0.9938
-on its documented evaluation. ML is presented as bounded decision support and
-confidence information, never as a clinical diagnosis or emergency override.
+features. The deployed evaluation card reads the versioned metric artifact.
+ML supports the assessment with bounded severity or ranking information.
+Deterministic safety rules govern emergency escalation.
 
 ### 4. RAG for evidence, not treatment generation
 
@@ -152,9 +157,16 @@ No fabricated local patient outcomes are claimed.
 
 Use this wording carefully:
 
-- The triage classifier's documented evaluation reports macro-F1 **0.8616**
-  and emergency recall **0.9938** on its evaluation set.
+- The [versioned triage artifact](../backend/app/ai/artifacts/triage_metrics.json)
+  reports macro F1 **0.9435**, emergency recall **1.0000**, and **112**
+  predictions below the reference urgency in **2,490** held-out offline
+  examples. The urgency labels are rule-derived and the text is primarily
+  synthetic. The results measure agreement with the benchmark.
 - The system has automated unit, API, browser, SQLite, and PostgreSQL checks.
+- The versioned synthetic interview report records question counts and urgent
+  misses by input and language. Its voice cases use transcripts, and its image
+  case checks intake and follow-up. Reproduce it with
+  `python ml/evaluate_interview.py`.
 - The repository documents **393 tests, 386 passed, 7 skipped** for the cited
   imaging-retraining verification run; separate checks cover safety, consent,
   payments, migrations, concurrency, and browser flows.
@@ -192,15 +204,17 @@ connectivity, distance, and trust shape the first care decision.
 
 ## Demo walkthrough for judges
 
-1. Open https://sasthosetu.onrender.com and allow up to a minute for a free-tier
-   cold start.
-2. Open **Symptom Triage**.
-3. Enter: `বুকে ব্যথা ও শ্বাস নিতে কষ্ট হচ্ছে`.
-4. Submit and show the urgent pathway, explanation, safety language, and
-   reference cards.
-5. Show emergency hospital discovery and verified doctor matching.
-6. Briefly state that live payment, SMS/IVR delivery, live bed availability,
-   and real-time surveillance are intentionally not claimed in this sandbox.
+1. Open **Try a judging case** at https://sasthosetu.onrender.com/docs once
+   the release is deployed and the showcase window is open.
+2. Run the routine Bangla example. Show the single follow-up question, answer
+   and result. Compare the urgency before and after the answer.
+3. Run the urgent example. Show the skipped interview, the safety flag,
+   WHO reference cards and the handoff.
+4. Run the image intake example. Show how an X-ray category and a separate
+   symptom contribute to the questions. The example evaluates the interview.
+   Use the signed-in image flow and an approved sample to demonstrate inference.
+5. Open the evaluation card and the feature inventory. Explain the offline
+   benchmark, sandbox integrations and the planned clinician review.
 
 ## Short spoken closing
 

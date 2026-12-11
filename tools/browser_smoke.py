@@ -30,6 +30,17 @@ def run():
         page.locator("#loginBtn").click()
         page.wait_for_url(lambda url: "login.html" not in str(url))
 
+        page.goto(BASE + "/docs")
+        page.get_by_role("button", name="An interview that stops when it has enough context").click()
+        page.locator("#caseResult").get_by_text("Questions and answers").wait_for()
+        page.get_by_role("button", name="Reported warning signs bypass the interview").click()
+        page.locator("#caseResult").get_by_text("Emergency Medicine").wait_for()
+        page.get_by_role("button", name="An image category and a separate symptom in one form").click()
+        page.locator("#caseResult").get_by_text("Image category", exact=True).wait_for()
+        assert page.locator("#evaluationCard table").count()
+        assert page.locator("#interviewReport tbody tr").count() >= 12
+        assert page.locator("#product tbody tr").count() >= 12
+
         page.goto(BASE + "/triage.html")
         page.locator("#chips .chip").first.wait_for()
         transcribe_url = "**/ai/voice/transcribe"
@@ -95,7 +106,7 @@ def run():
             page.locator(f'[data-question="{question}"]').first.wait_for(state="attached")
             assert len(uploads) == ("skin", "xray", "eye", "oral").index(kind)
             page.locator("#finishInterview").click()
-            page.locator("#imageResult .card").wait_for()
+            page.locator("#imageResult .card h3").wait_for()
             assert uploads[-1] == f"{kind}-check"
 
         page.locator("#imageKind").select_option("xray")
@@ -108,7 +119,7 @@ def run():
             page.locator(f'input[data-question="symptom:{question}"][value="no"]').check()
             page.locator("#continueFollowUp").click()
         page.locator("#result .severity-banner").wait_for()
-        page.locator("#imageResult .card").wait_for()
+        page.locator("#imageResult .card h3").wait_for()
         assert uploads[-1] == "xray-check"
 
         page.locator("#symptoms").fill("chest pain and difficulty breathing")
@@ -123,6 +134,31 @@ def run():
               const {api} = await import('./assets/js/api.js');
               await api.login(name + '@qa.example', 'BrowserDemo123!');
             }""", name)
+
+        sign_in("admin")
+        page.goto(BASE + "/docs-admin.html")
+        form = page.locator("#publicationForm")
+        form.wait_for()
+        page.locator("#addMember").click()
+        page.locator('#memberFields [data-key="name"]').fill("QA Member")
+        page.locator('#memberFields [data-key="role"]').fill("Demo reviewer")
+        page.locator("#previewContent").click()
+        page.locator("#preview").get_by_text("QA Member · Demo reviewer", exact=True).wait_for()
+        form.locator('[name="year"]').fill("2099")
+        page.locator("#applyJudgingWindow").click()
+        form.get_by_role("button", name="Save and publish").click()
+        page.locator("#publicationStatus").get_by_text("Public access is closed.", exact=False).wait_for()
+        for path in ("/docs", "/docs.html", "/api/v1/docs/public", "/api/v1/docs/export", "/api/v1/docs/cases/routine"):
+            response = context.request.get(BASE + path)
+            assert response.status == 404, path
+            assert response.headers["cache-control"] == "no-store", path
+        form.locator('[name="starts_at"]').fill("")
+        form.locator('[name="ends_at"]').fill("")
+        form.get_by_role("button", name="Save and publish").click()
+        page.locator("#publicationStatus").get_by_text("Public now.", exact=False).wait_for()
+        page.goto(BASE + "/docs")
+        page.locator("#teamGrid").get_by_text("QA Member", exact=True).wait_for()
+        sign_in("patient")
 
         page.goto(BASE + "/account.html")
         page.locator("#careAccess button[data-doctor]").wait_for()
@@ -230,7 +266,8 @@ def run():
         page.screenshot(path=".tmp/browser-smoke.png", full_page=True)
         assert not errors, "Browser script errors: " + repr(errors)
         browser.close()
-    print("Browser checks passed: login, adaptive triage, consent, labs, operator report, email verification, "
+    print("Browser checks passed: judging cases, publication controls, login, adaptive triage, consent, labs, "
+          "operator report, email verification, "
           "encrypted queue, cross-account isolation, portals, mobile layout and language toggle.")
 
 

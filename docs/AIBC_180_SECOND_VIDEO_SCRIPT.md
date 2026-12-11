@@ -18,6 +18,13 @@ invented user, clinical, payment, SMS, hospital-capacity or outbreak results.
 
 ## Required capture order
 
+For a refreshed submission video, record the routine and urgent scenarios
+from the current triage interface. Show the routine follow-up question, then
+the urgent result that bypasses the interview. Use the unified image intake
+to point out the category selector and optional symptom note. The linked
+judge page can carry the extra examples and the versioned evaluation details
+so the recording keeps its three-minute limit.
+
 1. Open the deployed site at `https://sasthosetu.onrender.com/aibc-video.html`.
 2. Start a 1920×1080 screen recording; hide browser bookmarks, notifications and
    credentials.

@@ -17,6 +17,7 @@ from typing import Optional
 from app.ai.differential import differential_with_provenance
 from app.ai.differential import is_underdetermined, recommended_specialty
 from app.ai.lexicon import SYMPTOMS
+from app.ai.extraction import extract
 from app.ai.llm_extraction import extract_with_llm
 from app.ai.follow_up import apply_interview_answers, interview_safety_flags
 from app.ai.guidance_sources import retrieve_guidance_sources
@@ -155,11 +156,14 @@ def _uncertainty(confidence: int, matched_count: int, thin: bool = False) -> tup
     )
 
 
-def triage_symptoms(request: TriageRequest) -> TriageResponse:
+def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageResponse:
     # The language model only widens what is understood from the note; every
     # decision below still runs on the deterministic rules. When it is not
     # configured or unreachable, this returns the plain rules result.
-    result, provenance = extract_with_llm(request.symptoms)
+    if use_llm:
+        result, provenance = extract_with_llm(request.symptoms)
+    else:
+        result, provenance = extract(request.symptoms), {"llm_used": False}
     apply_interview_answers(result, request.answers)
     age = request.age_years if request.age_years is not None else result.age
     found = result.symptoms

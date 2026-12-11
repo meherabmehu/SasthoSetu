@@ -1,0 +1,124 @@
+{
+  "scope": "Synthetic interview regression. Voice rows use transcripts; image rows exercise intake and questions.",
+  "cases": 111,
+  "passed": 111,
+  "groups": [
+    {
+      "modality": "form",
+      "language": "bl",
+      "cases": 9,
+      "passed": 9,
+      "median_questions": 1,
+      "expected_emergencies": 5,
+      "emergencies_missed": 0
+    },
+    {
+      "modality": "form",
+      "language": "bn",
+      "cases": 9,
+      "passed": 9,
+      "median_questions": 1,
+      "expected_emergencies": 5,
+      "emergencies_missed": 0
+    },
+    {
+      "modality": "form",
+      "language": "en",
+      "cases": 9,
+      "passed": 9,
+      "median_questions": 1,
+      "expected_emergencies": 5,
+      "emergencies_missed": 0
+    },
+    {
+      "modality": "image",
+      "language": "en",
+      "cases": 1,
+      "passed": 1,
+      "median_questions": 2,
+      "expected_emergencies": 0,
+      "emergencies_missed": 0
+    },
+    {
+      "modality": "record",
+      "language": "bl",
+      "cases": 9,
+      "passed": 9,
+      "median_questions": 1,
+      "expected_emergencies": 5,
+      "emergencies_missed": 0
+    },
+    {
+      "modality": "record",
+      "language": "bn",
+      "cases": 9,
+      "passed": 9,
+      "median_questions": 1,
+      "expected_emergencies": 5,
+      "emergencies_missed": 0
+    },
+    {
+      "modality": "record",
+      "language": "en",
+      "cases": 9,
+      "passed": 9,
+      "median_questions": 1,
+      "expected_emergencies": 5,
+      "emergencies_missed": 0
+    },
+    {
+      "modality": "text",
+      "language": "bl",
+      "cases": 9,
+      "passed": 9,
+      "median_questions": 1,
+      "expected_emergencies": 5,
+      "emergencies_missed": 0
+    },
+    {
+      "modality": "text",
+      "language": "bn",
+      "cases": 11,
+      "passed": 11,
+      "median_questions": 1,
+      "expected_emergencies": 6,
+      "emergencies_missed": 0
+    },
+    {
+      "modality": "text",
+      "language": "en",
+      "cases": 9,
+      "passed": 9,
+      "median_questions": 1,
+      "expected_emergencies": 5,
+      "emergencies_missed": 0
+    },
+    {
+      "modality": "voice",
+      "language": "bl",
+      "cases": 9,
+      "passed": 9,
+      "median_questions": 1,
+      "expected_emergencies": 5,
+      "emergencies_missed": 0
+    },
+    {
+      "modality": "voice",
+      "language": "bn",
+      "cases": 9,
+      "passed": 9,
+      "median_questions": 1,
+      "expected_emergencies": 5,
+      "emergencies_missed": 0
+    },
+    {
+      "modality": "voice",
+      "language": "en",
+      "cases": 9,
+      "passed": 9,
+      "median_questions": 1,
+      "expected_emergencies": 5,
+      "emergencies_missed": 0
+    }
+  ]
+}

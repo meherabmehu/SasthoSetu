@@ -14,13 +14,12 @@
 /* Raising this discards the previous caches on activate. It must be raised
  * whenever the shell list or the caching rules change, otherwise a returning
  * visitor keeps being served the old app from their own disk. */
-const VERSION = 'v19';
+const VERSION = 'v20';
 const SHELL_CACHE = `sasthosetu-shell-${VERSION}`;
 const DATA_CACHE = `sasthosetu-data-${VERSION}`;
 
 const SHELL_ASSETS = [
   'index.html',
-  'docs.html',
   'triage.html',
   'doctors.html',
   'recommend.html',
@@ -111,6 +110,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+  if (url.origin === self.location.origin && ['/docs', '/docs.html'].includes(url.pathname)) {
+    return; // Scheduled documentation must always use the server's publication decision.
+  }
 
   if (isApiRequest(url)) {
     // Sensitive responses are never persisted by the worker. The app owns
