@@ -51,6 +51,9 @@ function renderTeam(content) {
 function renderFeatures(features) {
   const table = document.querySelector('#product .table');
   const wrap = element('div', undefined, 'table-wrap');
+  wrap.tabIndex = 0;
+  wrap.setAttribute('role', 'region');
+  wrap.setAttribute('aria-label', 'Feature inventory');
   table.before(wrap);
   wrap.append(table);
   table.tHead.rows[0].cells[1].textContent = 'Try it';

@@ -18,6 +18,7 @@ import unittest
 import uuid
 import wave
 from pathlib import Path
+from unittest.mock import patch
 
 _TMP = tempfile.mkdtemp()
 os.environ["APP_ENV"] = "test"
@@ -85,6 +86,19 @@ class AiEndpointContractTests(unittest.TestCase):
             ["paracetamol", "ibuprofen"], body["normalized_drugs"]
         )
         self.assertIn("flagged_interactions", body)
+
+    def test_oversize_photo_is_rejected_before_inference(self):
+        headers = self._account()
+        for kind in ("skin", "xray", "eye", "oral"):
+            with self.subTest(kind=kind), patch(
+                f"app.modules.ai.routes.MAX_{kind.upper()}_IMAGE_BYTES", 8
+            ):
+                response = self.client.post(
+                    f"/api/v1/ai/{kind}-check",
+                    files={"image": ("sample.png", b"fixture-payload", "image/png")},
+                    headers=headers,
+                )
+                self.assertEqual(response.status_code, 413)
 
     def test_the_voice_endpoint_does_not_answer_the_drug_check_path(self):
         """The two endpoints take different payloads. A shared handler would

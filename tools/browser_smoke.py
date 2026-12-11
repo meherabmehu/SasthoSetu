@@ -55,6 +55,9 @@ def run():
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as simple:
             page.locator("#submitBtn").click()
         assert [q["id"] for q in simple.value.json()["questions"]] == ["symptom:shortness_of_breath"]
+        page.locator("#continueFollowUp").click()
+        page.locator("#followUpError").wait_for()
+        assert not page.locator("#result .severity-banner").count()
         page.locator('input[data-question="symptom:shortness_of_breath"][value="no"]').check()
         with page.expect_response(lambda response: response.url.endswith("/triage/sessions")) as routine:
             page.locator("#continueFollowUp").click()
@@ -126,6 +129,13 @@ def run():
         page.locator("#submitBtn").click()
         page.locator("#result .severity-banner.severity-5").wait_for()
         assert not page.locator("#followUpCard").count()
+        assert len(uploads) == 5
+
+        page.goto(BASE + "/triage.html?image=1")
+        page.locator("#imageKind").wait_for()
+        page.locator("#symptoms").fill("chest pain and difficulty breathing")
+        page.locator("#submitBtn").click()
+        page.locator("#result .severity-banner.severity-5").wait_for()
         assert len(uploads) == 5
 
         def sign_in(name):
