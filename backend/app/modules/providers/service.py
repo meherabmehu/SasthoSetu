@@ -6,9 +6,11 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.ai.drug_safety import normalize_drug
+from app.core.geography import DEFAULT_SEARCH_KM, check_location, district_key, haversine_km
 from app.models.doctor import Doctor
 from app.models.patient import Patient
 from app.models.provider import LabOrder, LabTest, PharmacyStock, Provider
+from app.modules.local_directory import PHARMACY_SOURCE, read_directory
 
 ACTIVE_ORDER_FLOW = {
     "REQUESTED": {"ACCEPTED", "CANCELLED"},
@@ -442,13 +444,23 @@ def upsert_stock_service(provider_id: str, payload, current_user, db: Session):
     }
 
 
-def search_stock_service(db: Session, medicine: str, district: str | None = None):
-    """Find pharmacies holding a medicine, matched on generic name.
-
-    Searching by generic rather than brand is what makes this useful: a patient
-    holding a prescription for one brand can be pointed at any equivalent.
-    """
+def search_stock_service(
+    db: Session, medicine: str, district: str | None = None,
+    latitude: float | None = None, longitude: float | None = None,
+    radius_km: float = DEFAULT_SEARCH_KM,
+):
+    """Search reported inventory and return nearby map listings independently."""
     generic = normalize_drug(medicine)
+    positioned = check_location(latitude, longitude)
+    district = district_key(district)
+    directory = read_directory("pharmacies.json")
+    demo_codes = {item["code"] for item in directory}
+    demo_codes.update(f"PH00{index}" for index in range(1, 7))
+
+    def matches(record_district, distance):
+        return (not district or district_key(record_district) == district) and (
+            not positioned or (distance is not None and distance <= radius_km)
+        )
 
     query = (
         db.query(PharmacyStock, Provider)
@@ -457,28 +469,41 @@ def search_stock_service(db: Session, medicine: str, district: str | None = None
             PharmacyStock.generic_name == generic,
             PharmacyStock.quantity_available > 0,
             Provider.is_active.is_(True),
+            Provider.provider_type == "PHARMACY",
+            Provider.code.not_in(demo_codes),
         )
     )
-    if district:
-        query = query.filter(Provider.district.ilike(district))
+    stock_results = []
+    for stock, provider in query.all():
+        distance = haversine_km(latitude, longitude, provider.latitude, provider.longitude)
+        if matches(provider.district, distance):
+            stock_results.append({
+                "provider_id": provider.id, "provider_name": provider.name,
+                "district": provider.district, "area": provider.area, "phone": provider.phone,
+                "latitude": provider.latitude, "longitude": provider.longitude, "distance_km": distance,
+                "is_verified": bool(provider.is_verified), "brand_name": stock.brand_name,
+                "strength": stock.strength, "unit_price_bdt": stock.unit_price_bdt,
+                "quantity_available": stock.quantity_available, "updated_at": stock.updated_at,
+            })
+    stock_results.sort(key=lambda item: (
+        item["distance_km"] if positioned else 0, item["unit_price_bdt"], item["provider_id"],
+    ))
 
-    rows = query.order_by(PharmacyStock.unit_price_bdt.asc()).limit(50).all()
+    mapped = []
+    if positioned or district:
+        for item in directory:
+            distance = haversine_km(latitude, longitude, item["lat"], item["lng"])
+            if matches(item["district"], distance):
+                mapped.append({
+                    "name": item["name"], "district": item["district"], "area": item.get("area"),
+                    "latitude": item["lat"], "longitude": item["lng"], "distance_km": distance,
+                })
+        mapped.sort(key=lambda item: (item["distance_km"] if positioned else 0, item["name"].casefold()))
     return {
         "searched_for": medicine,
         "resolved_generic": generic,
-        "results": [
-            {
-                "provider_id": provider.id,
-                "provider_name": provider.name,
-                "district": provider.district,
-                "area": provider.area,
-                "phone": provider.phone,
-                "is_verified": bool(provider.is_verified),
-                "brand_name": stock.brand_name,
-                "strength": stock.strength,
-                "unit_price_bdt": stock.unit_price_bdt,
-                "quantity_available": stock.quantity_available,
-            }
-            for stock, provider in rows
-        ],
+        "results": stock_results[:50],
+        "nearby_pharmacies": mapped[:20],
+        "map_source": PHARMACY_SOURCE,
+        "radius_km": radius_km if positioned else None,
     }

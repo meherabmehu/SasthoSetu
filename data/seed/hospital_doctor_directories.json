@@ -1,0 +1,1441 @@
+[
+  {
+    "key": "evercare-dhaka",
+    "name": "Evercare Hospital Dhaka",
+    "district": "Dhaka",
+    "area": "Bashundhara",
+    "latitude": 23.810188,
+    "longitude": 90.431355,
+    "phone": "10678",
+    "map_source": "https://www.openstreetmap.org/way/974287986",
+    "source_url": "https://www.evercarebd.com/en/dhaka/doctors/all",
+    "doctors": [
+      {
+        "name": "Dr. A F M Ekramuddaula",
+        "specialization": "ENT & Head Neck Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-a-f-m-ekramuddaula"
+      },
+      {
+        "name": "Dr. A. T. M. Zulfiqur Rahman",
+        "specialization": "Orthopaedics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-a-t-m-zulfiqur-rahman"
+      },
+      {
+        "name": "Dr.  A.Q.M. Reza",
+        "specialization": "Cardiology Care Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-aqm-reza"
+      },
+      {
+        "name": "Prof. Dr. Abdul Kader Shaikh",
+        "specialization": "Neurology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-abdul-kader-shaikh"
+      },
+      {
+        "name": "Prof. Dr. Md. Abdul Karim (Mithu)",
+        "specialization": "Thyroid and Head-Neck Oncosurgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-md-abdul-karim-mithu"
+      },
+      {
+        "name": "Prof. Dr. Abdul Mannan Sarker",
+        "specialization": "Diabetology & Endocrinology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-abdul-mannan-sarker"
+      },
+      {
+        "name": "Dr. Abdullah Al Mamun",
+        "specialization": "Rheumatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-abdullah-al-mamun-rheumatology"
+      },
+      {
+        "name": "Dr. Abdullah Al Mamun",
+        "specialization": "Internal Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-abdullah-al-mamun"
+      },
+      {
+        "name": "Dr. Abu Jafar Mohammed Saleh",
+        "specialization": "Hematology & Stem Cell Transplant",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-abu-jafar-mohammed-saleh"
+      },
+      {
+        "name": "Dr.Abu Naser Muhammad Badruddoza",
+        "specialization": "Anesthesia and Pain Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/abu-naser-muhammad-badruddoza"
+      },
+      {
+        "name": "Dr. Abu Sayeed Mohammad Iqbal",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-abu-sayeed-mohammad-iqbal"
+      },
+      {
+        "name": "Dr. Abu Sayeed Mohammad Iqbal",
+        "specialization": "Neonatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-abu-sayeed-mohammad-iqbal-neonatology"
+      },
+      {
+        "name": "Dr. Ahmed Khaled",
+        "specialization": "Lab Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-ahmed-khaled"
+      },
+      {
+        "name": "Dr. Ahsanul Haq Amin",
+        "specialization": "Diabetology & Endocrinology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-ahsanul-haq-amin"
+      },
+      {
+        "name": "Dr. Md. Aliuzzaman Joarder",
+        "specialization": "Neurosurgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-md-aliuzzaman-joarder"
+      },
+      {
+        "name": "Prof. (Col.) Dr. Md. Aminul Islam",
+        "specialization": "Neurosurgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-col-dr-md-aminul-islam"
+      },
+      {
+        "name": "Dr. Anita Marium Islam",
+        "specialization": "Internal Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-anita-marium-islam"
+      },
+      {
+        "name": "Prof. Dr. Anwar Israil",
+        "specialization": "Neurology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-anwar-israil"
+      },
+      {
+        "name": "Dr. Arman Reza Chowdhury",
+        "specialization": "Radiation Oncology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-arman-reza-chowdhury"
+      },
+      {
+        "name": "Prof. Dr. Md. Atahar Ali",
+        "specialization": "Cardiology Care Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-md-atahar-ali"
+      },
+      {
+        "name": "Dr. Md. Ataur Rahman Siddiqui",
+        "specialization": "General & Laparoscopic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-md-ataur-rahman-siddiqui"
+      },
+      {
+        "name": "Dr. Md. Atiar Rahaman",
+        "specialization": "Orthopaedics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-md-atiar-rahamanmale"
+      },
+      {
+        "name": "Prof. ATM Mowladad Chowdhury",
+        "specialization": "Urology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-atm-mowladad-chowdhury"
+      },
+      {
+        "name": "Dr. Md. Azharul Islam",
+        "specialization": "Anesthesia and Pain Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-md-azharul-islam"
+      },
+      {
+        "name": "Prof. Dr. Azmeri Sultana",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-azmeri-sultana"
+      },
+      {
+        "name": "Prof. Dr. B. K. Das (Bijoy)",
+        "specialization": "Paediatric Surgery & Paediatric Urology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-b-k-das-bijoy"
+      },
+      {
+        "name": "Dr. Biswajit Bhattacharjee",
+        "specialization": "Radiation Oncology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-biswajit-bhattacharjee"
+      },
+      {
+        "name": "Dr. Biva Shrestha Khan",
+        "specialization": "Diagnostic & Interventional Radiology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-biva-shrestha-khan"
+      },
+      {
+        "name": "Dr. Borhan Uddin Ahmad",
+        "specialization": "Internal Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-borhan-uddin-ahmad"
+      },
+      {
+        "name": "Dr. Chanchal Kumar Devnath",
+        "specialization": "Anesthesia and Pain Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-chanchal-kumar-devnath"
+      },
+      {
+        "name": "Dr. Debashish Saha",
+        "specialization": "Lab Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-debashish-saha"
+      },
+      {
+        "name": "Prof. Dr. Ebadur Rahman",
+        "specialization": "Nephrology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-ebadur-rahman"
+      },
+      {
+        "name": "Professor Dr. Md. Ezharul Haque",
+        "specialization": "General & Laparoscopic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-md-ezharul-haque"
+      },
+      {
+        "name": "Ms. Fabia Alam",
+        "specialization": "Counselling Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/ms-fabia-alam"
+      },
+      {
+        "name": "Dr. Fahmida Begum",
+        "specialization": "Nephrology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-fahmida-begum"
+      },
+      {
+        "name": "Dr. Fahmida Ferdousi",
+        "specialization": "Dental & Maxillofacial Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-fahmida-ferdousi"
+      },
+      {
+        "name": "Dr. Fahmida Zabeen",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-fahmida-zabeen"
+      },
+      {
+        "name": "Dr. Fahmida Zabeen",
+        "specialization": "Neonatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-fahmida-zabeen-neonatology"
+      },
+      {
+        "name": "Dr. Farzana Islam",
+        "specialization": "Child Development Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-farzana-islam"
+      },
+      {
+        "name": "Dr. Farzana Rahman",
+        "specialization": "Psychiatry",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-farzana-rahman-psychiatry"
+      },
+      {
+        "name": "Dr. Farzana Shumy",
+        "specialization": "Rheumatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-farzana-shumy-rheumatology"
+      },
+      {
+        "name": "Dr. Ferdous Shahriar Sayed",
+        "specialization": "Medical Oncology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-ferdous-shahriar-sayed"
+      },
+      {
+        "name": "Prof. (Major Gen.) Dr. Golam Mohiuddin Chowdhury",
+        "specialization": "Dental & Maxillofacial Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-major-gen-dr-golam-mohiuddin-chowdhury"
+      },
+      {
+        "name": "Dr. Md. Golam Rubby",
+        "specialization": "Dental & Maxillofacial Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-md-golam-rubby"
+      },
+      {
+        "name": "Dr. Gulshan Ara",
+        "specialization": "Obstetrics and Gynaecology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-gulshan-ara"
+      },
+      {
+        "name": "Prof. Dr. Hasib Rahman",
+        "specialization": "Plastic, Reconstructive & Cosmetic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-hasib-rahman"
+      },
+      {
+        "name": "Dr.Hasina Akhter",
+        "specialization": "Anesthesia and Pain Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/hasina-akhter"
+      },
+      {
+        "name": "Prof. Dr. M. Istiaque Hossain",
+        "specialization": "Neonatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/professor-dr-m-istiaque-hossain-neonatology"
+      },
+      {
+        "name": "Prof. Dr. Mohammed Istiaque Hossain",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/professor-dr-m-istiaque-hossain-paediatrics"
+      },
+      {
+        "name": "Dr. Jasmin Manzoor",
+        "specialization": "Dermatology & Venereology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-jasmin-manzoor"
+      },
+      {
+        "name": "Dr. K.F.M. Ayaz",
+        "specialization": "Internal Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-k-f-m-ayaz"
+      },
+      {
+        "name": "Dr. Kazi Abdullah Arman",
+        "specialization": "Medical Oncology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-kazi-abdullah-arman"
+      },
+      {
+        "name": "Dr. Kazi Atiqur Rahman",
+        "specialization": "Cardiology Care Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-kazi-atiqur-rahman"
+      },
+      {
+        "name": "Prof. Dr. Kazi Hasinur Rahman",
+        "specialization": "Dental & Maxillofacial Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-kazi-hasinur-rahman"
+      },
+      {
+        "name": "Dr. Khandker Mahbubar Rahman",
+        "specialization": "Neurology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-khandker-mahbubar-rahman"
+      },
+      {
+        "name": "Dr. lqbal Murshed Kabir",
+        "specialization": "Gastroenterology & Hepatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-lqbal-murshed-kabir"
+      },
+      {
+        "name": "Dr. Lutful Aziz",
+        "specialization": "Anesthesia and Pain Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-lutful-aziz"
+      },
+      {
+        "name": "Dr. Lutful L. Chowdhury",
+        "specialization": "Gastroenterology & Hepatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-lutful-l-chowdhury"
+      },
+      {
+        "name": "Dr. M. Ali",
+        "specialization": "Joint Care & Wellness Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-m-ali-joincare-wellness-centre"
+      },
+      {
+        "name": "Dr. M. Ali",
+        "specialization": "Orthopaedics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-m-ali-orthopaedics"
+      },
+      {
+        "name": "Dr. M. Zahid Hasan",
+        "specialization": "Urology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-m-zahid-hasan"
+      },
+      {
+        "name": "Prof. Brig Gen (Retd) Dr. Md Mahbub Noor",
+        "specialization": "Critical Care Units",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-brig-gen-dr-md-mahbub-noor"
+      },
+      {
+        "name": "Prof. Brig Gen (Retd) Dr. S. M. Mahbubul Alam",
+        "specialization": "Lab Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-brig-gen-dr-s-m-mahbubul-alam"
+      },
+      {
+        "name": "Prof. (Brig. Gen.) Dr. Masroor Hasan",
+        "specialization": "Plastic, Reconstructive & Cosmetic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-brig-gen-dr-masroor-hasan"
+      },
+      {
+        "name": "Prof. Dr. Md. Masum Kamal Khan",
+        "specialization": "Nephrology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-md-masum-kamal-khan"
+      },
+      {
+        "name": "Maj Gen (Retd) Prof. Dr. Md. Anisur Rahman Howlader",
+        "specialization": "Orthopaedics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-md-anisur-rahman-howlader"
+      },
+      {
+        "name": "Prof. (Brig. Gen.) Dr. Mir Mahmud Hossain",
+        "specialization": "Critical Care Units",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-mir-mahmud-hossain"
+      },
+      {
+        "name": "Dr. Md. Mizanur Rahman",
+        "specialization": "Lab Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-md-mizanur-rahman"
+      },
+      {
+        "name": "Dr. Mohammad Asaduzzaman Rasel",
+        "specialization": "ENT & Head Neck Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-mohammad-asaduzzaman-rasel-ent"
+      },
+      {
+        "name": "Assoc. Prof. Dr. Mohammad Farid Hossein",
+        "specialization": "General & Laparoscopic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/assoc-prof-dr-mohammad-farid-hossain"
+      },
+      {
+        "name": "Prof. Dr. Mohammed Fazlul Kabir",
+        "specialization": "Nuclear Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-mohammed-fazlul-kabir"
+      },
+      {
+        "name": "Dr. Mohammed Mohiuddin Araf",
+        "specialization": "Physical Medicine & Rehabilitation",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-mohammed-mohiuddin-araf"
+      },
+      {
+        "name": "Dr. Moinul Hoque  Chowdhury",
+        "specialization": "Anesthesia and Pain Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/moinul-hoque-chowdhury"
+      },
+      {
+        "name": "Dr. Monowara Begum",
+        "specialization": "Obstetrics and Gynaecology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-monowara-begum"
+      },
+      {
+        "name": "Dr. Mrinal Kumar Sarker",
+        "specialization": "Fertility Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-mrinal-kumar-sarker-fertility-centre"
+      },
+      {
+        "name": "Dr. Mrinal Kumar Sarker",
+        "specialization": "Obstetrics and Gynaecology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-mrinal-kumar-sarker-obstetrics-gyneacology"
+      },
+      {
+        "name": "Mrs. Dill Naz Zohura",
+        "specialization": "Counselling Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/mrs-dill-naz-zohura"
+      },
+      {
+        "name": "Ms. Alya Fardous Azad",
+        "specialization": "Counselling Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/ms-alya-fardous-azad"
+      },
+      {
+        "name": "Dr. Muhammad Hasan Andalib",
+        "specialization": "Accident & Emergency",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-muhammad-hasan-andalib"
+      },
+      {
+        "name": "Dr. Naheed Nabi",
+        "specialization": "Child Development Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-naheed-nabi"
+      },
+      {
+        "name": "Lt. Col. (Dr.) Nargis Nahar",
+        "specialization": "Obstetrics and Gynaecology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/lt-col-dr-nargis-nahar"
+      },
+      {
+        "name": "Dr. Nasrin Zulfiqar",
+        "specialization": "Obstetrics and Gynaecology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-nasrin-zulfiqar"
+      },
+      {
+        "name": "Brig. Gen. Prof. Dr. Nazma Siddiquee",
+        "specialization": "Obstetrics and Gynaecology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/brig-gen-prof-dr-nazma-siddiquee"
+      },
+      {
+        "name": "Dr. Nazmul Islam",
+        "specialization": "Diabetology & Endocrinology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-nazmul-islam"
+      },
+      {
+        "name": "Prof. Dr. Nazmun Nahar",
+        "specialization": "Ophthalmology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-nazmun-nahar"
+      },
+      {
+        "name": "Dr. Niaz Ahmed",
+        "specialization": "Cardiothoracic Anaesthesia",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-niaz-ahmed"
+      },
+      {
+        "name": "Dr. Nigar Sultana",
+        "specialization": "Psychiatry",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-nigar-sultana"
+      },
+      {
+        "name": "Dr. Nighat Islam",
+        "specialization": "Cardiology Care Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-nighat-islam"
+      },
+      {
+        "name": "Dr. Nikhat Ara",
+        "specialization": "Lab Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-nikhat-ara"
+      },
+      {
+        "name": "Dr. Nikhat Shahla Afsar",
+        "specialization": "Internal Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-nikhat-shahla-afsar"
+      },
+      {
+        "name": "Dr. Nurun Naher",
+        "specialization": "Critical Care Units",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/Dr. Nurun Naher | Paediatric ICU Specialist | Evercare"
+      },
+      {
+        "name": "Dr. Nurun Naher",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-nurun-naher-picu"
+      },
+      {
+        "name": "Dr. Nusrat Farooq",
+        "specialization": "Neonatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-nusrat-farooq-neonatology"
+      },
+      {
+        "name": "Dr. Nusrat Farooq",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-nusrat-farooq-paediatrics"
+      },
+      {
+        "name": "Prof. Dr. Hasibur Rahman",
+        "specialization": "Dermatology & Venereology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-hasibur-rahman"
+      },
+      {
+        "name": "Prof. Lt. Col. (Retd.) Dr. Q.M. Mahabub Ullah",
+        "specialization": "Dermatology & Venereology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-lt-col-dr-qm-mahabub-ullah"
+      },
+      {
+        "name": "Dr. M. Quamrul Hassan",
+        "specialization": "Neonatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-m-quamrul-hassan-neonatology"
+      },
+      {
+        "name": "Dr. M. Quamrul Hassan",
+        "specialization": "Paediatrics & Neonatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-m-quamrul-hassan-paediatrics-neonatology"
+      },
+      {
+        "name": "Dr. M. Quamrul Hassan",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-m-quamrul-hassan-paediatrics"
+      },
+      {
+        "name": "Dr. Quazi Smita Haq",
+        "specialization": "Hematology & Stem Cell Transplant",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-quazi-smita-haq"
+      },
+      {
+        "name": "Dr. Md Rabiul Alam",
+        "specialization": "Anesthesia and Pain Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/md-rabiul-alam"
+      },
+      {
+        "name": "Prof. Dr. Raihan Hussain",
+        "specialization": "Nuclear Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-raihan-hussain"
+      },
+      {
+        "name": "Prof. Dr. Rowshne Jahan",
+        "specialization": "Respiratory Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-rowshne-jahan"
+      },
+      {
+        "name": "Dr. Rubaiya Ali",
+        "specialization": "Dermatology & Venereology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-rubaiya-ali"
+      },
+      {
+        "name": "Prof. (Dr.) S. M. Abu Zafar",
+        "specialization": "General & Laparoscopic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-s-m-abu-zafar"
+      },
+      {
+        "name": "Dr. S.M. Hasan Shahriar",
+        "specialization": "Neurology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-sm-hasan-shahriar"
+      },
+      {
+        "name": "Dr. Sabina Sultana",
+        "specialization": "Neonatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-sabina-sultana-neonatology"
+      },
+      {
+        "name": "Dr. Sabina Sultana",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-sabina-sultana"
+      },
+      {
+        "name": "Dr. Md. Sadiqul Islam",
+        "specialization": "Internal Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-md-sadiqul-islam-internal-medicine"
+      },
+      {
+        "name": "Dr. Md. Sadiqul Islam",
+        "specialization": "Rheumatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-md-sadiqul-islam-rheumatology"
+      },
+      {
+        "name": "Prof. Dr. Brig. Gen. (Retd.) Md. Saiful Islam",
+        "specialization": "Diagnostic & Interventional Radiology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-brig-gen-md-saiful-islam"
+      },
+      {
+        "name": "Dr. Saiful Islam Khan",
+        "specialization": "Cardiothoracic Anaesthesia",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-saiful-islam-khan"
+      },
+      {
+        "name": "Prof. (Dr.) Salim Mohammad Jahangir",
+        "specialization": "Critical Care Units",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-salim-mohammad-jahangir"
+      },
+      {
+        "name": "Dr. Sania Ahsan",
+        "specialization": "Diagnostic & Interventional Radiology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-sania-ahsan"
+      },
+      {
+        "name": "Dr. Sarwar Jahan Bhuiyan",
+        "specialization": "Paediatrics & Neonatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-sarwar-jahan-bhuiyan-paediatrics-neonatology"
+      },
+      {
+        "name": "Dr. Sarwar Jahan Bhuiyan",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-sarwar-jahan-bhuiyan-paediatrics-neurology"
+      },
+      {
+        "name": "Dr. Sayada Sanjid Ara Nupur",
+        "specialization": "Obstetrics and Gynaecology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-sayada-sanjidara-nupur-obstetrics-and -gynaecology"
+      },
+      {
+        "name": "Dr. Sayada Sanjid Ara Nupur",
+        "specialization": "Fertility Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-sayada-sanjidara-nupur"
+      },
+      {
+        "name": "Prof. Dr. Sayeda Rahim",
+        "specialization": "Gastroenterology & Hepatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-sayeda-rahim"
+      },
+      {
+        "name": "Prof. (Dr.) Md. Shahabuddin Talukder",
+        "specialization": "Cardiology Care Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-md-shahabuddin-talukder"
+      },
+      {
+        "name": "Prof. Dr. Md. Shahid Karim",
+        "specialization": "Paediatric Surgery & Paediatric Urology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-md-shahid-karim"
+      },
+      {
+        "name": "Prof. (Brig Gen) Dr. Md Shahinur Rahman",
+        "specialization": "Thoracic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-brig-gen-dr-md-shahinur-rahman"
+      },
+      {
+        "name": "Dr. Shahpar Nahrir",
+        "specialization": "Neurology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-shahpar-nahrir"
+      },
+      {
+        "name": "Prof. Dr. Shaila Perveen",
+        "specialization": "Gastroenterology & Hepatology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-shaila-perveen"
+      },
+      {
+        "name": "Dr. Shakila Parveen",
+        "specialization": "Diagnostic & Interventional Radiology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-shakila-parveen"
+      },
+      {
+        "name": "Dr. Shams Munwar",
+        "specialization": "Cardiology Care Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-shams-munwar"
+      },
+      {
+        "name": "Professor Dr. Sheikh Mahbub-Us Sobhan",
+        "specialization": "Ophthalmology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/professor-dr-sheikh-mahbub-us-sobhan"
+      },
+      {
+        "name": "Dr. Shyama Prosad Mitra",
+        "specialization": "Anesthesia and Pain Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-shyama-prosad-mitra"
+      },
+      {
+        "name": "Dr. SM Abdullah Al Mamun",
+        "specialization": "Respiratory Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-sm-abdullah-al-mamun"
+      },
+      {
+        "name": "Prof. Brig. Gen. Dr. SM Shameem Waheed",
+        "specialization": "Urology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-brig-gen-dr-sm-shameem-waheed"
+      },
+      {
+        "name": "Dr. Sohail Ahmed",
+        "specialization": "Cardiothoracic & Vascular Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-sohail-ahmed"
+      },
+      {
+        "name": "Dr. Swati Munshi",
+        "specialization": "Diagnostic & Interventional Radiology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-swati-munshi"
+      },
+      {
+        "name": "Dr. Syed Khalequezzaman",
+        "specialization": "Diagnostic & Interventional Radiology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-syed-khalequezzaman"
+      },
+      {
+        "name": "Prof. Dr. Brig. Gen. Syed Zoherul Alam",
+        "specialization": "Diagnostic & Interventional Radiology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-brig-gen-syed-zoherul-alam"
+      },
+      {
+        "name": "Dr. Tabassum Samad",
+        "specialization": "Nephrology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-tabassum-samad"
+      },
+      {
+        "name": "Dr. Tahera Nazrin",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-tahera-nazrin-paediatrics"
+      },
+      {
+        "name": "Dr. Tahera Nazrin",
+        "specialization": "Paediatric Cardiology",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-tahera-nazrin-paediatric-cardiology"
+      },
+      {
+        "name": "Ms. Tamanna Chowdhury",
+        "specialization": "Dietetics & Nutrition",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/ms-tamanna-chowdhury"
+      },
+      {
+        "name": "Dr. Tamzeed Ahmed",
+        "specialization": "Cardiology Care Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-tamzeed-ahmed"
+      },
+      {
+        "name": "Ms. Tarana Anis",
+        "specialization": "Child Development Centre",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/ms-tarana-anis"
+      },
+      {
+        "name": "Dr. Md. Zafor Iqbal",
+        "specialization": "Critical Care Units",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-md-zafor-iqbal"
+      },
+      {
+        "name": "Dr. Ziaul Huq",
+        "specialization": "Respiratory Medicine",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-ziaul-huq"
+      },
+      {
+        "name": "Prof. Dr. Md. Zillur Rahman",
+        "specialization": "ENT & Head Neck Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/ent-prof-dr-md-zillur-rahman"
+      },
+      {
+        "name": "Prof. Dr. Md. Zillur Rahman",
+        "specialization": "Neurosurgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-md-zillur-rahman"
+      },
+      {
+        "name": "Dr. Md. Zulfiqur Haider",
+        "specialization": "Cardiothoracic & Vascular Surgery",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/dr-md-zulfiqur-haider"
+      },
+      {
+        "name": "Prof. (Dr.) Md. Zulfiqur Rahman Khan",
+        "specialization": "Hepatobiliary, Pancreatic and Liver Transplant",
+        "profile_url": "https://www.evercarebd.com/en/dhaka/doctors/prof-dr-md-zulfiqur-rahman-khan"
+      }
+    ],
+    "retrieved_on": "2026-12-11",
+    "aliases": [
+      "Evercare Hospital Dhaka",
+      "Apollo Hospital Dhaka"
+    ]
+  },
+  {
+    "key": "evercare-chattogram",
+    "name": "Evercare Hospital Chattogram",
+    "district": "Chattogram",
+    "area": "Oxygen?Kuwaish",
+    "latitude": 22.40197,
+    "longitude": 91.8497,
+    "phone": "10663",
+    "map_source": "https://www.openstreetmap.org/way/513786963",
+    "source_url": "https://www.evercarebd.com/en/chattogram/doctors/all",
+    "doctors": [
+      {
+        "name": "Prof. Dr. A A Mohammed Ryhan Uddin",
+        "specialization": "Critical Care Unit",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-a-a-mohammed-ryhan-uddin-critical-care"
+      },
+      {
+        "name": "Prof. Dr. A A Mohammed Ryhan Uddin",
+        "specialization": "Internal Medicine",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-a-a-mohammed-ryhan-uddin"
+      },
+      {
+        "name": "Dr. (Major) A.H.M.  Imrul Tareq",
+        "specialization": "Urology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-major-ahm--imrul-tareq"
+      },
+      {
+        "name": "Dr. Md Abdul Latif",
+        "specialization": "Radiology & Imaging",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-md-abdul-latif"
+      },
+      {
+        "name": "Dr. Abu Jafar Mohammed Saleh",
+        "specialization": "Cancer Care Centre",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/abu jafar mohammed saleh"
+      },
+      {
+        "name": "Dr. Abu Jafar Mohammed Saleh",
+        "specialization": "Hematology and BMT Centre",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-abu-jafar-mohammed-saleh"
+      },
+      {
+        "name": "Dr. Adnan Jawad",
+        "specialization": "ENT & Head Neck Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-adnan-jawad"
+      },
+      {
+        "name": "Ahasfi Mohammed",
+        "specialization": "Dietetics & Nutrition",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/ahasfi-mohammed"
+      },
+      {
+        "name": "Prof. Dr. AKM Shamsul Alam",
+        "specialization": "Anaesthesia",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-akm-shamsul-alam"
+      },
+      {
+        "name": "Dr. Aminur Rahman (Azad)",
+        "specialization": "Neurosurgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-aminur-rahman-azad"
+      },
+      {
+        "name": "Dr. Md. Anisul Islam Khan",
+        "specialization": "Neurosurgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-md-anisul-islam-khan-critical-care"
+      },
+      {
+        "name": "Assoc. Prof. Dr. Mohammad Ziaur Rahman",
+        "specialization": "Cardiothoracic & Vascular Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/assoc-prof-dr-mohammad-ziaur-rahman"
+      },
+      {
+        "name": "Professor Dr. Md. Atahar Ali",
+        "specialization": "Cardiology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/professor-dr-md-atahar-ali"
+      },
+      {
+        "name": "Dr. Ayesha Perveen",
+        "specialization": "Radiology & Imaging",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-ayesha-perveen"
+      },
+      {
+        "name": "Dr. Bhaskar Chakroborty",
+        "specialization": "Medical & Radiation Oncology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-bhaskar-chakroborty-radiation-oncology"
+      },
+      {
+        "name": "Dr. Cynthia Afreen",
+        "specialization": "Medical & Radiation Oncology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-cynthia-afreen"
+      },
+      {
+        "name": "Prof. Dr. Dabashish Patowary",
+        "specialization": "Medical & Radiation Oncology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-dabashish-patowary"
+      },
+      {
+        "name": "Dr. Debashis Chowdhury",
+        "specialization": "Gastroenterology & Hepatology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-debashis-chowdhury"
+      },
+      {
+        "name": "Prof. Dr. Didarul Alam",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-didarul-alam-paediatrics"
+      },
+      {
+        "name": "Dr. Dipika Dey",
+        "specialization": "Paediatrics & PICU",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-dipika-dey-pediatrics"
+      },
+      {
+        "name": "Dr. Dipika Dey",
+        "specialization": "Neonatology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-dipika-dey-neonatology"
+      },
+      {
+        "name": "Dr. Dipika Dey",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-dipika-dey"
+      },
+      {
+        "name": "Dr. Rivu Raj Chakraborty",
+        "specialization": "General Surgery & Traumatology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-rivu-raj-chakraborty-general-surgery"
+      },
+      {
+        "name": "Prof. Dr. M Emarat Hussain",
+        "specialization": "Radiology & Imaging",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof.-dr-m-emarat-hussain"
+      },
+      {
+        "name": "Dr. Emran Ur Rashid Chowdhury",
+        "specialization": "Endocrinology & Diabetology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-emran-ur-rashid-chowdhury"
+      },
+      {
+        "name": "Lt Col (Dr.) Mohammad Enamul Hoque",
+        "specialization": "Dermatology & Venereology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/lt-col-dr-mohammad-enamul-hoque"
+      },
+      {
+        "name": "Dr. Md. Enamur Rahim Chowdhury",
+        "specialization": "Cardiothoracic Anaesthesia",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-md-enamur-rahim-chowdhury"
+      },
+      {
+        "name": "Dr. Fahmida Akhter",
+        "specialization": "Obstetrics and Gynaecology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-fahmida-akhter"
+      },
+      {
+        "name": "Dr. Mohammad Faisal Aziz",
+        "specialization": "Internal Medicine",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-mohammad-faisal-aziz"
+      },
+      {
+        "name": "Dr. Md. Faizur Rahman",
+        "specialization": "Nephrology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-md-faizur-rahman"
+      },
+      {
+        "name": "Dr. Farzana Haseen (Mukti)",
+        "specialization": "Obstetrics and Gynaecology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-farzana-haseen-mukti"
+      },
+      {
+        "name": "Dr. Md. Fazlee Kibria Chowdhury",
+        "specialization": "Respiratory Medicine",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-md-fazlee-kibria-chowdhury"
+      },
+      {
+        "name": "Dr. Feroz Khan",
+        "specialization": "Ophthalmology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-feroz-khan"
+      },
+      {
+        "name": "Prof. Brig. Gen Ghulam Kawnayn",
+        "specialization": "Neurology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-brig-gen-ghulam-kawnayn"
+      },
+      {
+        "name": "Dr. Hasnina Akter",
+        "specialization": "Medical & Radiation Oncology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-hasnina-akter"
+      },
+      {
+        "name": "Dr Heba Hoque",
+        "specialization": "Ophthalmology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-heba-hoque"
+      },
+      {
+        "name": "Lt Col Dr. Md Iftekharul Alam",
+        "specialization": "ENT & Head Neck Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/lt-col-dr-md-iftekharul-alam"
+      },
+      {
+        "name": "Dr. Jabed Jahangir Tuhin",
+        "specialization": "Orthopaedics & Joint Replacement Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-jabed-jahangir-tuhin"
+      },
+      {
+        "name": "Dr. Khyrun Nahar Shaila",
+        "specialization": "Dermatology & Venereology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-khyrun-nahar-shaila"
+      },
+      {
+        "name": "Prof. Dr. Mahmudul Haque",
+        "specialization": "Lab Medicine",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-mahmudul-haque-lab"
+      },
+      {
+        "name": "Prof. Dr. Mahmudul Haque",
+        "specialization": "Biochemistry & Molecular Biology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-mahmudul-haque-lab-medicine"
+      },
+      {
+        "name": "Prof. Dr. Maleka Afroz",
+        "specialization": "ENT & Head Neck Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-maleka-afroz"
+      },
+      {
+        "name": "Professor Dr Shaikh Md Hasan Mamun",
+        "specialization": "Cardiology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/-professor-dr-shaikh-md-hasan-mamun"
+      },
+      {
+        "name": "Dr. Masba Uddin Chawdhury",
+        "specialization": "Hematology and BMT Centre",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-masba-uddin-chawdhury"
+      },
+      {
+        "name": "Dr. Masba Uddin Chowdhury",
+        "specialization": "Cancer Care Centre",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-masba-uddin-chawdhury-cancer-care"
+      },
+      {
+        "name": "Dr. Md Monzur Hossain",
+        "specialization": "Cardiothoracic & Vascular Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/monzur-hossain"
+      },
+      {
+        "name": "Dr. Md. Mizanur Rahman",
+        "specialization": "Molecular Lab",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-md-mizanur-rahman"
+      },
+      {
+        "name": "Dr. Md. Zaved Mehedi Hossain",
+        "specialization": "Internal Medicine",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-md-zaved-mehedi-hossain"
+      },
+      {
+        "name": "Dr. Mir Abeed Rahman",
+        "specialization": "Dental & Maxillofacial Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-mir-abeed-rahman"
+      },
+      {
+        "name": "Prof. Dr. Md. Mizanur Rahman Chowdhury",
+        "specialization": "Orthopaedics & Joint Replacement Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-md-mizanur-rahman-chowdhury"
+      },
+      {
+        "name": "Dr.  Mohammad Abdul Hye",
+        "specialization": "Orthopaedics & Joint Replacement Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-mohammad-abdul-hye"
+      },
+      {
+        "name": "Dr. Mohammad Ali Asgar Chowdhury",
+        "specialization": "Medical & Radiation Oncology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-mohammad-ali-asgar-chowdhury-"
+      },
+      {
+        "name": "Prof. Dr. Mohammad Ali Hossain",
+        "specialization": "Dental & Maxillofacial Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-mohammad-ali-hossain-dental-maxillofacial"
+      },
+      {
+        "name": "Dr. Mohammad Anwarul Azim Chowdhury",
+        "specialization": "Neurology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/mohammad-anwarul-azim-chowdhury"
+      },
+      {
+        "name": "Dr. Mohammad Ershadul Haq",
+        "specialization": "Lab Medicine",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-mohammad-ershadul-haq"
+      },
+      {
+        "name": "Dr. Mohammad Jhahidul Alam",
+        "specialization": "Critical Care Unit",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-mohammad-jhahidul-alam"
+      },
+      {
+        "name": "Dr. Mohammad Nazmul Hasnine Nawshad",
+        "specialization": "Respiratory Medicine",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-mohammad-nazmul-hasnine-nawshad"
+      },
+      {
+        "name": "Prof. Dr. Mohammed Hasan Meah",
+        "specialization": "Urology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-mohammed-hasan-meah"
+      },
+      {
+        "name": "Dr. Mohammed Jahangir Kabir",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-mohammed-jahangir-kabir"
+      },
+      {
+        "name": "Prof. Dr. Md. Moklesur Rahman",
+        "specialization": "General & Laparoscopic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-r. md. moklesur rahman"
+      },
+      {
+        "name": "Dr. Moon Moon Kakoly",
+        "specialization": "Lab Medicine",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-moon-moon-kakoly"
+      },
+      {
+        "name": "Prof. Dr. Mrinal Kanti Das",
+        "specialization": "Plastic, Reconstructive & Cosmetic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-mrinal-kanti-das-plastic-reconstructive-cosmetic"
+      },
+      {
+        "name": "Brig Gen Prof Dr. Muhammad Ali Azad",
+        "specialization": "ENT & Head Neck Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/brig-gen-prof-dr-muhammad-ali-azad"
+      },
+      {
+        "name": "Dr. Muhammad Faridul Islam",
+        "specialization": "Paediatric Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-muhammad-faridul-islam"
+      },
+      {
+        "name": "Dr. Muhammad Nazmul Baqui",
+        "specialization": "Histopathology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-muhammad-nazmulbaqui"
+      },
+      {
+        "name": "Dr. Muhammad Nazmul Baqui",
+        "specialization": "Lab Medicine",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-muhammad-nazmul-baqui"
+      },
+      {
+        "name": "Dr. Md. Naimul Alam",
+        "specialization": "Orthopaedics & Joint Replacement Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-md-naimul-alam"
+      },
+      {
+        "name": "Dr. Nayan Bhowmik",
+        "specialization": "Medical & Radiation Oncology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-nayan-bhowmik"
+      },
+      {
+        "name": "Dr. Md Nazibur Rahman",
+        "specialization": "Rheumatology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-md-nazibur-rahman"
+      },
+      {
+        "name": "Nazmun Nahar Swarna",
+        "specialization": "Counselling Center",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/nazmun-nahar-swarna"
+      },
+      {
+        "name": "Prof. Dr. Pranab Kanti Mallick",
+        "specialization": "Paediatrics",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-pranab-kanti-mallick"
+      },
+      {
+        "name": "Prof. Dr. Pranab Kanti Mallick",
+        "specialization": "Neonatology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-pranab-kanti-mallick-neonatoloty"
+      },
+      {
+        "name": "Prof. Dr. Pranab Kanti Mallick",
+        "specialization": "Paediatrics & PICU",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-pranab-kanti-mallick-paediatrics-and-picu"
+      },
+      {
+        "name": "Prof. Dr. Md. Yunus Haroon Chowdhury",
+        "specialization": "General & Laparoscopic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-md-yunus-haroon-chowdhury"
+      },
+      {
+        "name": "Dr. Puspita Chowdhury",
+        "specialization": "Radiology & Imaging",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-puspita-chowdhury"
+      },
+      {
+        "name": "Dr. Quazi Smita Haq",
+        "specialization": "Cancer Care Centre",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-quazi-smita-haq-cancer-care"
+      },
+      {
+        "name": "Dr. Quazi Smita Haq",
+        "specialization": "Hematology and BMT Centre",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-quazi-smita-haq"
+      },
+      {
+        "name": "Dr. Rakib Chowdhury",
+        "specialization": "Cardiology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-rakib-chowdhury"
+      },
+      {
+        "name": "Dr. Md. Rakibul Hasan",
+        "specialization": "Medical & Radiation Oncology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-md-rakibul-hasan"
+      },
+      {
+        "name": "Dr. Razaul Karim",
+        "specialization": "Internal Medicine",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-razaul-karim"
+      },
+      {
+        "name": "Dr. Rehnuma Rashid",
+        "specialization": "Radiology & Imaging",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-rehnuma-rashid"
+      },
+      {
+        "name": "Dr. Riaz Mohammad Adham",
+        "specialization": "Dental & Maxillofacial Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-riaz-mohammad-adham-"
+      },
+      {
+        "name": "Dr. Rivu Raj Chakraborty",
+        "specialization": "General & Laparoscopic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-rivu-raj-chakraborty"
+      },
+      {
+        "name": "Dr. Rivu Raj Chakraborty",
+        "specialization": "Accident & Emergency",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-rivu-raj-chakraborty-accident-and-emergency"
+      },
+      {
+        "name": "Dr. Rupasree Biswas",
+        "specialization": "Obstetrics and Gynaecology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-rupasree-biswas"
+      },
+      {
+        "name": "Dr. S M Ali Ahsan",
+        "specialization": "Dental & Maxillofacial Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-s-m-ali-ahsan"
+      },
+      {
+        "name": "Dr. Sadia Sultana",
+        "specialization": "Nephrology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-sadia-sultana"
+      },
+      {
+        "name": "Prof. Dr. Md. Saiful Hoque",
+        "specialization": "General & Laparoscopic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-md-saiful-hoque"
+      },
+      {
+        "name": "Prof. Dr Sajjad Mohammad Yusuff",
+        "specialization": "Medical & Radiation Oncology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/prof-dr-sajjad-mohammad-yusuff-medical-radiation-oncology"
+      },
+      {
+        "name": "Dr. Samir Kumar Paul",
+        "specialization": "Cardiology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-samir-kumar-paul"
+      },
+      {
+        "name": "Dr. Sarwar Jahan Bhuiyan",
+        "specialization": "Paediatric Neurology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-sarwar-jahan-bhuiyan"
+      },
+      {
+        "name": "Dr. Shaafi Raaisul Mahmood",
+        "specialization": "Psychiatry & Mental Health",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-shaafi-raaisul-mahmood"
+      },
+      {
+        "name": "Dr. Shaila Kabir",
+        "specialization": "Endocrinology & Diabetology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-shaila-kabir"
+      },
+      {
+        "name": "Dr. Shams Munwar",
+        "specialization": "Cardiology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-shams-munwar"
+      },
+      {
+        "name": "Dr. Shanjida Kabir",
+        "specialization": "Obstetrics and Gynaecology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-shanjida-kabir"
+      },
+      {
+        "name": "Dr. Sharmin Rozhana",
+        "specialization": "Lab Medicine",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-sharmin-rozhana"
+      },
+      {
+        "name": "Dr. Sheikh Ul Alam",
+        "specialization": "Critical Care Unit",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-sheikh-ul-alam"
+      },
+      {
+        "name": "Dr. S.M. Shohel Rana",
+        "specialization": "Gastroenterology & Hepatology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-sm-shohel-rana"
+      },
+      {
+        "name": "Dr. Showkat Azad",
+        "specialization": "Nephrology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-showkat-azad"
+      },
+      {
+        "name": "Dr. SM Mejbaur Rahman",
+        "specialization": "Cardiothoracic Anaesthesia",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-sm-mejbaur-rahman"
+      },
+      {
+        "name": "Dr. Sohail Ahmed",
+        "specialization": "Cardiothoracic & Vascular Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-sohail-ahmed"
+      },
+      {
+        "name": "Dr. Somen Chowdhury",
+        "specialization": "Neurology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-somen-chowdhury"
+      },
+      {
+        "name": "Dr. Sowrabh Biswas",
+        "specialization": "Cardiothoracic & Vascular Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-sowrabh-biswas"
+      },
+      {
+        "name": "Dr. Shraboni Chakrabarty",
+        "specialization": "Obstetrics and Gynaecology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-sraboni-chakraborty"
+      },
+      {
+        "name": "Dr. Md. Surman Ali",
+        "specialization": "General & Laparoscopic Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-md-surman-ali-general-lap"
+      },
+      {
+        "name": "Dr. Tahera Nazrin",
+        "specialization": "Paediatric Cardiology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-tahera-nazrin-paediatric-cardiology"
+      },
+      {
+        "name": "Dr. Md Tarik Bin Abdur Rashid",
+        "specialization": "Cardiology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-md-tarik-bin-abdur-rashid"
+      },
+      {
+        "name": "Dr. Tazrian Khurshid",
+        "specialization": "Internal Medicine",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-tazrian-khurshid"
+      },
+      {
+        "name": "Dr. Tipu Kumar Das",
+        "specialization": "Nephrology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-tipu-kumar-das"
+      },
+      {
+        "name": "Dr. A.B.M. Tofazzal Hossain",
+        "specialization": "ENT & Head Neck Surgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-abm-tofazzal-hossain"
+      },
+      {
+        "name": "Dr. Tutul Chakma",
+        "specialization": "Urology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-tutul-chakma"
+      },
+      {
+        "name": "Dr. Umme Mezbah Akter",
+        "specialization": "Blood Bank",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-umme-mezbah-akter"
+      },
+      {
+        "name": "Dr. Zahiruddin Mahmud Illius",
+        "specialization": "Cardiology",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/dr-zahiruddin-mahmud-illius"
+      },
+      {
+        "name": "Professor Dr. Md. Zillur Rahman",
+        "specialization": "Neurosurgery",
+        "profile_url": "https://www.evercarebd.com/en/chattogram/doctors/professor-dr-md-zillur-rahman"
+      }
+    ],
+    "retrieved_on": "2026-12-11",
+    "aliases": [
+      "Evercare Hospital Chittagong"
+    ]
+  },
+  {
+    "key": "square-dhaka",
+    "name": "Square Hospitals",
+    "district": "Dhaka",
+    "area": "West Panthapath",
+    "latitude": 23.753028,
+    "longitude": 90.38171,
+    "phone": "10616",
+    "map_source": "https://data.humdata.org/dataset/bangladesh-healthsites",
+    "source_url": "https://www.squarehospital.com/doctors/",
+    "doctors": [
+      {
+        "name": "Dr. Prodip Kumar Ghosh",
+        "specialization": "Cardiology",
+        "profile_url": "https://www.squarehospital.com/doctors/223"
+      },
+      {
+        "name": "Dr. Bijoy Dutta",
+        "specialization": "Cardiology",
+        "profile_url": "https://www.squarehospital.com/doctors/309"
+      },
+      {
+        "name": "Prof. Dr. Md. Siraj Uddin",
+        "specialization": "Dermatology",
+        "profile_url": "https://www.squarehospital.com/doctors/165"
+      },
+      {
+        "name": "Dr. Syeda Ishrat Jahan",
+        "specialization": "Dermatology",
+        "profile_url": "https://www.squarehospital.com/doctors/department/DERMATOLOGY"
+      }
+    ],
+    "retrieved_on": "2026-12-11",
+    "aliases": [
+      "Square Hospital",
+      "Square Hospitals Ltd",
+      "Square Hospitals Limited"
+    ]
+  },
+  {
+    "key": "nhf-sylhet",
+    "name": "National Heart Foundation Hospital, Sylhet",
+    "district": "Sylhet",
+    "area": "East Shahi Eidgah",
+    "latitude": 24.90778,
+    "longitude": 91.88809,
+    "phone": "+880821728413",
+    "map_source": "https://bangladesh.worldplaces.me/view-place/62243714-national-heart-foundation-hospital-sylhet.html",
+    "source_url": "https://nhfhs.org/at-a-glance/our-doctors",
+    "doctors": [
+      {
+        "name": "Prof. Sudhanshu Ranjan Dey",
+        "specialization": "Cardiology"
+      },
+      {
+        "name": "Prof. Kamrul Hasan Laskar",
+        "specialization": "Cardiology"
+      },
+      {
+        "name": "Prof. Fazila-Tun-Nesa Malik",
+        "specialization": "Cardiology"
+      },
+      {
+        "name": "Dr Khaled Mohsin",
+        "specialization": "Cardiology"
+      },
+      {
+        "name": "Dr Abdullah IIbn Amin Chowdhury",
+        "specialization": "Cardiology"
+      }
+    ],
+    "retrieved_on": "2026-12-11",
+    "aliases": [
+      "National Heart Foundation Hospital Sylhet"
+    ]
+  },
+  {
+    "key": "enam-savar",
+    "name": "Enam Medical College Hospital",
+    "district": "Dhaka",
+    "area": "Savar",
+    "latitude": 23.8374,
+    "longitude": 90.253,
+    "phone": "10603",
+    "map_source": "https://www.openstreetmap.org/way/337766881",
+    "source_url": "https://emch.com.bd/doctors/",
+    "retrieved_on": "2026-12-11",
+    "aliases": [
+      "Enam Medical College and Hospital",
+      "Enam Medical College & Hospital"
+    ],
+    "doctors": [
+      {
+        "name": "Dr. Mahmood Hasan Khan",
+        "specialization": "Cardiology",
+        "profile_url": "https://emch.com.bd/doctor/dr-mahmood-hasan-khan/"
+      },
+      {
+        "name": "Prof. Dr. Kona Chowdhury",
+        "specialization": "Paediatrics",
+        "profile_url": "https://emch.com.bd/doctor/prof-dr-kona-chowdhury/"
+      }
+    ]
+  }
+]

@@ -45,13 +45,20 @@
           <label class="label" for="maxFee" data-i18n="doctor.fee">সর্বোচ্চ ফি</label>
           <input id="maxFee" class="input" type="number" min="0" step="100" inputmode="numeric">
         </div>
+        <div class="field mb-0">
+          <label class="label" for="radius" data-i18n="nearby.radius">লোকেশন অনুসন্ধানের ব্যাসার্ধ</label>
+          <select id="radius" class="select">
+            <option value="5">5 km</option><option value="10">10 km</option>
+            <option value="25" selected>25 km</option><option value="50">50 km</option>
+          </select>
+        </div>
         <div class="field mb-0" style="align-self:end">
           <button class="btn btn-block" type="submit" data-i18n="action.search">খুঁজুন</button>
         </div>
       </div>
       <button class="btn btn-secondary btn-block mt-4" type="button" id="locateBtn"
         data-i18n="rec.useLocation">আমার অবস্থান দিয়ে খুঁজুন</button>
-      <p class="hint" id="locationStatus"></p>
+      <p class="hint" id="locationStatus" role="status"></p>
     </form>
 
     <div class="list mt-4" id="results" aria-live="polite"></div>
@@ -60,11 +67,12 @@
 
 <script type="module">
 import { i18n } from './assets/js/i18n.js';
-import { api, session } from './assets/js/api.js';
+import { api } from './assets/js/api.js';
 import { bootstrap } from './assets/js/page.js';
+import { locateForSearch, mapLink, telephoneLink } from './assets/js/local-search.js';
 import {
   escapeHtml, formatBdt, formatDate, skeletonList, emptyState,
-  errorState, toast,
+  errorState,
   requireAuth,
 } from './assets/js/ui.js';
 
@@ -88,8 +96,11 @@ const params = new URLSearchParams(window.location.search);
 const presetSpecialty = params.get('specialty') || '';
 const condition = params.get('condition') || '';
 const urgent = params.get('urgent') === 'true';
+const hospitalId = params.get('hospital_id') || '';
 
 document.getElementById('districtLabel').textContent = BN ? 'জেলা' : 'District';
+const districtInput = document.getElementById('district');
+districtInput.value = params.get('district') || '';
 document.getElementById('districts').innerHTML =
   DISTRICTS.map((d) => `<option value="${escapeHtml(d)}">`).join('');
 
@@ -97,7 +108,10 @@ const specialtySelect = document.getElementById('specialty');
 specialtySelect.innerHTML =
   `<option value="">${escapeHtml(BN ? 'সব বিভাগ' : 'All specialties')}</option>` +
   SPECIALTIES.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
-if (presetSpecialty) specialtySelect.value = presetSpecialty;
+if (presetSpecialty) {
+  if (!SPECIALTIES.includes(presetSpecialty)) specialtySelect.add(new Option(presetSpecialty, presetSpecialty));
+  specialtySelect.value = presetSpecialty;
+}
 
 if (urgent) document.getElementById('urgentBanner').classList.remove('hidden');
 
@@ -108,60 +122,42 @@ if (presetSpecialty) {
 }
 
 let coords = null;
+let searchId = 0;
 const resultsEl = document.getElementById('results');
 const statusEl = document.getElementById('locationStatus');
 
-// Proximity is the whole point of this page, so location is requested as soon
-// as it opens rather than only for urgent results. Someone sent here for an
-// ordinary complaint still wants the doctor who is twenty minutes away.
-//
-// The first search waits for that answer. Firing one immediately and another
-// once the position arrived sent two requests for the same page and left the
-// list showing distance-less results next to a "locating" message, which read
-// as though the feature had failed.
-const locating = navigator.geolocation
-  ? requestLocation(true)
-  : Promise.resolve();
+async function locate() {
+  const button = document.getElementById('locateBtn');
+  button.disabled = true;
+  try {
+    coords = await locateForSearch(statusEl);
+    if (coords) districtInput.value = '';
+    await search();
+  } finally {
+    button.disabled = false;
+  }
+}
+document.getElementById('locateBtn').addEventListener('click', locate);
 
-document.getElementById('locateBtn')
-  .addEventListener('click', () => requestLocation(false).then(search));
+const rangeLabel = (distance) => distance == null ? '' : ` · ${distance} km`;
+function sourceLink(url, label) {
+  return url ? `<a class="btn btn-sm btn-secondary" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>` : '';
+}
 
-/* Resolve the caller's position, updating the status line as it goes.
-   Always resolves — a refused or unavailable position is an ordinary outcome
-   here, not an error, because searching by district still works. */
-function requestLocation(silent) {
-  return new Promise((resolve) => {
-    if (!navigator.geolocation) {
-      statusEl.textContent = BN
-        ? 'এই ব্রাউজারে অবস্থান সুবিধা নেই — জেলা দিয়ে খুঁজুন।'
-        : 'Location is unavailable in this browser - search by district instead.';
-      resolve();
-      return;
-    }
-    statusEl.textContent = i18n.t('rec.locating');
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        coords = {
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        };
-        statusEl.textContent = BN
-          ? 'অবস্থান পাওয়া গেছে — দূরত্ব অনুযায়ী সাজানো হয়েছে।'
-          : 'Location found - results are sorted by distance.';
-        resolve();
-      },
-      () => {
-        // Declining location must never block care: fall back to district.
-        coords = null;
-        statusEl.textContent = BN
-          ? 'অবস্থান পাওয়া যায়নি — জেলা দিয়ে খুঁজুন।'
-          : 'Location unavailable - search by district instead.';
-        if (!silent) toast(i18n.t('status.error'), 'danger');
-        resolve();
-      },
-      { timeout: 8000, enableHighAccuracy: false }
-    );
-  });
+function directoryDoctorCard(doctor) {
+  const phone = telephoneLink(doctor.hospital_phone);
+  return `<article class="list-item">
+    <div class="flex-1">
+      <h2 class="heading-sm mb-0">${escapeHtml(doctor.name)}</h2>
+      <p class="list-meta">${escapeHtml(doctor.specialization)} · ${escapeHtml(doctor.hospital_name)}${escapeHtml(rangeLabel(doctor.distance_km))}</p>
+      <p class="hint">${BN ? 'হাসপাতালের প্রকাশিত তালিকা। চেম্বারের সময় ও ফি হাসপাতাল থেকে নিশ্চিত করুন।'
+        : 'Listed by the hospital. Confirm consultation hours and fees with the hospital.'}</p>
+    </div>
+    <div class="row">
+      ${sourceLink(doctor.source_url, BN ? 'হাসপাতালের তালিকা' : 'Hospital listing')}
+      ${phone ? `<a class="btn btn-sm" href="${phone}">${BN ? 'হাসপাতালে ফোন' : 'Call hospital'}</a>` : ''}
+    </div>
+  </article>`;
 }
 
 function stars(rating) {
@@ -171,6 +167,7 @@ function stars(rating) {
 }
 
 function doctorCard(doctor, index) {
+  if (doctor.listing_source === 'hospital_directory') return directoryDoctorCard(doctor);
   const distance = doctor.distance_km !== null && doctor.distance_km !== undefined
     ? `<span>📍 ${doctor.distance_km} km ${escapeHtml(i18n.t('rec.away'))}</span>`
     : '';
@@ -231,9 +228,9 @@ function doctorCard(doctor, index) {
     <div style="text-align:right;min-width:150px">
       <div class="small muted">${escapeHtml(i18n.t('doctor.nextSlot'))}</div>
       <div class="bold">${slot}</div>
-      ${doctor.hospital_phone
+      ${telephoneLink(doctor.hospital_phone)
         ? `<a class="btn btn-sm btn-secondary mt-4"
-             href="tel:${escapeHtml(doctor.hospital_phone)}">📞</a>` : ''}
+             href="${telephoneLink(doctor.hospital_phone)}">${BN ? 'হাসপাতালে ফোন' : 'Call hospital'}</a>` : ''}
       <a class="btn btn-sm mt-4"
         href="doctor-profile.html?id=${encodeURIComponent(doctor.doctor_id)}">
         ${escapeHtml(i18n.t('action.view'))}</a>
@@ -247,29 +244,42 @@ function doctorCard(doctor, index) {
 }
 
 async function search() {
+  const id = ++searchId;
   resultsEl.innerHTML = skeletonList(3);
   const query = new URLSearchParams();
   if (specialtySelect.value) query.set('specialty', specialtySelect.value);
   if (condition) query.set('condition', condition);
   if (urgent) query.set('urgent', 'true');
-  if (coords) {
+  const district = districtInput.value.trim();
+  if (coords && !district && !hospitalId) {
     query.set('latitude', coords.latitude);
     query.set('longitude', coords.longitude);
+    query.set('radius_km', document.getElementById('radius').value);
   }
-  const district = document.getElementById('district').value.trim();
   if (district) query.set('district', district);
+  if (hospitalId) query.set('hospital_id', hospitalId);
   const fee = document.getElementById('maxFee').value;
   if (fee) query.set('max_fee', fee);
   query.set('limit', '20');
 
   try {
-    const data = await api.get(`/recommendations/doctors?${query}`,
-      { cache: true });
-    resultsEl.innerHTML = data.results?.length
-      ? data.results.map(doctorCard).join('')
-      : emptyState('doctor.noneFound', '👨‍⚕️');
+    const data = await api.get(`/recommendations/doctors?${query}`);
+    if (id !== searchId) return;
+    const cards = data.results.map(doctorCard).join('');
+    const near = data.nearby_hospitals.map((facility) => `<li class="list-item"><div>
+      <strong>${escapeHtml(facility.name)}</strong>
+      <div class="small muted">${escapeHtml(facility.area || facility.district)}${escapeHtml(rangeLabel(facility.distance_km))}</div>
+      </div><div class="row">
+      ${facility.hospital_id ? `<a class="btn btn-sm btn-secondary" href="hospital-detail.html?id=${encodeURIComponent(facility.hospital_id)}">${BN ? 'হাসপাতালের তথ্য' : 'Hospital details'}</a>` : ''}
+      ${sourceLink(facility.source_url, BN ? 'ডাক্তারদের তালিকা' : 'Doctor directory')}
+      ${sourceLink(mapLink(facility), i18n.t('nearby.openMap'))}
+      </div></li>`).join('');
+    resultsEl.innerHTML = (cards || emptyState('doctor.noneFound', '👨‍⚕️')) + (near ? `<section class="card mt-4">
+      <h2 class="heading-sm">${BN ? 'এলাকার হাসপাতাল' : 'Hospitals in this area'}</h2>
+      <p class="hint">${BN ? 'ডাক্তার তালিকায় না পেলে হাসপাতালের সঙ্গে যোগাযোগ করুন।' : 'Contact a hospital if the doctor you need is not listed.'}</p>
+      <ul class="list">${near}</ul></section>` : '');
   } catch (error) {
-    resultsEl.innerHTML = errorState(error.message);
+    if (id === searchId) resultsEl.innerHTML = errorState(error.message);
   }
 }
 
@@ -278,10 +288,8 @@ document.getElementById('filters').addEventListener('submit', (event) => {
   search();
 });
 
-// Results first, refinement after: someone who ignores or declines the
-// location prompt should not wait out its timeout before seeing anyone.
-search();
-locating.then(search);
+if (hospitalId || districtInput.value) search();
+else locate();
 </script>
 
 <style>

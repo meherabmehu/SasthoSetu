@@ -113,6 +113,9 @@ async function load() {
           ${hospital.phone ? `· <a href="tel:${escapeHtml(hospital.phone)}">${escapeHtml(hospital.phone)}</a>` : ''}
         </p>
         <div class="row">
+          <a class="btn btn-sm btn-secondary" href="recommend.html?${new URLSearchParams({ hospital_id: hospital.id })}">
+            ${BN ? 'এই হাসপাতালের ডাক্তার খুঁজুন' : 'Find doctors at this hospital'}
+          </a>
           ${hospital.has_emergency
             ? `<span class="badge badge-success">${escapeHtml(i18n.t('hospital.emergency'))}</span>` : ''}
           <span class="badge badge-info">${escapeHtml(i18n.t('hospital.beds'))}:

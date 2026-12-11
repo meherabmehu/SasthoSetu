@@ -5,6 +5,7 @@ from fastapi import Query
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db
+from app.core.geography import DEFAULT_SEARCH_KM
 from app.core.security import get_current_user
 
 from app.modules.recommendations.service import recommend_doctors_service
@@ -21,6 +22,8 @@ def recommend_doctors(
     district: str | None = None,
     urgent: bool = False,
     max_fee: float | None = Query(default=None, ge=0),
+    radius_km: float = Query(default=DEFAULT_SEARCH_KM, ge=1, le=100),
+    hospital_id: str | None = Query(default=None, max_length=80),
     limit: int = Query(default=10, ge=1, le=50),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
@@ -40,4 +43,6 @@ def recommend_doctors(
         urgent=urgent,
         max_fee=max_fee,
         limit=limit,
+        radius_km=radius_km,
+        hospital_id=hospital_id,
     )
