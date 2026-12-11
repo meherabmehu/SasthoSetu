@@ -294,10 +294,12 @@ if not _DOCS_PAGE.exists():
 
 
 @app.get("/docs", include_in_schema=False)
+@app.get("/docs.html", include_in_schema=False)
 def documentation_showcase(db: Session = Depends(get_db)):
     """Public judging and technical documentation, gated before any HTML is sent."""
     if not _is_public(_publication(db)):
-        raise HTTPException(status_code=404, detail="Documentation is not available at this time.")
+        raise HTTPException(status_code=404, detail="Documentation is not available at this time.",
+                            headers={"Cache-Control": "no-store"})
     return FileResponse(_DOCS_PAGE, headers={"Cache-Control": "no-store"})
 
 if (_PAGES / "index.html").exists():

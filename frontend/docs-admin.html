@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation publishing · SasthoSetu</title>
+  <link rel="stylesheet" href="assets/css/design-system.css">
+  <link rel="stylesheet" href="assets/css/layout.css">
+</head>
+<body>
+  <main id="main" class="page">
+    <div class="container">
+      <div class="page-head">
+        <h1>Documentation publishing</h1>
+        <a href="admin.html">Back to administration</a>
+      </div>
+      <p id="publicationStatus" role="status"></p>
+      <form id="publicationForm" class="stack" hidden>
+        <section class="card">
+          <h2>Publication</h2>
+          <label><input type="checkbox" name="public_enabled"> Enable public access</label>
+          <p class="hint">Times use Asia/Dhaka. Empty fields leave that side of the window open.</p>
+          <div class="grid-2">
+            <label class="field">Starts at<input class="input" type="datetime-local" name="starts_at"></label>
+            <label class="field">Ends at<input class="input" type="datetime-local" name="ends_at"></label>
+          </div>
+          <div class="row">
+            <label class="field">Duration in hours<input class="input" type="number" min="1" max="720" name="duration"></label>
+            <button class="btn btn-secondary" type="button" id="applyDuration">Set window by duration</button>
+          </div>
+          <label class="field">Judging window year<input class="input" type="number" min="2026" max="2099" name="year"></label>
+          <button class="btn btn-secondary" type="button" id="applyJudgingWindow">Use June 10 to June 14</button>
+        </section>
+        <section class="card">
+          <h2>Showcase content</h2>
+          <p class="hint">Leave a field empty to display the default copy.</p>
+          <div id="sectionFields"></div>
+        </section>
+        <section class="card">
+          <h2>Team profiles</h2>
+          <label class="field">Team name<input class="input" name="team_name" maxlength="100"></label>
+          <p class="hint">Add names, roles, public contact emails and HTTPS photo URLs with each member’s approval.</p>
+          <div class="stack" id="memberFields"></div>
+          <button class="btn btn-secondary mt-2" type="button" id="addMember">Add team member</button>
+        </section>
+        <div class="row">
+          <button class="btn" type="submit">Save and publish</button>
+          <button class="btn btn-secondary" type="button" id="previewContent">Preview edits</button>
+          <a href="/docs">Open published docs</a>
+        </div>
+        <section class="card" id="preview" hidden></section>
+        <section class="card">
+          <h2>Recent publication history</h2>
+          <ul id="history"></ul>
+        </section>
+      </form>
+    </div>
+  </main>
+  <script type="module" src="assets/js/docs-admin.js"></script>
+</body>
+</html>

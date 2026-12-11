@@ -147,7 +147,9 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Evaluate synthetic adaptive interview cases
-        run: python ml/evaluate_interview.py
+        run: |
+          python ml/evaluate_interview.py --summary .tmp/interview-evaluation.json
+          diff -u backend/app/modules/docs/interview_evaluation.json .tmp/interview-evaluation.json
 
       - name: Upload model metrics
         if: always()
@@ -158,6 +160,7 @@ jobs:
             backend/app/ai/artifacts/*.json
             backend/app/ai/artifacts/*.csv
             .tmp/synthetic-interview-evaluation.csv
+            .tmp/interview-evaluation.json
           if-no-files-found: ignore
 
   smoke:

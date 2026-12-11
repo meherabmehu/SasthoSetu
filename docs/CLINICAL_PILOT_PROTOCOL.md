@@ -46,9 +46,21 @@ Publish aggregate counts, not patient stories or raw symptom text:
 |---|---:|---:|---|
 | Completed care-pathway tasks |  |  |  |
 | Median time to referral action |  |  |  |
+| Median number of follow-up questions |  |  | Break down by input method |
 | Clinician agreement |  |  | Define agreement before analysis |
 | Emergency false negatives |  |  | Review individually; never hide this count |
 | Withdrawals / excluded cases |  |  | State reason |
 
 Do not publish results until a responsible clinician has reviewed the wording,
 limitations and adverse-event handling.
+
+For each scripted task, record a random case code, input language and channel,
+task completion, whether help was needed, elapsed seconds, number of questions,
+and the care step shown. The two clinicians record their urgency assessments
+independently before seeing the application output. Resolve disagreements
+before comparing the agreed label with the application result.
+
+In the first partner conversation, ask how referrals are made today, where
+patients lose track of the next step, and who follows up. Agree on one
+workflow to pilot, who owns the referral, and who can approve any later use
+of patient data. Collect feasibility feedback separately from task results.

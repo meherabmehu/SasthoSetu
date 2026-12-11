@@ -99,6 +99,13 @@ async function load() {
       </div>`;
     }).join('');
 
+    const latestReport = (hospital.wards || []).reduce((latest, ward) => {
+      const reportedAt = Date.parse(ward.updated_at);
+      return Number.isFinite(reportedAt) ? Math.max(latest, reportedAt) : latest;
+    }, 0);
+    const reportTime = latestReport ? new Intl.DateTimeFormat(BN ? 'bn-BD' : 'en-GB', {
+      dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Dhaka',
+    }).format(latestReport) : '';
     document.getElementById('hospitalTitle').textContent = hospital.name;
     contentEl.innerHTML = `
       <div class="page-head">
@@ -111,6 +118,15 @@ async function load() {
           <span class="badge badge-info">${escapeHtml(i18n.t('hospital.beds'))}:
             ${hospital.available_beds} / ${hospital.total_beds}</span>
         </div>
+      </div>
+      <div class="alert alert-warning">
+        ${BN ? 'শয্যার হিসাব ডেমো বা কর্মীদের দেওয়া তথ্য। হাসপাতালের বর্তমান শয্যা নিশ্চিত করতে ফোন করুন।'
+          : 'Bed counts come from demo data or staff reports. Call the hospital to confirm current availability.'}
+        ${reportTime ? `<p class="mb-0">${BN ? 'সর্বশেষ সংরক্ষিত ওয়ার্ড তথ্য' : 'Latest stored ward update'} · ${escapeHtml(reportTime)}</p>` : ''}
+        <p class="mb-0">${BN ? 'ডিরেক্টরির একটি উৎস' : 'Directory source includes'}
+          <a href="https://data.humdata.org/dataset/bangladesh-healthsites">Bangladesh Healthsites</a>
+          · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
+        </p>
       </div>
       ${wards}`;
 

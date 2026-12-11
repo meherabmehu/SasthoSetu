@@ -1,0 +1,219 @@
+import { api } from './api.js';
+
+const byId = (id) => document.getElementById(id);
+const element = (tag, text, className) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+};
+
+function link(text, href) {
+  const anchor = element('a', text);
+  anchor.href = href;
+  return anchor;
+}
+
+function httpsLink(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function renderTeam(content) {
+  const grid = byId('teamGrid');
+  if (!Array.isArray(content.team) || !content.team.length) return;
+  grid.replaceChildren();
+  for (const member of content.team) {
+    if (typeof member?.name !== 'string') continue;
+    const card = element('article', undefined, 'person');
+    const initials = member.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('');
+    const avatar = element('div', initials || 'SS', 'avatar');
+    const photo = httpsLink(member.photo);
+    if (photo) {
+      const img = element('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', () => { avatar.textContent = initials || 'SS'; }, { once: true });
+      img.src = photo;
+      avatar.replaceChildren(img);
+    }
+    card.append(avatar, element('h3', member.name), element('p', member.role || 'Contributor'));
+    if (member.email) card.append(element('p', member.email));
+    grid.append(card);
+  }
+}
+
+function renderFeatures(features) {
+  const table = document.querySelector('#product .table');
+  const wrap = element('div', undefined, 'table-wrap');
+  table.before(wrap);
+  wrap.append(table);
+  table.tHead.rows[0].cells[1].textContent = 'Try it';
+  table.tBodies[0].replaceChildren();
+  for (const [name, status, href] of features) {
+    const row = table.tBodies[0].insertRow();
+    row.insertCell().textContent = name;
+    row.insertCell().append(link(status === 'Planned' ? 'Roadmap' : 'Open feature', href));
+    row.insertCell().append(element('span', status, 'status'));
+  }
+}
+
+function renderEvaluation(metrics) {
+  const card = byId('evaluationCard');
+  card.replaceChildren();
+  if (!metrics) {
+    card.textContent = 'This build has no packaged model evaluation artifact.';
+    return;
+  }
+  const table = element('table', undefined, 'table');
+  const rows = [
+    ['Held-out cases', metrics.test_size],
+    ['Macro F1', metrics.macro_f1],
+    ['Emergency recall on the benchmark', `${(100 * metrics.emergency_recall).toFixed(1)}%`],
+    ['Predictions below the reference urgency', metrics.under_triage_count],
+    ['Errors spanning three or more urgency levels', metrics.severe_band_errors],
+  ];
+  table.createCaption().textContent = `Offline triage classifier evaluation (${metrics.model})`;
+  const body = table.createTBody();
+  for (const [label, value] of rows) {
+    const row = body.insertRow();
+    const header = element('th', label);
+    header.scope = 'row';
+    row.append(header);
+    row.insertCell().textContent = value;
+  }
+  card.append(table, element('p', `${metrics.scope} ${metrics.limitations}`));
+}
+
+function renderInterviewReport(report) {
+  const card = byId('interviewReport');
+  if (!report) return;
+  const columns = ['Input', 'Language', 'Cases passed', 'Median questions', 'Missed emergencies'];
+  const languages = { en: 'English', bn: 'Bangla', bl: 'Banglish' };
+  const channelNames = { text: 'Typed text', voice: 'Voice transcript', record: 'Record notes', form: 'Form', image: 'Image intake' };
+  const table = element('table', undefined, 'table');
+  table.createCaption().textContent = `Synthetic interview regression · ${report.passed} of ${report.cases} passed`;
+  const head = table.createTHead().insertRow();
+  for (const label of columns) {
+    const heading = element('th', label);
+    heading.scope = 'col';
+    head.append(heading);
+  }
+  const body = table.createTBody();
+  for (const group of report.groups) {
+    const row = body.insertRow();
+    const values = [
+      channelNames[group.modality], languages[group.language], `${group.passed} / ${group.cases}`,
+      group.median_questions, group.expected_emergencies
+        ? `${group.emergencies_missed} / ${group.expected_emergencies}` : 'No urgent examples',
+    ];
+    for (const value of values) row.insertCell().textContent = value;
+  }
+  card.replaceChildren(table, element('p', report.scope));
+}
+
+async function runCase(id) {
+  const result = byId('caseResult');
+  const buttons = [...byId('caseButtons').querySelectorAll('button')];
+  buttons.forEach((button) => { button.disabled = true; });
+  result.textContent = 'Running the synthetic case…';
+  try {
+    const demo = await api.get(`/docs/cases/${id}`, { auth: false });
+    const details = element('dl');
+    const facts = [
+      ['Input', demo.note],
+      ['Recognized symptoms', demo.detected.map((symptom) => symptom.replaceAll('_', ' ')).join(', ') || 'None'],
+      ['Interview status', demo.status.replaceAll('_', ' ')],
+      ['Urgency before answers', demo.baseline_urgency.replaceAll('_', ' ')],
+      ['Urgency after answers', demo.final_urgency.replaceAll('_', ' ')],
+      ['Handoff', demo.handoff],
+    ];
+    if (demo.image_category) facts.splice(1, 0, ['Image category', demo.image_category]);
+    if (demo.safety_flags.length) facts.push(['Safety rule', demo.safety_flags.join(', ')]);
+    for (const [label, value] of facts) details.append(element('dt', label), element('dd', value));
+    const questions = element('ol');
+    for (const step of demo.steps) {
+      questions.append(element('li', `${step.question} Answer: ${step.answer ?? 'Pending'}. Basis: ${step.basis.replaceAll('_', ' ')}.`));
+    }
+    const sources = element('ul', undefined, 'evidence-list');
+    for (const source of demo.evidence) {
+      const url = httpsLink(source.url);
+      if (!url) continue;
+      const item = element('li');
+      item.append(link(source.title_en || source.title || url, url));
+      sources.append(item);
+    }
+    result.replaceChildren(element('h3', demo.title), element('p', demo.scope), details);
+    if (questions.childElementCount) result.append(element('h4', 'Questions and answers'), questions);
+    if (sources.childElementCount) result.append(element('h4', 'Retrieved references'), sources);
+    const actions = element('div', undefined, 'actions');
+    actions.append(
+      link('Open the product flow', demo.link),
+      link('Open the suggested care route', demo.handoff_link),
+    );
+    result.append(actions);
+  } catch {
+    result.textContent = 'This case could not be loaded. Please try again.';
+  } finally {
+    buttons.forEach((button) => { button.disabled = false; });
+  }
+}
+
+async function load() {
+  try {
+    const data = await api.get('/docs/public', { auth: false });
+    const metrics = { users: 'users', hospitals: 'hospitals', doctors: 'doctors', events: 'ai_events' };
+    for (const [id, key] of Object.entries(metrics)) byId(id).textContent = data.live[key];
+    byId('updated').textContent = new Date(data.live.updated_at).toLocaleString('en', { timeZone: 'Asia/Dhaka' }) + ' Dhaka';
+    document.querySelectorAll('[data-content]').forEach((node) => {
+      const value = data.content.sections?.[node.dataset.content];
+      if (value) node.textContent = value;
+    });
+    renderTeam(data.content);
+    renderFeatures(data.features);
+    renderEvaluation(data.evaluation);
+    renderInterviewReport(data.interview_evaluation);
+    for (const [id, title] of Object.entries(data.cases)) {
+      const button = element('button', title, 'button secondary');
+      button.type = 'button';
+      button.addEventListener('click', () => runCase(id));
+      byId('caseButtons').append(button);
+    }
+  } catch {
+    document.querySelector('main').replaceChildren(element('p', 'Documentation is currently unavailable.', 'wrap'));
+  }
+}
+
+const search = byId('search');
+byId('searchBtn').addEventListener('click', () => {
+  search.classList.remove('hidden-search');
+  search.focus();
+});
+search.addEventListener('input', () => {
+  const query = search.value.trim().toLowerCase();
+  document.querySelectorAll('main section').forEach((section) => {
+    section.hidden = query !== '' && !section.textContent.toLowerCase().includes(query);
+  });
+});
+byId('exportBtn').addEventListener('click', async () => {
+  const status = byId('exportStatus');
+  try {
+    const result = await api.get('/docs/export?format=markdown', { auth: false });
+    const url = URL.createObjectURL(new Blob([result.content], { type: 'text/markdown' }));
+    const download = link('', url);
+    download.download = 'sasthosetu-documentation.md';
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = '';
+  } catch {
+    status.textContent = 'Markdown could not be exported.';
+  }
+});
+byId('printBtn').addEventListener('click', () => window.print());
+document.querySelectorAll('.flow[aria-label]').forEach((flow) => { flow.tabIndex = 0; });
+load();
