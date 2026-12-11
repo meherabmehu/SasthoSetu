@@ -14,7 +14,7 @@
 /* Raising this discards the previous caches on activate. It must be raised
  * whenever the shell list or the caching rules change, otherwise a returning
  * visitor keeps being served the old app from their own disk. */
-const VERSION = 'v20';
+const VERSION = 'v21';
 const SHELL_CACHE = `sasthosetu-shell-${VERSION}`;
 const DATA_CACHE = `sasthosetu-data-${VERSION}`;
 
@@ -49,21 +49,6 @@ const SHELL_ASSETS = [
   'doctor-schedule.html',
   'admin.html',
   'offline.html',
-  'aibc-video.html',
-  'aibc-ai-flow.html',
-  'aibc-ai-governance.html',
-  'aibc-ai-animated.html',
-  'aibc-future-impact.html',
-  'aibc-cartoon-problem.html',
-  'aibc-cartoon-problem-v2.html',
-  'aibc-cartoon-problem-v3.html',
-  'aibc-cartoon-problem-v4.html',
-  'aibc-cartoon-problem-v5.html',
-  'aibc-cartoon-solution.html',
-  'aibc-cartoon-solution-v2.html',
-  'aibc-cartoon-solution-v3.html',
-  'aibc-cartoon-solution-v4.html',
-  'aibc-cartoon-solution-v5.html',
   'manifest.webmanifest',
   'assets/css/design-system.css',
   'assets/css/layout.css',

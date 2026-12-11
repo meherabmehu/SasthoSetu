@@ -402,6 +402,7 @@ export function renderFooter() {
  */
 const PORTAL_FOR_PAGE = {
   'admin.html': 'staff-portal.html',
+  'docs-admin.html': 'staff-portal.html',
   'doctor.html': 'doctor-login.html',
   'doctor-schedule.html': 'doctor-login.html',
 };

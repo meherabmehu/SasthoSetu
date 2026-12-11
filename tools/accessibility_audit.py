@@ -14,8 +14,15 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = {"index.html", "login.html", "doctor-login.html", "staff-portal.html",
-          "account-action.html", "verify.html", "offline.html"}
+          "account-action.html", "verify.html", "offline.html", "docs.html"}
 DOCTOR = {"doctor.html", "doctor-schedule.html"}
+ADMIN = {"admin.html", "docs-admin.html"}
+IMAGE_REDIRECTS = {
+    "eye.html": "/triage.html?image=eye",
+    "oral.html": "/triage.html?image=oral",
+    "skin.html": "/triage.html?image=skin",
+    "xray.html": "/triage.html?image=xray",
+}
 
 
 def run(base, engine, output):
@@ -25,7 +32,10 @@ def run(base, engine, output):
     if not engine.is_file():
         raise FileNotFoundError("Install axe-core: npm ci --prefix tools/a11y --ignore-scripts")
     results = []
-    pages = sorted(path.name for path in (ROOT / "frontend").glob("*.html"))
+    # Video recording scenes are fixed-size capture assets. Audit the pages
+    # that make up the responsive application, including public documentation.
+    pages = sorted(path.name for path in (ROOT / "frontend").glob("*.html")
+                   if not path.name.startswith("aibc-"))
     with sync_playwright() as playwright:
         options = {"headless": True}
         if os.environ.get("QA_CHROMIUM_PATH"):
@@ -54,9 +64,9 @@ def run(base, engine, output):
                 targets = [name for name in pages if (
                     (role == "public" and name in PUBLIC)
                     or (role == "doctor" and name in DOCTOR)
-                    or (role == "admin" and name in {"admin.html", "provider.html"})
+                    or (role == "admin" and name in ADMIN | {"provider.html"})
                     or (role == "operator" and name == "provider.html")
-                    or (role == "patient" and name not in PUBLIC | DOCTOR | {"admin.html", "provider.html"}))]
+                    or (role == "patient" and name not in PUBLIC | DOCTOR | ADMIN | {"provider.html"}))]
                 context = browser.new_context(viewport=viewport, reduced_motion="reduce")
                 # Deliberately test the offline font fallback; no external traffic.
                 context.route("**/*", lambda route: route.continue_()
@@ -76,7 +86,16 @@ def run(base, engine, output):
                     suffix = {"doctor-profile.html": "?id=qa-doctor",
                               "hospital-detail.html": "?id=qa-hospital"}.get(name, "")
                     page.goto(base + "/" + name + suffix, wait_until="networkidle")
-                    if urlparse(page.url).path != "/" + name:
+                    expected = IMAGE_REDIRECTS.get(name, "/" + name + suffix)
+                    if name in IMAGE_REDIRECTS:
+                        page.wait_for_url(base + expected)
+                        page.wait_for_function(
+                            "kind => document.querySelector('#imageKind')?.value === kind",
+                            arg=urlparse(expected).query.removeprefix("image="),
+                        )
+                    location = urlparse(page.url)
+                    target = urlparse(expected)
+                    if (location.path, location.query) != (target.path, target.query):
                         raise AssertionError(f"Unexpected redirect for {role}: {name} -> {page.url}")
                     page.evaluate("theme => { document.documentElement.dataset.theme = theme; }", theme)
                     if page.locator('.skip-link').count():

@@ -26,22 +26,26 @@ from app.schemas.triage import TriageRequest
 from app.schemas.follow_up import FollowUpRequest
 
 from app.ai.skin_service import (
+    MAX_IMAGE_BYTES as MAX_SKIN_IMAGE_BYTES,
     SkinModelError,
     assess_skin_image,
     model_available as skin_model_available,
 )
 
 from app.ai.xray_service import (
+    MAX_IMAGE_BYTES as MAX_XRAY_IMAGE_BYTES,
     XrayModelError,
     assess_chest_xray,
     model_available as xray_model_available,
 )
 from app.ai.eye_service import (
+    MAX_IMAGE_BYTES as MAX_EYE_IMAGE_BYTES,
     EyeModelError,
     assess_eye_photo,
     model_available as eye_model_available,
 )
 from app.ai.oral_service import (
+    MAX_IMAGE_BYTES as MAX_ORAL_IMAGE_BYTES,
     OralModelError,
     assess_oral_photo,
     model_available as oral_model_available,
@@ -56,6 +60,20 @@ from app.modules.ai.service import (
 )
 
 router = APIRouter()
+
+
+async def _read_screening_image(image: UploadFile, limit: int) -> bytes:
+    # Read at most one byte over the limit, even if the multipart part has
+    # already been spooled to disk by the framework.
+    payload = await image.read(limit + 1)
+    if not payload:
+        raise HTTPException(status_code=400, detail="No image was uploaded")
+    if len(payload) > limit:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Image exceeds the {limit // (1024 * 1024)} MB upload limit",
+        )
+    return payload
 
 
 def _attach_follow_up(result: dict, *, image_kind: str) -> dict:
@@ -238,10 +256,7 @@ async def skin_check(
     and a phone photograph is a harder problem. The response leads with what
     the patient should do and carries the disclaimer in both languages.
     """
-    payload = await image.read()
-
-    if not payload:
-        raise HTTPException(status_code=400, detail="No image was uploaded")
+    payload = await _read_screening_image(image, MAX_SKIN_IMAGE_BYTES)
 
     try:
         started = time.perf_counter()
@@ -291,10 +306,7 @@ async def xray_check(
     A screen, not a report. It cannot rule pneumonia out, and the response
     says so in both languages.
     """
-    payload = await image.read()
-
-    if not payload:
-        raise HTTPException(status_code=400, detail="No image was uploaded")
+    payload = await _read_screening_image(image, MAX_XRAY_IMAGE_BYTES)
 
     try:
         started = time.perf_counter()
@@ -344,10 +356,7 @@ async def eye_check(
     A screen, not an eye examination. It cannot rule retinopathy out, and
     the response says so in both languages.
     """
-    payload = await image.read()
-
-    if not payload:
-        raise HTTPException(status_code=400, detail="No image was uploaded")
+    payload = await _read_screening_image(image, MAX_EYE_IMAGE_BYTES)
 
     try:
         started = time.perf_counter()
@@ -395,10 +404,7 @@ async def oral_check(
     A screen, not a diagnosis. It cannot rule cancer out, and the response
     says so in both languages.
     """
-    payload = await image.read()
-
-    if not payload:
-        raise HTTPException(status_code=400, detail="No image was uploaded")
+    payload = await _read_screening_image(image, MAX_ORAL_IMAGE_BYTES)
 
     try:
         started = time.perf_counter()

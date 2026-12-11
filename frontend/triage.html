@@ -299,10 +299,11 @@ if (hasImageContext) {
   imageUpload.addEventListener('change', () => {
     resetImageInterview();
     const file = imageUpload.files[0];
-    if (file?.size > 12 * 1024 * 1024) {
+    const maxMegabytes = imageKind === 'skin' ? 12 : 16;
+    if (file?.size > maxMegabytes * 1024 * 1024) {
       imageUpload.value = '';
       updateImagePreview();
-      showImageError(i18n.t('skin.tooBig'), imageUpload);
+      showImageError(i18n.t(imageKind === 'skin' ? 'skin.tooBig' : 'imaging.tooBig'), imageUpload);
       return;
     }
     updateImagePreview(file);
@@ -635,23 +636,31 @@ function renderFollowUps(payload) {
       return `<fieldset class="field" style="border:0;padding:0"><legend class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</legend>
         <div class="symptom-chips">${choices.map((o) => `<label class="chip"><input type="radio" name="follow-${escapeHtml(q.id)}" data-question="${escapeHtml(q.id)}" value="${escapeHtml(o.value)}"> ${escapeHtml(bn ? o.label_bn : o.label_en)}</label>`).join('')}</div></fieldset>`;
     }).join('')}</div>
+    <p class="error-text" id="followUpError" role="alert" hidden></p>
     <button type="button" class="btn btn-block mt-4" id="continueFollowUp">${bn ? 'চালিয়ে যান' : 'Continue'}</button>
     <button type="button" class="btn btn-secondary btn-block mt-2" id="finishInterview">${bn ? 'প্রশ্ন এড়িয়ে ফল দেখুন' : 'Skip to results'}</button>
   </div>`;
-  document.getElementById('finishInterview').addEventListener('click', () => {
-    finishInterview = true;
-    document.getElementById('continueFollowUp').click();
-  });
-  document.getElementById('continueFollowUp').addEventListener('click', () => {
-    const previousCount = Object.keys(followUpAnswers).length;
-    document.querySelectorAll('.follow-up-answer').forEach((el) => {
-      if (el.value.trim()) followUpAnswers[el.dataset.question] = el.value.trim();
-    });
-    document.querySelectorAll('input[type="radio"][data-question]:checked').forEach((el) => {
-      followUpAnswers[el.dataset.question] = el.value;
-    });
-    if (Object.keys(followUpAnswers).length === previousCount) finishInterview = true;
+  function continueInterview(skip) {
+    const answer = resultEl.querySelector('.follow-up-answer, input[data-question]:checked');
+    const value = answer?.value.trim();
+    if (!value && !skip) {
+      const hint = document.getElementById('followUpError');
+      hint.hidden = false;
+      hint.textContent = i18n.t('triage.answerNeeded');
+      resultEl.querySelector('input')?.focus();
+      return;
+    }
+    if (value) followUpAnswers[answer.dataset.question] = value;
+    finishInterview = skip;
     form.dispatchEvent(new Event('submit', { cancelable: true }));
+  }
+  document.getElementById('finishInterview').addEventListener('click', () => continueInterview(true));
+  document.getElementById('continueFollowUp').addEventListener('click', () => continueInterview(false));
+  resultEl.querySelector('.follow-up-answer')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      continueInterview(false);
+    }
   });
   resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   resultEl.querySelector('input')?.focus({ preventScroll: true });
@@ -718,7 +727,7 @@ form.addEventListener('submit', async (event) => {
     showImageError('');
     imageCategory.removeAttribute('aria-invalid');
     imageUpload.removeAttribute('aria-invalid');
-    if (!imageKind) {
+    if (!imageKind && !text) {
       showImageError(i18n.t('imaging.selectCategory'), imageCategory);
       return;
     }
@@ -755,12 +764,13 @@ form.addEventListener('submit', async (event) => {
     const followUp = finishInterview && !hasImageContext ? null : await api.post('/triage/follow-up', {
       ...body,
       modality: inputModality,
-      image_kind: hasImageContext ? imageKind : null,
+      image_kind: hasImageContext ? imageKind || null : null,
       limit: 1,
     }, { auth: session.isAuthenticated });
     if (hasImageContext && !file && followUp.status !== 'emergency') {
       resultEl.replaceChildren();
-      showImageError(i18n.t('skin.needPhoto'), imageUpload);
+      if (imageKind) showImageError(i18n.t('skin.needPhoto'), imageUpload);
+      else showImageError(i18n.t('imaging.selectCategory'), imageCategory);
       return;
     }
     if (!finishInterview && followUp && renderFollowUps(followUp)) return;

@@ -98,16 +98,19 @@ function render(config) {
 async function loadHistory() {
   const history = document.getElementById('history');
   history.replaceChildren();
+  const addEntry = (text) => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    history.append(item);
+  };
   try {
     const versions = await api.get('/admin/docs/versions');
     for (const version of versions) {
-      const item = document.createElement('li');
-      item.textContent = `Version ${version.version}, ${dhakaDate.format(new Date(version.created_at))} Dhaka`;
-      history.append(item);
+      addEntry(`Version ${version.version}, ${dhakaDate.format(new Date(version.created_at))} Dhaka`);
     }
-    if (!versions.length) history.textContent = 'No changes have been published yet.';
+    if (!versions.length) addEntry('No changes have been published yet.');
   } catch {
-    history.textContent = 'Publication history is temporarily unavailable.';
+    addEntry('Publication history is temporarily unavailable.');
   }
 }
 
