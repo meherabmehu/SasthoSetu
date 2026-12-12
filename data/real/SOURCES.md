@@ -83,6 +83,14 @@ Registry links match a published DGHS code or a unique name in the same
 district. Reviewed map overrides record their own source. Branches without a
 usable point remain eligible for district search.
 
+On December 12, 2026 the snapshot added 11 further hospital rosters, with
+1,128 additional doctor, specialty and branch associations. Nine campuses
+have an explicit link to the bed directory, checked against their published
+DGHS code, campus address and mapped bed-directory location. These include
+[Green Life](https://healthindex.bd/en/hospital/green-life-medical-college-hospital-green-road-dhaka),
+[Mymensingh Union](https://healthindex.bd/en/hospital/mymensingh-union-specialized-hospital-ltd)
+and [Ibn Sina Sylhet](https://healthindex.bd/en/hospital/ibn-sina-hospital-sylhet-ltd).
+
 To rebuild, save the public hospital pages as `hospital_<slug>.html` alongside
 a `candidates.json` array of `[district, public path, published count]`.
 Save the Rangamati page as `rangamati-map.html`. Run

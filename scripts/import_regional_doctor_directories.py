@@ -15,6 +15,19 @@ REGISTRY_OVERRIDES = {
     "/en/hospital/islami-bank-a-r-hawolader-hospital-madaripur": "32112",
     "/en/hospital/impact-hospital-and-diagnostic-center-chuadanga": "26737",
 }
+# DGHS code to bed-directory code, checked against the published campus
+# address and the matching OpenStreetMap point in the bed seed.
+BED_DIRECTORY_CODES = {
+    "10021687": "H0004",  # Green Life, Green Road
+    "10025760": "H0005",  # Dhaka Central International, Shyamoli
+    "10022964": "H0006",  # Holy Family, Eskaton
+    "10025486": "H0017",  # Anwer Khan Modern, Dhanmondi
+    "10027206": "H0020",  # Universal, Mohakhali
+    "10028939": "H0021",  # East West, Turag
+    "10028688": "H0048",  # Mymensingh Union, Charpara
+    "10032319": "H0509",  # Pranto, Charpara
+    "10022139": "H0703",  # Ibn Sina Sylhet, Subhanighat
+}
 MAP_OVERRIDES = {
     "impact-hospital-and-diagnostic-center-chuadanga": (
         23.638681, 88.836895,
@@ -95,6 +108,8 @@ def add_registry_details(record, facility, ownership):
     registry_id = facility["registry_id"]
     record.update(area=facility["area"], linked_registry_id=registry_id,
                   branch_url=REGISTRY_URL.format(registry_id), facility_type=facility["facility_type"])
+    if bed_code := BED_DIRECTORY_CODES.get(facility["code"]):
+        record["bed_directory_code"] = bed_code
     owner = ownership.get(registry_id, "")
     if owner.startswith("Non-Government"):
         record["facility_sector"] = "private" if "(Private" in owner else "non_government"

@@ -6,10 +6,11 @@ from sqlalchemy.orm import Session
 
 from app.models.base import Base
 from app.models.doctor import Doctor
-from app.models.hospital import Hospital
+from app.models.hospital import Hospital, Ward
 from app.models.provider import PharmacyStock, Provider
 from app.models.user import User
 from app.modules.local_directory import read_directory
+from app.modules.dashboard.service import get_dashboard_stats_service
 from app.modules.providers.service import search_stock_service
 from app.modules.recommendations.service import _specialty_score, recommend_doctors_service
 
@@ -41,6 +42,51 @@ class LocationSearchTests(unittest.TestCase):
                          ["Near hospital", "Other hospital"])
         self.assertEqual([item["name"] for item in payload["nearby_hospitals"]],
                          ["Near hospital", "Other hospital"])
+
+    def test_bed_directory_branch_links_roster_by_registry_code_and_reuses_its_pin(self):
+        self.db.add(Hospital(id="bed-branch", code="10012345", name="Registered name", district="Dhaka",
+                             latitude=23.75, longitude=90.4))
+        self.db.commit()
+        records = {
+            "dghs_care_facilities.json": [{"registry_id": "123", "code": "10012345", "name": "Registered name",
+                                          "district": "Dhaka"}],
+            "regional_doctor_directories.json": [{"linked_registry_id": "123", "name": "Listed branch",
+                                                 "district": "Dhaka", "area": None,
+                                                 "source_url": "https://example.org/roster",
+                                                 "doctors": [{"name": "Dr. Example", "specialization": "Cardiology"}]}],
+        }
+        with patch("app.modules.recommendations.service.read_directory",
+                   side_effect=lambda name: records.get(name, [])):
+            result = recommend_doctors_service(
+                self.db, hospital_id="bed-branch", latitude=23.75, longitude=90.4, radius_km=1,
+            )
+        self.assertEqual(result["total_nearby_hospitals"], 1)
+        self.assertEqual(result["results"][0]["distance_km"], 0)
+        self.assertEqual(result["results"][0]["hospital_id"], "bed-branch")
+
+    def test_dashboard_counts_beds_for_every_active_hospital(self):
+        self.db.add_all([
+            Hospital(id="open", code="open", name="Open hospital", district="Dhaka"),
+            Hospital(id="closed", code="closed", name="Closed hospital", district="Dhaka", is_active=False),
+        ])
+        self.db.flush()
+        self.db.add_all([
+            Ward(hospital_id="open", ward_type="general", name="General", total_beds=10, occupied_beds=3),
+            Ward(hospital_id="open", ward_type="icu", name="ICU", total_beds=3, occupied_beds=5),
+            Ward(hospital_id="closed", ward_type="general", name="General", total_beds=15, occupied_beds=2),
+        ])
+        self.db.commit()
+        totals = get_dashboard_stats_service(self.db)
+        self.assertEqual((totals["total_hospitals"], totals["total_beds"], totals["available_beds"]), (1, 13, 7))
+
+    def test_green_life_bed_branch_finds_its_published_doctors(self):
+        self.db.add(Hospital(id="green-life", code="H0004", name="Green Life Medical College Hospital",
+                             district="Dhaka", latitude=23.746509, longitude=90.385887))
+        self.db.commit()
+        result = recommend_doctors_service(self.db, hospital_id="green-life", specialty="Cardiology")
+        self.assertTrue(result["results"])
+        self.assertTrue(all(row["hospital_id"] == "green-life" for row in result["results"]))
+        self.assertTrue(all(row["source_url"].startswith("https://healthindex.bd/") for row in result["results"]))
 
     def test_hospital_directory_entries_use_official_profiles_without_platform_booking(self):
         payload = recommend_doctors_service(

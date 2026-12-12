@@ -113,20 +113,43 @@ PUBLISHED_SPECIALTY_PATTERNS = {
 
 
 def _hospital_key(name):
-    return "".join(character for character in (name or "").casefold() if character.isalnum())
+    clean = re.sub(r"\b(?:pvt|ltd|limited|plc)\b", "", (name or "").casefold())
+    return "".join(character for character in clean.replace("centre", "center") if character.isalnum())
 
 
-def _linked_facility(directory, hospitals):
-    names = {_hospital_key(directory["name"]), *map(_hospital_key, directory.get("aliases", []))}
-    matches = []
-    for hospital in hospitals:
-        if _hospital_key(hospital.name) not in names or district_key(hospital.district) != district_key(directory["district"]):
-            continue
-        distance = haversine_km(directory.get("latitude"), directory.get("longitude"),
-                                hospital.latitude, hospital.longitude)
-        if distance is not None and distance <= 1:
-            matches.append((distance, hospital))
-    return min(matches, key=lambda match: match[0])[1] if matches else None
+def _linked_facility(directory, registry_entry, by_code, by_district_name):
+    district = district_key(directory["district"])
+    listed_branch = by_code.get(directory.get("bed_directory_code"))
+    if listed_branch and district_key(listed_branch.district) == district:
+        return listed_branch
+    aliases = [directory["name"], *directory.get("aliases", [])]
+    if registry_entry:
+        registered = by_code.get(registry_entry["code"])
+        if registered and district_key(registered.district) == district:
+            return registered
+        aliases.append(registry_entry["name"])
+    aliases.extend(
+        name.rsplit(separator, 1)[0]
+        for name in tuple(aliases) for separator in (",", "·")
+        if separator in name and district_key(name.rsplit(separator, 1)[1]) == district
+    )
+    candidates = {
+        hospital.id: hospital
+        for name in aliases
+        for hospital in by_district_name.get((district, _hospital_key(name)), ())
+    }
+    distances = sorted(
+        (distance, hospital.id) for hospital in candidates.values()
+        if (distance := haversine_km(directory.get("latitude"), directory.get("longitude"),
+                                    hospital.latitude, hospital.longitude)) is not None
+    )
+    if distances:
+        distance, hospital_id = distances[0]
+        if distance <= 1 and (len(distances) == 1 or distances[1][0] - distance >= 0.1):
+            return candidates[hospital_id]
+    elif len(candidates) == 1:
+        return next(iter(candidates.values()))
+    return None
 
 
 def _registry_matches(hospitals, featured):
@@ -203,6 +226,8 @@ def recommend_doctors_service(
     doctor_name: str | None = None,
     hospital_name: str | None = None,
     offset: int = 0,
+    hospital_offset: int = 0,
+    hospital_limit: int = 8,
 ):
     """Rank doctors for a condition, near a location, by verified quality."""
     positioned = check_location(latitude, longitude)
@@ -226,8 +251,15 @@ def recommend_doctors_service(
     # rather than a foreign key, so this maps names to known facilities.
     hospitals = db.query(Hospital).filter(Hospital.is_active.is_(True)).all()
     by_name = {}
+    by_code = {}
+    by_district_name = {}
     for hospital in hospitals:
-        by_name.setdefault(_hospital_key(hospital.name), []).append(hospital)
+        name_key = _hospital_key(hospital.name)
+        by_name.setdefault(name_key, []).append(hospital)
+        by_code[hospital.code] = hospital
+        by_district_name.setdefault((district_key(hospital.district), name_key), []).append(hospital)
+    facilities = read_directory("dghs_care_facilities.json") if scoped else []
+    facility_by_id = {row["registry_id"]: row for row in facilities}
     directories = (
         read_directory("hospital_doctor_directories.json")
         + read_directory("popular_consultant_branches.json")
@@ -358,17 +390,22 @@ def recommend_doctors_service(
                     "district": hospital.district, "area": hospital.area,
                     "latitude": hospital.latitude, "longitude": hospital.longitude,
                     "distance_km": distance,
+                    "phone": hospital.phone,
                 })
         for directory in directories:
+            registry = facility_by_id.get(directory.get("linked_registry_id"))
+            linked = _linked_facility(directory, registry, by_code, by_district_name)
             if requested_hospital and not any(
                 requested_hospital in _hospital_key(name)
-                for name in (directory["name"], *directory.get("aliases", []))
+                for name in (directory["name"], *directory.get("aliases", []), linked.name if linked else "")
             ):
                 continue
-            linked = _linked_facility(directory, hospitals)
             if hospital_id and (not linked or linked.id != hospital_id):
                 continue
-            distance = haversine_km(latitude, longitude, directory.get("latitude"), directory.get("longitude"))
+            branch_lat, branch_lon = directory.get("latitude"), directory.get("longitude")
+            if linked and (branch_lat is None or branch_lon is None):
+                branch_lat, branch_lon = linked.latitude, linked.longitude
+            distance = haversine_km(latitude, longitude, branch_lat, branch_lon)
             if not matches(directory["district"], distance):
                 continue
             if linked:
@@ -378,8 +415,9 @@ def recommend_doctors_service(
                     "hospital_id": linked.id if linked else None, "name": directory["name"],
                     "district": directory["district"], "area": directory["area"],
                     "distance_km": distance, "source_url": directory["source_url"],
-                    "latitude": directory.get("latitude"), "longitude": directory.get("longitude"),
-                    "phone": directory.get("phone"),
+                    "latitude": branch_lat, "longitude": branch_lon,
+                    "phone": directory.get("phone") or (linked.phone if linked else None),
+                    "listed_doctors": len(directory["doctors"]),
                     "linked_registry_id": directory.get("linked_registry_id"),
                     "facility_type": directory.get("facility_type"),
                     "facility_sector": directory.get("facility_sector"),
@@ -397,7 +435,8 @@ def recommend_doctors_service(
                     "listing_source": "hospital_directory", "doctor_id": None,
                     "name": doctor["name"], "specialization": doctor["specialization"],
                     "hospital_name": directory["name"], "district": directory["district"],
-                    "area": directory["area"], "hospital_phone": directory.get("phone"),
+                    "area": directory["area"], "hospital_phone": directory.get("phone") or (linked.phone if linked else None),
+                    "hospital_id": linked.id if linked else None,
                     "distance_km": distance, "source_url": doctor.get("profile_url") or directory["source_url"],
                     "source_checked_on": directory.get("retrieved_on"),
                     "directory_publisher": directory.get("directory_publisher"),
@@ -408,7 +447,7 @@ def recommend_doctors_service(
         if show_facilities and not hospital_id:
             government = []
             linked_ids = {directory.get("linked_registry_id") for directory in directories}
-            for record in read_directory("dghs_care_facilities.json"):
+            for record in facilities:
                 if record["registry_id"] in linked_ids:
                     continue
                 if requested_hospital and requested_hospital not in _hospital_key(record["name"]):
@@ -442,7 +481,8 @@ def recommend_doctors_service(
         "condition": condition,
         "urgent": urgent,
         "radius_km": radius_km if positioned else None,
-        "nearby_hospitals": nearby_hospitals[:8],
+        "nearby_hospitals": nearby_hospitals[hospital_offset:hospital_offset + hospital_limit],
+        "total_nearby_hospitals": len(nearby_hospitals),
         "total_results": len(results),
         "ranked_by": "specialty match and proximity" if positioned else (
             "proximity and availability (urgent)" if urgent else "specialty match and verified rating"

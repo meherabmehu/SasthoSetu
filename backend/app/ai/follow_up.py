@@ -31,23 +31,34 @@ IMAGE_QUESTIONS = {
 }
 
 
-def apply_interview_answers(result: ExtractionResult, answers: dict[str, str]) -> None:
+def apply_interview_answers(
+    result: ExtractionResult, answers: dict[str, str], *, confirmed_symptoms=None,
+) -> None:
     """Merge explicitly reported symptoms and duration into the encounter."""
+    confirmed = set(result.symptoms) if confirmed_symptoms is None else set(confirmed_symptoms)
     for key in ("clarify_symptom", "image_symptom_context", "skin_change", "vision_change", "oral_lesion", "diarrhea_severity"):
         if answers.get(key) and answers[key] != "unknown":
             additional = extract(answers[key])
+            confirmed.update(additional.symptoms)
             result.symptoms.extend(symptom for symptom in additional.symptoms if symptom not in result.symptoms)
+            for symptom in additional.negated_symptoms:
+                if symptom not in result.symptoms and symptom not in result.negated_symptoms:
+                    result.negated_symptoms.append(symptom)
             if result.duration_days is None:
                 result.duration_days = additional.duration_days
     for question_id, value in answers.items():
         symptom = question_id.removeprefix("symptom:")
         if question_id.startswith("symptom:") and symptom in SYMPTOMS:
-            if value == "yes" and symptom not in result.symptoms:
-                result.symptoms.append(symptom)
+            if value == "yes":
+                if symptom not in result.symptoms:
+                    result.symptoms.append(symptom)
                 if symptom in result.negated_symptoms:
                     result.negated_symptoms.remove(symptom)
-            elif value == "no" and symptom not in result.symptoms and symptom not in result.negated_symptoms:
-                result.negated_symptoms.append(symptom)
+            elif value == "no" and symptom not in confirmed:
+                if symptom in result.symptoms:
+                    result.symptoms.remove(symptom)
+                if symptom not in result.negated_symptoms:
+                    result.negated_symptoms.append(symptom)
     if result.duration_days is None:
         for key in ("duration", "cough_duration"):
             note = answers.get(key, "")
@@ -259,10 +270,9 @@ def _presentation_questions(extracted: ExtractionResult, image_kind: str | None)
     ):
         questions.append(_BANK["dengue_warning_abdomen"])
     elif symptoms and symptoms <= _COMMON_COLD:
-        # Routine respiratory notes use a single breathing check or a
-        # missing duration. They do not walk the full differential.
-        if "cough" not in symptoms or "fever" not in symptoms:
-            questions.append(_BANK["duration"])
+        # Keep the duration check after the breathing check. A note with
+        # duration already supplied does not need another turn.
+        questions.append(_BANK["duration"])
         if image_kind is None:
             return questions
 
@@ -315,6 +325,15 @@ def next_questions(
         key: value.strip() for key, value in (answers or {}).items()
         if isinstance(value, str) and value.strip()
     }
+    for key in tuple(answers):
+        if (key.startswith("symptom:") or key == "dengue_warning_abdomen") and answers[key] not in {
+            "yes", "no", "unknown",
+        }:
+            del answers[key]
+    invalid_duration = False
+    if "duration" in answers and answers["duration"] != "unknown" and extract(answers["duration"]).duration_days is None:
+        del answers["duration"]
+        invalid_duration = True
     original = extract(note or "")
     extracted = replace(
         original, symptoms=list(original.symptoms), negated_symptoms=list(original.negated_symptoms),
@@ -357,6 +376,8 @@ def next_questions(
         question = _knowledge_question(extracted, answers, safety_only=bool(symptom_bank) or not informative)
         if question:
             candidates.append(question)
+    if can_ask and not insufficient and not candidates and extracted.duration_days is None and "duration" not in answers:
+        candidates.append(_BANK["duration"])
     candidates.sort(key=lambda q: (-q.priority, q.id))
     # Preserve the old API parameter while enforcing one question per response.
     selected = candidates[:min(limit, 1)]
@@ -365,6 +386,7 @@ def next_questions(
         "symptoms_detected": sorted(symptoms),
         "safety_flags": [flag["flag"] for flag in flags],
         "modality": modality,
+        "invalid_answer_id": "duration" if invalid_duration else None,
         "data_driven": True,
         "data_basis": [
             "SasthoSetu condition knowledge base" if q.id.startswith("symptom:") and q not in _CURATED_SYMPTOM_QUESTIONS

@@ -164,10 +164,16 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
         result, provenance = extract_with_llm(request.symptoms)
     else:
         result, provenance = extract(request.symptoms), {"llm_used": False}
-    apply_interview_answers(result, request.answers)
+    apply_interview_answers(
+        result, request.answers, confirmed_symptoms=provenance.get("rule_symptoms"),
+    )
     age = request.age_years if request.age_years is not None else result.age
     found = result.symptoms
     found_set = set(found)
+    absent = sorted(set(result.negated_symptoms) - found_set)
+    provenance["llm_added_symptoms"] = [
+        item for item in provenance.get("llm_added_symptoms", ()) if item in found_set
+    ]
 
     # Likely conditions, ranked. Independent of the urgency decision below:
     # urgency stays deterministic, the differential is advisory.
@@ -176,7 +182,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
     # so the local epidemiology the rules encode survives into the result. The
     # provenance record says how much the model actually moved.
     conditions, ranking_provenance = differential_with_provenance(
-        found, duration_days=result.duration_days, age=age
+        found, duration_days=result.duration_days, age=age, negated_symptoms=absent,
     )
     discovery = discovery_tier(request.symptoms)
     # One block explains every layer that shaped the answer: what the text
@@ -200,6 +206,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
             recommended_specialty="Emergency Medicine",
             confidence=99,
             matched_symptoms=[_readable(s) for s in found],
+            reported_absent_symptoms=absent,
             safety_flags=[f["flag"] for f in flags],
             differential=conditions,
             advice=EMERGENCY_ADVICE,
@@ -238,14 +245,17 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
         # A named condition from the differential is more useful to a patient
         # than a rule label like "Fever requiring assessment", but only when
         # the differential is actually confident about it.
-        thin = is_underdetermined(found)
+        nonspecific_fever_cough = rule["code"] == "RESPIRATORY_INFECTION" and found_set <= {
+            "fever", "high_fever", "cough", "sore_throat", "runny_nose",
+        }
+        thin = is_underdetermined(found) or nonspecific_fever_cough
         top = _headline(conditions)
         use_differential = bool(top and top["likelihood"] >= 0.45 and not thin)
 
         condition_en = top["name_en"] if use_differential else rule["condition"]
         condition_bn = top["name_bn"] if use_differential else rule["condition_bn"]
 
-        referral = recommended_specialty(conditions) if conditions else None
+        referral = "General Physician" if nonspecific_fever_cough else recommended_specialty(conditions)
         if not referral:
             referral = (
                 _specialty_for(found)
@@ -253,7 +263,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
                 else rule["specialty"]
             )
 
-        confidence = _confidence(rule, len(matched))
+        confidence = 55 if nonspecific_fever_cough else _confidence(rule, len(matched))
         band, low, notes = _uncertainty(confidence, len(matched), thin)
         return TriageResponse(
             triage_level=TriageLevel(severity),
@@ -266,8 +276,9 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
             uncertainty_note_bn=notes[1],
             low_confidence=low,
             matched_symptoms=[_readable(s) for s in found],
+            reported_absent_symptoms=absent,
             safety_flags=[],
-            differential=conditions,
+            differential=[] if nonspecific_fever_cough else conditions,
             advice=rule["advice"],
             advice_bn=rule["advice_bn"],
             disclaimer=CLINICAL_DISCLAIMER,
@@ -322,6 +333,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
             uncertainty_note_bn=notes[1],
             low_confidence=low,
             matched_symptoms=[_readable(s) for s in found],
+            reported_absent_symptoms=absent,
             safety_flags=[],
             differential=conditions,
             advice=(
@@ -365,6 +377,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
         uncertainty_note_bn=notes[1],
         low_confidence=low,
         matched_symptoms=[],
+        reported_absent_symptoms=absent,
         safety_flags=[],
         advice="Book a consultation for a proper clinical assessment.",
         advice_bn="সঠিক মূল্যায়নের জন্য একজন চিকিৎসকের পরামর্শ নিন।",
