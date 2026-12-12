@@ -17,6 +17,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 _TMP = tempfile.mkdtemp()
 os.environ["APP_ENV"] = "test"
@@ -34,6 +35,12 @@ class OralModelAvailabilityTests(unittest.TestCase):
     def test_the_model_reports_available(self):
         from app.ai.oral_service import model_available
         self.assertTrue(model_available())
+
+    def test_category_availability_does_not_load_the_model(self):
+        from app.ai import oral_service
+
+        with patch.object(oral_service, "_bundle", side_effect=AssertionError("Loaded during status check")):
+            self.assertTrue(oral_service.model_available())
 
 
 @unittest.skipUnless(HAS_DATASET, "mouth photographs not fetched")

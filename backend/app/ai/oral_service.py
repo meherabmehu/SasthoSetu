@@ -21,7 +21,6 @@ that in both languages.
 from __future__ import annotations
 
 import io
-from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
@@ -87,23 +86,25 @@ class OralModelError(RuntimeError):
     """The trained retinopathy model is missing or unreadable."""
 
 
-@lru_cache(maxsize=1)
+def _artifact_path():
+    mapped = _ART / "oral_model_uncompressed.joblib"
+    return mapped if mapped.is_file() else _ART / "oral_model.joblib"
+
+
 def _bundle() -> dict:
-    path = _ART / "oral_model.joblib"
-    if not path.exists():
+    path = _artifact_path()
+    if not path.is_file():
         raise OralModelError(
-            f"The retinopathy model is missing at {path}. Build it with: "
+            f"The oral screening model is missing at {path}. Build it with: "
             "python ml/fetch_oral_data.py && python ml/train_oral_model.py"
         )
-    return load_artifact(path, OralModelError)
+    mode = "r" if path.name == "oral_model_uncompressed.joblib" else None
+    return load_artifact(path, OralModelError, mmap_mode=mode)
 
 
 def model_available() -> bool:
-    try:
-        _bundle()
-    except Exception:  # noqa: BLE001
-        return False
-    return True
+    # Category selection only needs to know if the bundle shipped.
+    return _artifact_path().is_file()
 
 
 def _open(payload: bytes) -> Image.Image:
@@ -126,16 +127,16 @@ def _open(payload: bytes) -> Image.Image:
 
 def assess_oral_photo(payload: bytes, age: Optional[int] = None) -> dict:
     """Screen one mouth photograph and return a review band."""
+    with _open(payload) as image:
+        validate_image_quality(image, purpose="mouth photograph")
+        features = extract_features(image).reshape(1, -1)
+
     bundle = _bundle()
     model = bundle["model"]
     weight = bundle.get("concern_weight", {})
     threshold = float(bundle.get("referral_threshold", 0.5))
     code_for = {int(c): str(bundle["classes"][int(c)])
                 for c in model.classes_}
-
-    image = _open(payload)
-    validate_image_quality(image, purpose="mouth photograph")
-    features = extract_features(image).reshape(1, -1)
 
     probabilities = model.predict_proba(features)[0]
     classes = list(model.classes_)
