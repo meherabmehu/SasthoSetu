@@ -52,12 +52,19 @@ RUN if [ -f backend/app/ai/artifacts/triage_model.joblib ] \
         /opt/venv/bin/python ml/prepare_all.py; \
     fi
 
+# The compressed oral forest makes a large temporary allocation when opened.
+# Expand it during the build so the live worker can map its input arrays.
+RUN /opt/venv/bin/python -c "from pathlib import Path; import joblib; path = Path('backend/app/ai/artifacts/oral_model.joblib'); path.is_file() and joblib.dump(joblib.load(path), path.with_name('oral_model_uncompressed.joblib'), compress=0)"
+
 # ---------------------------------------------------------------------------
 
 FROM python:3.13-slim AS runtime
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
     PATH="/opt/venv/bin:$PATH" \
     APP_ENV=production
 
