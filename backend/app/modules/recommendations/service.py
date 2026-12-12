@@ -405,6 +405,8 @@ def recommend_doctors_service(
             branch_lat, branch_lon = directory.get("latitude"), directory.get("longitude")
             if linked and (branch_lat is None or branch_lon is None):
                 branch_lat, branch_lon = linked.latitude, linked.longitude
+            if registry and (branch_lat is None or branch_lon is None):
+                branch_lat, branch_lon = registry.get("latitude"), registry.get("longitude")
             distance = haversine_km(latitude, longitude, branch_lat, branch_lon)
             if not matches(directory["district"], distance):
                 continue

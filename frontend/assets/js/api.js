@@ -60,13 +60,13 @@ function discardPrivateData() {
 
 
 function resolveBase() {
-  // An explicit override always wins, which is how a deployment points the
-  // static bundle at an API on another host.
-  const override = localStorage.getItem('sasthosetu.apiBase');
-  if (override) return override;
-
+  // The build pins this release to its API. Local overrides are for the
+  // unstamped development pages and should not carry over to a release.
   const meta = document.querySelector('meta[name="api-base"]');
   if (meta?.content) return meta.content;
+
+  const override = localStorage.getItem('sasthosetu.apiBase');
+  if (override) return override;
 
   const { origin, protocol, hostname, port } = window.location;
 

@@ -62,8 +62,8 @@ CONDITION_RULES = [
         "condition": "Fever and cough need assessment",
         "condition_bn": "জ্বর ও কাশির কারণ জানতে মূল্যায়ন দরকার",
         "specialty": "General Physician",
-        "advice": "See a physician within 24 hours, especially if breathing worsens.",
-        "advice_bn": "২৪ ঘণ্টার মধ্যে চিকিৎসক দেখান, শ্বাসকষ্ট বাড়লে দ্রুত।",
+        "advice": "See a physician within 24 hours. If trouble breathing starts or worsens, seek urgent care.",
+        "advice_bn": "২৪ ঘণ্টার মধ্যে চিকিৎসক দেখান। শ্বাসকষ্ট শুরু হলে বা বেড়ে গেলে দ্রুত চিকিৎসা নিন।",
     },
     {
         "code": "FEVER_ALONE",

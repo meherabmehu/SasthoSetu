@@ -115,7 +115,7 @@ QUESTIONS: tuple[Question, ...] = (
     Question("dengue_warning_abdomen", "Do you have severe or persistent abdominal pain, repeated vomiting, bleeding from nose/gums, blood in vomit/stool, or unusual sleepiness/restlessness?", "তীব্র বা একটানা পেটব্যথা, বারবার বমি, নাক/মাড়ি দিয়ে রক্ত, বমি/পায়খানায় রক্ত, অস্বাভাবিক ঝিমুনি বা অস্থিরতা আছে কি?", "single_choice", YES_NO, 120, ("fever", "high_fever", "abdominal_pain", "vomiting"), ("dengue",)),
     Question("skin_change", "When did the skin change start?", "ত্বকের পরিবর্তন কবে থেকে?", "duration", priority=108),
     Question("vision_change", "What change have you noticed in your vision, if any?", "দৃষ্টিতে কোনো পরিবর্তন খেয়াল করেছেন কি? হলে কী পরিবর্তন?", "free_text", priority=123),
-    Question("oral_lesion", "How long has the mouth sore or patch been present, and does it bleed or make swallowing difficult?", "মুখের ঘা বা দাগ কতদিন ধরে, রক্ত পড়ে বা গিলতে কষ্ট হয় কি?", "duration", priority=105, trigger=("sore_throat", "toothache")),
+    Question("oral_lesion", "How long has the mouth sore or patch been present, and does it bleed or make swallowing difficult?", "মুখের ঘা বা দাগ কতদিন ধরে, রক্ত পড়ে বা গিলতে কষ্ট হয় কি?", "free_text", priority=105, trigger=("sore_throat", "toothache")),
 )
 
 
@@ -260,9 +260,9 @@ def _knowledge_question(
 def _presentation_questions(extracted: ExtractionResult, image_kind: str | None) -> list[Question]:
     symptoms = set(extracted.symptoms)
     questions = []
-    if symptoms & {"chest_pain", "cough"} and (
-        symptoms & {"chest_pain", "high_fever", "fever"} or image_kind == "xray"
-    ):
+    # NICE NG237 §1.2.2 identifies new breathlessness as a concern in
+    # remote respiratory assessment, including when fever is absent.
+    if symptoms & {"chest_pain", "cough"}:
         questions.append(_BREATHING)
     if symptoms & _FEVER and (
         symptoms & (_FEVER_CONTEXT | {"high_fever"})

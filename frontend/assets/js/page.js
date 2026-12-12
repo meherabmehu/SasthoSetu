@@ -16,12 +16,12 @@ export function bootstrap(active) {
   registerServiceWorker();
 }
 
-function registerServiceWorker() {
+export function registerServiceWorker() {
   // Requires a secure context; skipped silently when opened over plain http
   // from a file server during development.
   if (!('serviceWorker' in navigator)) return;
   if (!window.isSecureContext) return;
-  navigator.serviceWorker.register('service-worker.js').catch(() => {
+  navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).catch(() => {
     // Offline support is an enhancement; failing to register must not break
     // the page.
   });

@@ -2,9 +2,7 @@
  *
  * Strategy is chosen per request type, because the right trade-off differs:
  *
- *   App shell (HTML, CSS, JS)  cache first, revalidate in background.
- *     On 2G, waiting on the network before painting anything is the difference
- *     between a usable app and an abandoned one.
+ *   App shell (HTML, CSS, JS)  revalidate online, use the shell cache offline.
  *
  *   API reads                  network only, never persisted by this worker.
  *     The app owns encrypted, expiring, account-scoped offline storage.
@@ -14,7 +12,7 @@
 /* Raising this discards the previous caches on activate. It must be raised
  * whenever the shell list or the caching rules change, otherwise a returning
  * visitor keeps being served the old app from their own disk. */
-const VERSION = 'v26';
+const VERSION = 'v27';
 const SHELL_CACHE = `sasthosetu-shell-${VERSION}`;
 const DATA_CACHE = `sasthosetu-data-${VERSION}`;
 
@@ -80,7 +78,8 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== SHELL_CACHE && key !== DATA_CACHE)
+            .filter((key) => /^sasthosetu-(?:shell|data)-/.test(key)
+              && key !== SHELL_CACHE && key !== DATA_CACHE)
             .map((key) => caches.delete(key))
         )
       )
@@ -110,19 +109,24 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
 
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached || caches.match('offline.html'));
+  const navigation = request.mode === 'navigate';
+  const revalidate = navigation || ['script', 'style', 'worker'].includes(request.destination);
+  const cached = caches.open(SHELL_CACHE).then((cache) => cache.match(request));
+  if (!revalidate) {
+    event.respondWith(cached.then((hit) => hit || fetch(request)));
+    return;
+  }
 
-      return cached || network;
-    })
-  );
+  const network = fetch(request, { cache: 'no-cache' });
+  event.waitUntil(network.then((response) => {
+    if (!response.ok) return;
+    const copy = response.clone();
+    return caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
+  }).catch(() => {}));
+  event.respondWith(network.catch(async () => {
+    const hit = await cached;
+    if (hit) return hit;
+    if (navigation) return await caches.match('offline.html') || Response.error();
+    return Response.error();
+  }));
 });

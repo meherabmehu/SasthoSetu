@@ -124,6 +124,28 @@ def test_already_reported_breathing_information_is_not_asked_again():
     assert result["safety_flags"]
 
 
+def test_common_duration_answers_finish_the_interview():
+    from app.ai.extraction import extract
+
+    for answer, days in (("আজ থেকে", 0), ("কাল থেকে", 1), ("গতকাল থেকে", 1),
+                         ("kal theke", 1), ("৩ ঘন্টা", 0), ("48 hours", 2)):
+        assert extract(answer).duration_days == days
+        result = next_questions("জ্বর ও কাশি", answers={
+            "symptom:shortness_of_breath": "no", "duration": answer,
+        })
+        assert result["complete_enough_for_triage"]
+        assert result["invalid_answer_id"] is None
+        assert not result["questions"]
+
+
+def test_cough_without_fever_checks_for_breathlessness_first():
+    assert [question["id"] for question in next_questions("কাশি")["questions"]] == [
+        "symptom:shortness_of_breath"
+    ]
+    result = next_questions("কাশি", answers={"symptom:shortness_of_breath": "no"})
+    assert [question["id"] for question in result["questions"]] == ["duration"]
+
+
 def test_later_relevant_information_can_trigger_one_more_question():
     result = next_questions("fever", answers={"duration": "3 days"})
     assert [q["id"] for q in result["questions"]] == ["dengue_warning_abdomen"]

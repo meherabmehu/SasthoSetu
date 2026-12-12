@@ -39,9 +39,17 @@ _SOURCES = {
         "url": "https://www.who.int/publications/i/item/9789240111110",
         "scope": "Clinical management reference for dengue, chikungunya, Zika and yellow fever.",
     },
+    "nice_acute_respiratory_assessment": {
+        "id": "nice_acute_respiratory_assessment",
+        "title": "NICE NG237: Suspected acute respiratory infection in over 16s",
+        "publisher": "National Institute for Health and Care Excellence",
+        "year": 2023,
+        "url": "https://www.nice.org.uk/guidance/ng237/chapter/Recommendations",
+        "scope": "First contact and remote assessment of suspected acute respiratory infection in adults.",
+    },
 }
 
-_DENGUE_SYMPTOMS = {"fever", "high_fever", "rash", "joint_pain", "headache"}
+_DENGUE_CONTEXT = {"rash", "skin_rash", "joint_pain", "body_ache", "eye_pain", "abdominal_pain", "vomiting"}
 
 
 def retrieve_guidance_sources(
@@ -57,7 +65,11 @@ def retrieve_guidance_sources(
     if safety_flags:
         source_ids.extend(["who_basic_emergency_care", "who_emergency_care_toolkit"])
     condition = possible_condition.lower()
-    if "dengue" in condition or set(symptoms).intersection(_DENGUE_SYMPTOMS):
+    reported = set(symptoms)
+    if reported & {"cough", "runny_nose", "sore_throat"}:
+        source_ids.append("nice_acute_respiratory_assessment")
+    if ("dengue" in condition or "reported_warning_sign" in safety_flags
+            or (reported & {"fever", "high_fever"} and reported & _DENGUE_CONTEXT)):
         source_ids.extend(["who_dengue_primary_care", "who_arboviral_guideline"])
     if not source_ids:
         source_ids.append("who_basic_emergency_care")

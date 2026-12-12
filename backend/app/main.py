@@ -302,10 +302,18 @@ def documentation_showcase(db: Session = Depends(get_db)):
                             headers={"Cache-Control": "no-store"})
     return FileResponse(_DOCS_PAGE, headers={"Cache-Control": "no-store"})
 
+class FrontendFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if path == "." or Path(path).suffix in {".html", ".js", ".css", ".webmanifest"}:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 if (_PAGES / "index.html").exists():
     app.mount(
         "/",
-        StaticFiles(directory=str(_PAGES), html=True),
+        FrontendFiles(directory=str(_PAGES), html=True),
         name="frontend",
     )
 else:
