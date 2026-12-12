@@ -18,7 +18,7 @@ from app.modules.symptom_checker.rules import CONDITION_RULES, SEVERITY_PRIORITY
 
 from .conditions import CONDITIONS
 from .differential import differential
-from .extraction import ExtractionResult, extract
+from .extraction import ExtractionResult, extract, normalize
 from .lexicon import SYMPTOMS
 from .safety import check_red_flags
 
@@ -29,6 +29,14 @@ IMAGE_QUESTIONS = {
     "eye": {"vision_change"},
     "oral": {"oral_lesion"},
 }
+
+
+def _duration_answer_days(answer: str) -> int | None:
+    value = normalize(answer)
+    # Within a duration field, an unqualified number is a count of days.
+    if value.isdecimal():
+        return int(value)
+    return extract(answer).duration_days
 
 
 def apply_interview_answers(
@@ -60,10 +68,10 @@ def apply_interview_answers(
                 if symptom not in result.negated_symptoms:
                     result.negated_symptoms.append(symptom)
     if result.duration_days is None:
-        for key in ("duration", "cough_duration"):
+        for key in ("duration", "cough_duration", "skin_change"):
             note = answers.get(key, "")
             if note:
-                duration = extract(note).duration_days
+                duration = _duration_answer_days(note)
                 if duration is not None:
                     result.duration_days = duration
                     break
@@ -394,7 +402,7 @@ def next_questions(
         }:
             del answers[key]
     invalid_duration = False
-    if "duration" in answers and answers["duration"] != "unknown" and extract(answers["duration"]).duration_days is None:
+    if "duration" in answers and answers["duration"] != "unknown" and _duration_answer_days(answers["duration"]) is None:
         del answers["duration"]
         invalid_duration = True
     original = extract(note or "")

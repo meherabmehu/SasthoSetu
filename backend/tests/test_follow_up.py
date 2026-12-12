@@ -138,6 +138,22 @@ def test_common_duration_answers_finish_the_interview():
         assert not result["questions"]
 
 
+def test_bare_number_answers_count_as_days_in_duration_fields():
+    from app.ai.extraction import extract
+    from app.ai.follow_up import apply_interview_answers
+
+    for answer in ("2", "২"):
+        for question in ("duration", "skin_change"):
+            entities = extract("rash")
+            apply_interview_answers(entities, {question: answer})
+            assert entities.duration_days == 2
+        result = next_questions("জ্বর ও কাশি", answers={
+            "symptom:shortness_of_breath": "no", "duration": answer,
+        })
+        assert result["complete_enough_for_triage"]
+        assert result["invalid_answer_id"] is None
+
+
 def test_cough_without_fever_checks_for_breathlessness_first():
     assert [question["id"] for question in next_questions("কাশি")["questions"]] == [
         "symptom:shortness_of_breath"

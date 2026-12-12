@@ -577,12 +577,12 @@ function renderFollowUps(payload, requestError) {
       if (['number', 'duration', 'free_text'].includes(q.kind)) {
         return `<label class="field"><span class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</span>
           <input class="input follow-up-answer" data-question="${escapeHtml(q.id)}"
-            type="text" maxlength="200" /></label>
+            type="text" maxlength="200" ${q.kind === 'duration' ? `placeholder="${bn ? 'যেমন ২' : 'For example, 2'}" aria-describedby="durationHint"` : ''} /></label>
           ${q.kind === 'duration' ? `<div class="row">
             <button type="button" class="btn btn-sm btn-secondary" data-duration="0 days">${bn ? 'আজ থেকে' : 'Since today'}</button>
             <button type="button" class="btn btn-sm btn-secondary" data-duration="1 day">${bn ? 'গতকাল থেকে' : 'Since yesterday'}</button>
             <button type="button" class="btn btn-sm btn-secondary" data-duration="unknown">${bn ? 'মনে নেই' : 'I don’t remember'}</button>
-          </div><p class="hint">${bn ? 'অন্য সময় হলে লিখুন, যেমন ৩ দিন বা ৫ ঘণ্টা।' : 'For another duration, type it here, such as 3 days or 5 hours.'}</p>` : ''}`;
+          </div><p class="hint" id="durationHint">${bn ? 'শুধু দিনের সংখ্যা লিখুন, যেমন ২। ঘণ্টা হলে লিখুন, যেমন ৫ ঘণ্টা।' : 'Enter the number of days, such as 2. For hours, include the unit, such as 5 hours.'}</p>` : ''}`;
       }
       const choices = options.length ? options : [
         { value: 'yes', label_en: 'Yes', label_bn: 'হ্যাঁ' },
@@ -593,7 +593,7 @@ function renderFollowUps(payload, requestError) {
         <div class="symptom-chips">${choices.map((o) => `<label class="chip"><input type="radio" name="follow-${escapeHtml(q.id)}" data-question="${escapeHtml(q.id)}" value="${escapeHtml(o.value)}"> ${escapeHtml(bn ? o.label_bn : o.label_en)}</label>`).join('')}</div></fieldset>`;
     }).join('')}</div>
     <p id="followUpError" class="error-text" role="alert" ${payload.invalid_answer_id === 'duration' ? '' : 'hidden'}>
-      ${payload.invalid_answer_id === 'duration' ? (bn ? 'সময়ের সঙ্গে দিন বা ঘণ্টা লিখুন।' : 'Include a unit such as days or hours.') : ''}
+      ${payload.invalid_answer_id === 'duration' ? (bn ? 'দিনের সংখ্যা লিখুন, যেমন ২।' : 'Enter the number of days, such as 2.') : ''}
     </p>
     <button type="button" class="btn btn-block mt-4" id="continueFollowUp">${bn ? 'উত্তর দিয়ে এগিয়ে যান' : 'Submit answer'}</button>
     <button type="button" class="btn btn-secondary mt-2" id="editSymptoms">${bn ? 'উপসর্গ সংশোধন করে আবার শুরু করুন' : 'Edit symptoms and start again'}</button>
