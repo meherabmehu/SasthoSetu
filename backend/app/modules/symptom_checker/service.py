@@ -16,6 +16,7 @@ from typing import Optional
 
 from app.ai.differential import differential_with_provenance
 from app.ai.differential import is_underdetermined, recommended_specialty
+from app.ai.dialogue import response_evidence
 from app.ai.lexicon import SYMPTOMS
 from app.ai.extraction import extract
 from app.ai.llm_extraction import extract_with_llm
@@ -196,6 +197,9 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
 
     # ---- Safety layer: red flags always win -----------------------------
     flags = interview_safety_flags(result, request.answers, age, request.temperature_c)
+    understanding["response_evidence"] = response_evidence(
+        request.symptoms, result, age, request.answers, emergency=bool(flags),
+    )
 
     if flags:
         band, low, notes = _uncertainty(99, len(found))

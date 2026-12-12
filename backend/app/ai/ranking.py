@@ -248,7 +248,6 @@ def _blended_rank(
     top_model = scored[0]["model_probability"] if scored else 0.0
     return scored, {
         "model_used": True,
-        "model_version": "sasthosetu-condition-ranker-v1.0",
         "model_probability_top": round(top_model, 4),
         "model_significant": top_model >= MODEL_SIGNIFICANCE_FLOOR,
         "blend_weights": {
@@ -295,6 +294,9 @@ def rank_conditions(
         }
 
     ordered, provenance = _blended_rank(candidates, probabilities)
+    provenance["model_version"] = (_condition_ranker() or {}).get(
+        "model_version", "sasthosetu-condition-ranker-v1.0",
+    )
     provenance["model_reordered"] = _ordering_moved(candidates, ordered)
     return ordered, provenance
 

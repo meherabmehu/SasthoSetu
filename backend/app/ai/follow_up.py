@@ -17,6 +17,7 @@ from app.schemas.triage import to_celsius
 from app.modules.symptom_checker.rules import CONDITION_RULES, SEVERITY_PRIORITY
 
 from .conditions import CONDITIONS
+from .dialogue import dialogue_input, scores
 from .differential import differential
 from .extraction import ExtractionResult, extract, normalize
 from .lexicon import SYMPTOMS
@@ -109,6 +110,7 @@ class Question:
     priority: int = 50
     trigger: tuple[str, ...] = ()
     disease_tags: tuple[str, ...] = ()
+    learned_ranked: bool = False
 
 
 YES_NO = (
@@ -257,10 +259,11 @@ def _symptom_question(symptom: str) -> Question | None:
 
 
 def _knowledge_question(
-    extracted: ExtractionResult, answers: dict[str, str], *, safety_only: bool = False
+    extracted: ExtractionResult, answers: dict[str, str], *, safety_only: bool = False,
+    rank_example: str = "", now: datetime | None = None,
 ) -> Question | None:
     """Choose a missing clue that could materially change the differential."""
-    now = datetime.now(timezone.utc)
+    now = now or datetime.now(timezone.utc)
     duration = extracted.duration_days
     symptoms = extracted.symptoms
     candidates = _score_order(differential(symptoms, duration_days=duration, now=now))
@@ -275,7 +278,7 @@ def _knowledge_question(
             if symptom in SYMPTOMS and symptom not in known and f"symptom:{symptom}" not in answers:
                 weights[symptom] = max(weights.get(symptom, 0), weight * item["relative_to_top"])
 
-    best = None
+    eligible = []
     close_keys = {item["condition"] for item in close}
     current_rule_level = _matched_rule_level(set(symptoms))
     for symptom in sorted(weights, key=lambda key: (-weights[key], key))[:8]:
@@ -291,7 +294,7 @@ def _knowledge_question(
         if not reranked:
             continue
         new_lead = reranked[0]
-        scores = {item["condition"]: item["relative_to_top"] for item in reranked}
+        relative_scores = {item["condition"]: item["relative_to_top"] for item in reranked}
         if check_red_flags(with_symptom):
             gain = 4.0
         elif safety_only:
@@ -301,20 +304,30 @@ def _knowledge_question(
         elif (
             new_lead["condition"] in close_keys
             and new_lead["condition"] != leader["condition"]
-            and scores.get(leader["condition"], 0) <= 0.85
+            and relative_scores.get(leader["condition"], 0) <= 0.85
         ):
             gain = 2.0
-        elif len(close) > 1 and scores.get(close[1]["condition"], 0) <= close[1]["relative_to_top"] - 0.20:
+        elif len(close) > 1 and relative_scores.get(close[1]["condition"], 0) <= close[1]["relative_to_top"] - 0.20:
             gain = 1.0
         elif len(symptoms) == 1 and symptom in new_lead["matched_symptoms"]:
             gain = 0.5
         else:
             continue
-        score = (gain, weights[symptom])
-        if best is None or score > best[0]:
-            best = (score, question)
-    if best is not None:
-        return best[1]
+        eligible.append((gain, weights[symptom], question))
+    if eligible:
+        best_gain = max(item[0] for item in eligible)
+        tied = [(weight, question) for gain, weight, question in eligible if gain == best_gain]
+        learned = {}
+        # Acuity-changing questions keep the original clinical ordering.
+        if rank_example and len(tied) > 1 and best_gain < 3:
+            learned = scores("question", rank_example, {question.id for _, question in tied})
+        baseline = max(tied, key=lambda item: item[0])[1]
+        approved = [(learned.get(question.id, 0), question) for _, question in tied
+                    if learned.get(question.id, 0) >= 0.35]
+        if approved:
+            ranked = max(approved, key=lambda item: item[0])[1]
+            return replace(ranked, learned_ranked=True)
+        return baseline
     if not safety_only and duration is None and not _already_answered(answers.get("duration")) and any(
         CONDITIONS[item["condition"]].get("duration_days_min") is not None for item in close
     ):
@@ -390,6 +403,8 @@ def next_questions(
     age_years: int | None = None,
     temperature_c: float | None = None,
     limit: int = 1,
+    use_learned: bool = True,
+    now: datetime | None = None,
 ) -> dict:
     """Return the next highest-information questions for this presentation."""
     answers = {
@@ -448,7 +463,13 @@ def next_questions(
         if image_context and original.symptoms and answers:
             image_only = IMAGE_QUESTIONS[image_context] - {q.id for q in symptom_bank}
             informative |= next(reversed(answers)) in image_only
-        question = _knowledge_question(extracted, answers, safety_only=bool(symptom_bank) or not informative)
+        example = dialogue_input(
+            note, extracted.symptoms, extracted.negated_symptoms,
+            age_years if age_years is not None else extracted.age, extracted.duration_days, answers,
+        ) if use_learned else ""
+        question = _knowledge_question(
+            extracted, answers, safety_only=bool(symptom_bank) or not informative, rank_example=example, now=now,
+        )
         if question:
             candidates.append(question)
     if can_ask and not insufficient and not candidates and extracted.duration_days is None and "duration" not in answers:
@@ -467,7 +488,7 @@ def next_questions(
             "SasthoSetu condition knowledge base" if q.id.startswith("symptom:") and q not in _CURATED_SYMPTOM_QUESTIONS
             else "curated interview"
             for q in selected
-        ],
+        ] + (["synthetic dialogue question ranker"] if any(q.learned_ranked for q in selected) else []),
         "questions": [
             {
                 "id": q.id,

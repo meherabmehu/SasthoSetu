@@ -46,6 +46,7 @@ DATA = ROOT / "data" / "triage" / "condition_multilingual_dataset.csv"
 ART = ROOT / "backend" / "app" / "ai" / "artifacts"
 
 SEED = 42
+AUGMENTED_WEIGHT = 0.12
 
 # How far the temperature may scale the logits. The upper bound is generous
 # because an over-confident model needs a large temperature before its
@@ -147,6 +148,7 @@ def main() -> None:
         return binarizer.transform([str(value).split("|") for value in part.symptoms])
 
     x_train = vectorize(train)
+    weights = np.where(train.source.eq("augmented"), AUGMENTED_WEIGHT, 1.0) if "source" in train else None
 
     with warnings.catch_warnings():
         # scikit-learn 1.5 passes a solver option that newer SciPy no longer
@@ -156,7 +158,7 @@ def main() -> None:
         classifier = LogisticRegression(
             max_iter=1200, class_weight="balanced", random_state=SEED
         )
-        classifier.fit(x_train, train.condition.to_numpy())
+        classifier.fit(x_train, train.condition.to_numpy(), sample_weight=weights)
     classes = np.asarray(classifier.classes_)
 
     # A condition that never appears in the training partition cannot be
@@ -185,6 +187,8 @@ def main() -> None:
         "safety_authority": "deterministic_red_flags_and_differential",
         "clinically_validated": False,
         "training_data": "synthetic_multilingual_symptom_sets",
+        "augmentation_sample_weight": AUGMENTED_WEIGHT if weights is not None else None,
+        "rows_by_source": frame.source.value_counts().to_dict() if "source" in frame else {},
         "partition_rows": {
             "train": int(len(train)),
             "validation": int(len(validation)),
@@ -213,7 +217,7 @@ def main() -> None:
             "binarizer": binarizer,
             "temperature": temperature,
             "classes": classes.tolist(),
-            "model_version": "sasthosetu-condition-ranker-v1.0",
+            "model_version": "sasthosetu-condition-ranker-v2.0",
         },
         ART / "condition_ranker.joblib",
     )
