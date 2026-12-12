@@ -19,7 +19,7 @@ from app.ai.differential import is_underdetermined, recommended_specialty
 from app.ai.lexicon import SYMPTOMS
 from app.ai.extraction import extract
 from app.ai.llm_extraction import extract_with_llm
-from app.ai.follow_up import apply_interview_answers, interview_safety_flags
+from app.ai.follow_up import age_context_question, apply_interview_answers, interview_safety_flags
 from app.ai.guidance_sources import retrieve_guidance_sources
 from app.ai.ranking import discovery_tier
 from app.modules.symptom_checker.rules import (
@@ -232,6 +232,20 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
         if matched:
             candidates.append((SEVERITY_PRIORITY[rule["severity"]], len(matched), rule, matched))
 
+    age_question = age_context_question(found_set, age)
+    if age_question and request.answers.get(age_question.id) == "yes":
+        child = age < 5
+        age_rule = {
+            "code": "AGE_SPECIFIC_REVIEW",
+            "severity": "GP_VISIT",
+            "condition": "Reduced fluid intake or urine output" if child else "Respiratory symptoms need clinical review",
+            "condition_bn": "পান করা বা প্রস্রাব কমে গেছে" if child else "শ্বাসতন্ত্রের উপসর্গ চিকিৎসককে জানান",
+            "specialty": "Paediatrics" if child else "General Physician",
+            "advice": "Contact a clinician today and mention this change." if child else "Contact a clinician for an assessment and mention the condition you reported.",
+            "advice_bn": "আজই চিকিৎসকের সঙ্গে যোগাযোগ করে এই পরিবর্তনটি জানান।" if child else "চিকিৎসকের সঙ্গে যোগাযোগ করে আপনার বলা অবস্থার কথাও জানান।",
+        }
+        candidates.insert(0, (SEVERITY_PRIORITY["GP_VISIT"], len(found), age_rule, found))
+
     if candidates:
         _, _, rule, matched = max(candidates, key=lambda c: (c[0], c[1]))
         severity = rule["severity"]
@@ -248,14 +262,18 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
         nonspecific_fever_cough = rule["code"] == "RESPIRATORY_INFECTION" and found_set <= {
             "fever", "high_fever", "cough", "sore_throat", "runny_nose",
         }
-        thin = is_underdetermined(found) or nonspecific_fever_cough
+        age_review = rule["code"] == "AGE_SPECIFIC_REVIEW"
+        thin = is_underdetermined(found) or nonspecific_fever_cough or age_review
         top = _headline(conditions)
         use_differential = bool(top and top["likelihood"] >= 0.45 and not thin)
 
         condition_en = top["name_en"] if use_differential else rule["condition"]
         condition_bn = top["name_bn"] if use_differential else rule["condition_bn"]
 
-        referral = "General Physician" if nonspecific_fever_cough else recommended_specialty(conditions)
+        if age_review or nonspecific_fever_cough or not _needs_doctor(severity):
+            referral = rule["specialty"]
+        else:
+            referral = recommended_specialty(conditions)
         if not referral:
             referral = (
                 _specialty_for(found)
@@ -263,7 +281,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
                 else rule["specialty"]
             )
 
-        confidence = 55 if nonspecific_fever_cough else _confidence(rule, len(matched))
+        confidence = 55 if nonspecific_fever_cough or age_review else _confidence(rule, len(matched))
         band, low, notes = _uncertainty(confidence, len(matched), thin)
         return TriageResponse(
             triage_level=TriageLevel(severity),
@@ -278,7 +296,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
             matched_symptoms=[_readable(s) for s in found],
             reported_absent_symptoms=absent,
             safety_flags=[],
-            differential=[] if nonspecific_fever_cough else conditions,
+            differential=[] if nonspecific_fever_cough or age_review else conditions,
             advice=rule["advice"],
             advice_bn=rule["advice_bn"],
             disclaimer=CLINICAL_DISCLAIMER,

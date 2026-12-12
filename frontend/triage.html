@@ -29,7 +29,7 @@
         <h2 id="formHeading" class="sr-only">Symptom entry</h2>
 
         <form id="triageForm" novalidate>
-          <div id="imagingFields" hidden>
+          <template id="imagingFields">
             <div class="field">
               <label for="imageKind" class="label" data-i18n="imaging.category">ছবির ধরন</label>
               <select id="imageKind" class="select" required>
@@ -40,7 +40,7 @@
                 <option value="oral" data-i18n="oral.title">মুখের পরীক্ষা</option>
               </select>
             </div>
-            <div class="field" id="imageFileField" hidden>
+            <div class="field" id="imageFileField">
               <label for="imageUpload" class="label" data-i18n="skin.choose">ছবি বাছুন বা তুলুন</label>
               <input id="imageUpload" class="input" type="file" accept="image/jpeg,image/png,image/webp"
                 aria-describedby="imageTip imageAvailability imageError">
@@ -50,7 +50,7 @@
             </div>
             <p id="imageAvailability" class="hint" role="status" hidden></p>
             <p id="imageError" class="error-text" role="alert" hidden></p>
-          </div>
+          </template>
           <div class="field">
             <label class="label" for="symptoms" data-i18n="triage.symptomsLabel">আপনার উপসর্গ</label>
             <div class="row" style="align-items:flex-start">
@@ -62,13 +62,6 @@
               <button type="button" id="micBtn" class="mic-btn" aria-pressed="false"
                 data-i18n-label="triage.speak" aria-label="কথা বলে বলুন" hidden>🎤</button>
             </div>
-            <label id="speechLanguageField" class="field" hidden>
-              <span id="speechLanguageLabel" class="label"></span>
-              <select id="speechLanguage" class="select">
-                <option value="bn-BD">বাংলা</option>
-                <option value="en-US">English</option>
-              </select>
-            </label>
             <p id="voiceStatus" class="hint" role="status"></p>
             <p id="symptomHint" class="hint" data-i18n="triage.subtitle">
               আপনার সমস্যা বাংলায় লিখুন বা বলুন
@@ -118,6 +111,7 @@
 <script type="module">
 import { i18n } from './assets/js/i18n.js';
 import { API_BASE, api, session } from './assets/js/api.js';
+import { locateForSearch, telephoneLink } from './assets/js/local-search.js';
 import { setupVoiceInput } from './assets/js/voice-input.js';
 import { registerServiceWorker } from './assets/js/page.js';
 import {
@@ -130,6 +124,9 @@ const imageParam = new URLSearchParams(location.search).get('image');
 const imageKinds = ['skin', 'xray', 'eye', 'oral'];
 let imageKind = imageKinds.includes(imageParam) ? imageParam : '';
 const hasImageContext = imageParam === '1' || Boolean(imageKind);
+const imagingFields = document.getElementById('imagingFields');
+if (hasImageContext) imagingFields.replaceWith(imagingFields.content);
+else imagingFields.remove();
 renderChrome({ active: hasImageContext ? 'triage.html?image=1' : 'triage.html' });
 registerServiceWorker();
 if (!requireAuth()) throw new Error('unauthenticated');
@@ -202,7 +199,6 @@ function renderImageLabels() {
 }
 
 async function updateImageCategory() {
-  document.getElementById('imageFileField').hidden = !imageKind;
   imageModelStatus = undefined;
   renderImageLabels();
   if (!imageKind) return;
@@ -224,6 +220,15 @@ function updateImagePreview(file) {
   if (file) imagePreview.src = URL.createObjectURL(file);
 }
 
+function validateImageSize(file) {
+  const maxMegabytes = imageKind === 'skin' ? 12 : 16;
+  if (!(file?.size > maxMegabytes * 1024 * 1024)) return true;
+  imageUpload.value = '';
+  updateImagePreview();
+  showImageError(i18n.t(imageKind === 'skin' ? 'skin.tooBig' : 'imaging.tooBig'), imageUpload);
+  return false;
+}
+
 if (hasImageContext) {
   const switchLink = document.getElementById('screeningModeLink');
   switchLink.href = 'triage.html';
@@ -234,28 +239,20 @@ if (hasImageContext) {
   document.getElementById('symptomHint').dataset.i18n = 'imaging.messageHint';
   submitBtn.dataset.i18n = 'imaging.start';
   symptomsEl.required = false;
-  document.getElementById('imagingFields').hidden = false;
   imageCategory.value = imageKind;
   imageCategory.addEventListener('change', () => {
     imageKind = imageCategory.value;
     const url = new URL(location.href);
     url.searchParams.set('image', imageKind || '1');
     history.replaceState(null, '', url);
-    imageUpload.value = '';
-    updateImagePreview();
     resetImageInterview();
+    validateImageSize(imageUpload.files[0]);
     updateImageCategory();
   });
   imageUpload.addEventListener('change', () => {
     resetImageInterview();
     const file = imageUpload.files[0];
-    const maxMegabytes = imageKind === 'skin' ? 12 : 16;
-    if (file?.size > maxMegabytes * 1024 * 1024) {
-      imageUpload.value = '';
-      updateImagePreview();
-      showImageError(i18n.t(imageKind === 'skin' ? 'skin.tooBig' : 'imaging.tooBig'), imageUpload);
-      return;
-    }
+    if (!validateImageSize(file)) return;
     updateImagePreview(file);
   });
   window.addEventListener('languagechange', renderImageLabels);
@@ -341,6 +338,55 @@ setupVoiceInput({
   },
 });
 
+function showNearbyDoctor(section, specialty, urgent) {
+  const button = section.querySelector('button');
+  const status = section.querySelector('[role="status"]');
+  const listing = section.querySelector('[data-doctor]');
+  const bn = i18n.lang === 'bn';
+
+  async function searchNearby() {
+    button.disabled = true;
+    try {
+      const location = await locateForSearch(status);
+      if (!location || !section.isConnected) return;
+      const { latitude, longitude } = location;
+      const query = new URLSearchParams({ specialty, latitude, longitude, urgent, radius_km: 25, limit: 1 });
+      const data = await api.get(`/recommendations/doctors?${query}`);
+      if (!section.isConnected) return;
+      const doctor = data.results.find((item) => Number.isFinite(item.distance_km));
+      if (!doctor) {
+        listing.replaceChildren();
+        status.textContent = bn
+          ? '২৫ কিলোমিটারের মধ্যে এই বিভাগের প্রকাশিত ডাক্তার পাওয়া যায়নি।'
+          : 'No listed doctor in this specialty was found within 25 km.';
+        return;
+      }
+      const phone = telephoneLink(doctor.hospital_phone);
+      const profile = doctor.doctor_id
+        ? `doctor-profile.html?id=${encodeURIComponent(doctor.doctor_id)}`
+        : /^https:\/\/[^\s]+$/i.test(doctor.source_url || '') ? doctor.source_url : '';
+      listing.innerHTML = `<p>${bn ? 'আপনি চাইলে কাছাকাছি এই চিকিৎসকের শরণাপন্ন হতে পারেন।'
+        : 'You can consult this doctor near you if you wish.'}</p>
+        <strong>${escapeHtml(doctor.name)}</strong>
+        <p class="muted">${escapeHtml([doctor.specialization, doctor.hospital_name, `${doctor.distance_km} km`].filter(Boolean).join(' · '))}</p>
+        <div class="row">
+          ${profile ? `<a class="btn btn-sm btn-secondary" href="${escapeHtml(profile)}" rel="noopener noreferrer">${bn ? 'চিকিৎসকের তথ্য' : 'Doctor details'}</a>` : ''}
+          ${phone ? `<a class="btn btn-sm btn-secondary" href="${phone}">${bn ? 'হাসপাতালে ফোন' : 'Call hospital'}</a>` : ''}
+        </div>`;
+      status.textContent = '';
+    } catch {
+      status.textContent = bn ? 'কাছের ডাক্তার খোঁজা যায়নি। আবার চেষ্টা করুন।' : 'Nearby doctor search is unavailable. Try again.';
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  button.addEventListener('click', searchNearby);
+  navigator.permissions?.query({ name: 'geolocation' }).then(({ state }) => {
+    if (state === 'granted' && section.isConnected && !button.disabled) searchNearby();
+  }).catch(() => {});
+}
+
 function renderResult(data) {
   const level = severityNumber(data.triage_level, data.severity_level);
   const condition = i18n.pick(data.possible_condition, data.possible_condition_bn);
@@ -389,14 +435,15 @@ function renderResult(data) {
     urgent: level >= 4 ? 'true' : 'false',
   });
   const selfCareNote = i18n.pick(data.self_care_note, data.self_care_note_bn);
-  const doctorAction = data.needs_doctor === false && selfCareNote
+  const selfCare = data.needs_doctor === false && level <= 2;
+  const doctorAction = selfCare && selfCareNote
     ? `<div class="alert alert-success mt-4">
          <div><strong>${escapeHtml(i18n.t('triage.noDoctorNeeded'))}</strong></div>
          <div class="mt-2">${escapeHtml(selfCareNote)}</div>
        </div>
        <a class="btn btn-secondary btn-block mt-4" href="recommend.html?${recQuery}">
          ${escapeHtml(i18n.t('triage.seeDoctorAnyway'))}</a>`
-    : `<a class="btn ${level === 5 ? 'btn-secondary' : ''} btn-block mt-4"
+    : level === 5 ? '' : `<a class="btn btn-secondary btn-block mt-4"
          href="recommend.html?${recQuery}">
          ${escapeHtml(i18n.t('rec.title'))}</a>`;
 
@@ -406,7 +453,7 @@ function renderResult(data) {
         ${escapeHtml(absent.join(', '))}</p>`
     : '';
 
-  const differential = (data.differential || []).length
+  const differential = !selfCare && (data.differential || []).length
     ? `<div class="card mt-4">
          <div class="row-between">
            <h3 class="mb-0">${escapeHtml(data.is_underdetermined
@@ -465,7 +512,7 @@ function renderResult(data) {
 
   const graph = data.care_pathway_graph;
   const graphNodes = (graph?.nodes || []).map((node) => escapeHtml(node.label || node.id)).join(' → ');
-  const graphCard = graphNodes
+  const graphCard = !selfCare && graphNodes
     ? `<div class="card mt-4">
          <h3 class="mb-0">${i18n.lang === 'bn' ? 'AI নিরাপত্তা পথ' : 'AI safety pathway'}</h3>
          <p class="small mt-2">${graphNodes}</p>
@@ -474,9 +521,9 @@ function renderResult(data) {
     : '';
 
   resultEl.innerHTML = `
-    <div class="card severity-banner severity-${level}">
+    <div class="card severity-banner severity-${selfCare ? 1 : level}">
       <div class="row-between">
-        ${severityChip(level)}
+        ${severityChip(selfCare ? 1 : level)}
       </div>
       <h3 class="mt-4">${escapeHtml(condition || '')}</h3>
       <p>${escapeHtml(advice || '')}</p>
@@ -498,8 +545,17 @@ function renderResult(data) {
       ${emergencyAction}
       ${doctorAction}
       <p class="hint mt-4">${escapeHtml(disclaimer || i18n.t('disclaimer'))}</p>
-    </div>`;
+    </div>
+    ${level < 5 && data.recommended_specialty ? `<section class="card mt-4" id="nearbyDoctor">
+      <h3>${banglaUI ? 'কাছাকাছি চিকিৎসক' : 'Doctor near you'}</h3>
+      <div data-doctor></div>
+      <p class="hint" role="status"></p>
+      <button class="btn btn-secondary mt-2" type="button">
+        ${banglaUI ? 'আমার অবস্থান দিয়ে খুঁজুন' : 'Use my location'}</button>
+    </section>` : ''}`;
 
+  const nearbyDoctor = resultEl.querySelector('#nearbyDoctor');
+  if (nearbyDoctor) showNearbyDoctor(nearbyDoctor, data.recommended_specialty, level >= 4);
   resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
@@ -632,7 +688,7 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   if (submitting || activeInterview) return;
   const text = symptomsEl.value.trim();
-  const file = imageUpload.files[0];
+  const file = imageUpload?.files[0];
 
   errorEl.classList.add('hidden');
   symptomsEl.removeAttribute('aria-invalid');
@@ -673,7 +729,7 @@ async function submitInterview() {
   const { body, text, file, age, kind, modality } = activeInterview;
   submitting = true;
   form.inert = true;
-  imageCategory.disabled = imageUpload.disabled = true;
+  if (hasImageContext) imageCategory.disabled = imageUpload.disabled = true;
   setBusy(submitBtn, true, i18n.t('triage.analyzing'));
   imageResult.replaceChildren();
   resultEl.innerHTML = `<div class="card"><div class="skeleton" style="height:80px"></div></div>`;
@@ -737,7 +793,7 @@ async function submitInterview() {
     }
   } finally {
     submitting = false;
-    imageCategory.disabled = imageUpload.disabled = false;
+    if (hasImageContext) imageCategory.disabled = imageUpload.disabled = false;
     setBusy(submitBtn, false);
   }
 }

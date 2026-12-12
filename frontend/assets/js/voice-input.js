@@ -4,7 +4,6 @@ import { i18n } from './i18n.js';
 export function setupVoiceInput({ onTranscript }) {
   const bn = i18n.lang === 'bn';
   const mic = document.getElementById('micBtn');
-  const language = document.getElementById('speechLanguage');
   const status = document.getElementById('voiceStatus');
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const canRecord = Boolean(window.MediaRecorder && navigator.mediaDevices?.getUserMedia);
@@ -127,9 +126,6 @@ export function setupVoiceInput({ onTranscript }) {
   }
 
   if (recognition) {
-    language.value = bn ? 'bn-BD' : 'en-US';
-    document.getElementById('speechLanguageField').hidden = false;
-    document.getElementById('speechLanguageLabel').textContent = bn ? 'কথা বলার ভাষা' : 'Spoken language';
     mic.hidden = false;
   }
 
@@ -144,7 +140,7 @@ export function setupVoiceInput({ onTranscript }) {
       return;
     }
     try {
-      recognition.lang = language.value;
+      recognition.lang = i18n.lang === 'bn' ? 'bn-BD' : 'en-US';
       recognition.start();
       setListening(true);
       status.textContent = i18n.t('triage.listening');

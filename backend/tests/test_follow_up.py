@@ -161,6 +161,35 @@ def test_pain_follow_up_uses_location_and_escalates_confirmed_sudden_severe_onse
     assert next_questions("তীব্র মাথাব্যথা")["status"] == "follow_up"
 
 
+def test_age_and_symptom_context_change_the_next_question():
+    breathing = {"symptom:shortness_of_breath": "no"}
+    presentation = "জ্বর ও কাশি"
+    for age, question in ((3, "child_fever_intake"), (29, "duration"),
+                          (72, "older_respiratory_context")):
+        response = next_questions(presentation, age_years=age, answers=breathing)
+        assert [item["id"] for item in response["questions"]] == [question]
+    for modality, context in (("text", None), ("voice", None), ("image", "skin")):
+        response = next_questions("পাতলা পায়খানা", age_years=4, modality=modality, image_kind=context,
+                                  answers={"symptom:bloody_stool": "no"})
+        assert response["questions"][0]["id"] == "child_gut_intake"
+
+
+def test_confirmed_age_specific_concern_requires_clinical_review():
+    from app.modules.symptom_checker.service import triage_symptoms
+    from app.schemas.triage import TriageRequest
+
+    result = triage_symptoms(TriageRequest(
+        symptoms="cough", age_years=72,
+        answers={"symptom:shortness_of_breath": "no", "older_respiratory_context": "yes"},
+    ))
+    assert result.needs_doctor and result.recommended_specialty == "General Physician"
+    child = triage_symptoms(TriageRequest(
+        symptoms="diarrhea", age_years=4, answers={"child_gut_intake": "yes"},
+    ))
+    assert child.needs_doctor and child.recommended_specialty == "Paediatrics"
+    assert not child.safety_flags
+
+
 def test_later_relevant_information_can_trigger_one_more_question():
     result = next_questions("fever", answers={"duration": "3 days"})
     assert [q["id"] for q in result["questions"]] == ["dengue_warning_abdomen"]
