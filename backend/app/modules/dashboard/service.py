@@ -1,4 +1,4 @@
-﻿from sqlalchemy import case, func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models.appointment import Appointment

@@ -28,6 +28,8 @@ API_CLIENT = FRONTEND / "assets" / "js" / "api.js"
 # Served only by the worker itself when a navigation fails, so it is never
 # requested by name and does not belong in the navigable page list.
 NOT_NAVIGABLE = {"offline.html"}
+# The published document and its editor require passing an online gate.
+ONLINE_ONLY = {"docs.html", "docs-admin.html"}
 
 
 def shell_assets() -> set[str]:
@@ -44,7 +46,7 @@ class ServiceWorkerTests(unittest.TestCase):
         cached = shell_assets()
         pages = {
             path.name for path in FRONTEND.glob("*.html")
-        } - NOT_NAVIGABLE
+        } - NOT_NAVIGABLE - ONLINE_ONLY
 
         missing = sorted(pages - cached)
         self.assertEqual(
@@ -53,6 +55,7 @@ class ServiceWorkerTests(unittest.TestCase):
             f"will not open without a connection: {missing}. Add them to "
             "SHELL_ASSETS in frontend/service-worker.js and raise VERSION.",
         )
+        self.assertFalse(cached & ONLINE_ONLY)
 
     def test_the_shell_list_has_no_pages_that_no_longer_exist(self):
         cached = shell_assets()

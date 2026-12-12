@@ -146,6 +146,21 @@ def test_cough_without_fever_checks_for_breathlessness_first():
     assert [question["id"] for question in result["questions"]] == ["duration"]
 
 
+def test_pain_follow_up_uses_location_and_escalates_confirmed_sudden_severe_onset():
+    for note, key, flag in (
+        ("মাথা ব্যথা", "headache_rapid_onset", "sudden_severe_headache"),
+        ("পেট ব্যথা", "sudden_severe_abdominal_pain", "sudden_severe_abdominal_pain"),
+    ):
+        assert next_questions(note)["questions"][0]["id"] == key
+        response = next_questions(note, answers={key: "yes"})
+        assert response["status"] == "emergency"
+        assert flag in response["safety_flags"]
+        assert not response["questions"]
+        remaining = next_questions(note, answers={key: "no"})["questions"]
+        assert not any(question["id"] == key for question in remaining)
+    assert next_questions("তীব্র মাথাব্যথা")["status"] == "follow_up"
+
+
 def test_later_relevant_information_can_trigger_one_more_question():
     result = next_questions("fever", answers={"duration": "3 days"})
     assert [q["id"] for q in result["questions"]] == ["dengue_warning_abdomen"]

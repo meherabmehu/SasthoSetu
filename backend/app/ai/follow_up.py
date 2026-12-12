@@ -82,6 +82,12 @@ def interview_safety_flags(result, answers, age=None, temperature_c=None):
     if answers.get("dengue_warning_abdomen") == "yes":
         flags.append({"flag": "reported_warning_sign", "en": "Reported warning sign requiring urgent assessment",
                       "bn": "জরুরি মূল্যায়ন দরকার এমন সতর্কসংকেত জানানো হয়েছে"})
+    if answers.get("headache_rapid_onset") == "yes":
+        flags.append({"flag": "sudden_severe_headache", "en": "Sudden, very severe headache",
+                      "bn": "হঠাৎ শুরু হওয়া খুব তীব্র মাথাব্যথা"})
+    if answers.get("sudden_severe_abdominal_pain") == "yes":
+        flags.append({"flag": "sudden_severe_abdominal_pain", "en": "Sudden severe abdominal pain",
+                      "bn": "হঠাৎ শুরু হওয়া তীব্র পেটব্যথা"})
     return flags
 
 
@@ -127,6 +133,20 @@ _BREATHING = Question(
     options=YES_NO,
     priority=130,
 )
+_HEADACHE_ONSET = Question(
+    "headache_rapid_onset",
+    "Did the headache start suddenly and become very severe within a few minutes?",
+    "মাথাব্যথা কি হঠাৎ শুরু হয়ে কয়েক মিনিটের মধ্যে খুব তীব্র হয়েছে?",
+    options=YES_NO,
+    priority=126,
+)
+_ABDOMINAL_ONSET = Question(
+    "sudden_severe_abdominal_pain",
+    "Did the abdominal pain start suddenly and feel severe?",
+    "পেটব্যথা কি হঠাৎ শুরু হয়েছে এবং খুব তীব্র?",
+    options=YES_NO,
+    priority=116,
+)
 _FEVER = {"fever", "high_fever"}
 _FEVER_CONTEXT = {"body_ache", "eye_pain", "rash", "skin_rash", "abdominal_pain", "vomiting"}
 _COMMON_COLD = {"fever", "cough", "runny_nose", "sore_throat"}
@@ -142,7 +162,10 @@ _GUT_CHECKS = {
     ),
 }
 _CURATED_SYMPTOM_QUESTIONS = (_BREATHING, *_GUT_CHECKS.values())
-_FEVER_WARNING_QUESTIONS = {"symptom:blood_vomiting", "symptom:bloody_stool"}
+_FEVER_WARNING_QUESTIONS = {
+    "symptom:blood_vomiting", "symptom:bloody_stool", "sudden_severe_abdominal_pain",
+}
+_CHOICE_IDS = {"dengue_warning_abdomen", _ABDOMINAL_ONSET.id, _HEADACHE_ONSET.id}
 
 
 def _already_answered(answer: Any) -> bool:
@@ -264,6 +287,12 @@ def _presentation_questions(extracted: ExtractionResult, image_kind: str | None)
     # remote respiratory assessment, including when fever is absent.
     if symptoms & {"chest_pain", "cough"}:
         questions.append(_BREATHING)
+    # NICE CG150 §1.1.1 and the NHS stomach ache guide cover sudden
+    # onset as a warning sign for these distinct presentations.
+    if symptoms & {"headache", "sudden_severe_headache"}:
+        questions.append(_HEADACHE_ONSET)
+    if "abdominal_pain" in symptoms:
+        questions.append(_ABDOMINAL_ONSET)
     if symptoms & _FEVER and (
         symptoms & (_FEVER_CONTEXT | {"high_fever"})
         or ("cough" not in symptoms and (extracted.duration_days or 0) >= 3)
@@ -326,7 +355,7 @@ def next_questions(
         if isinstance(value, str) and value.strip()
     }
     for key in tuple(answers):
-        if (key.startswith("symptom:") or key == "dengue_warning_abdomen") and answers[key] not in {
+        if (key.startswith("symptom:") or key in _CHOICE_IDS) and answers[key] not in {
             "yes", "no", "unknown",
         }:
             del answers[key]

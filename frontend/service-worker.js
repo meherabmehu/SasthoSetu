@@ -96,8 +96,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (url.origin === self.location.origin && ['/docs', '/docs.html'].includes(url.pathname)) {
-    return; // Scheduled documentation must always use the server's publication decision.
+  if (url.origin === self.location.origin && ['/docs', '/docs.html', '/docs-admin.html'].includes(url.pathname)) {
+    return; // Documentation publication and editing require an online check.
   }
 
   if (isApiRequest(url)) {
