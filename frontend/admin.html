@@ -102,18 +102,14 @@ function metric(value, text, accent) {
 async function loadMetrics() {
   const host = document.getElementById('metrics');
   try {
-    const [stats, hospitals] = await Promise.all([
-      api.get('/dashboard/stats').catch(() => null),
-      api.get('/hospitals?limit=200', { cache: true }).catch(() => null),
-    ]);
-
-    const beds = (hospitals?.items || []).reduce((sum, h) => sum + (h.available_beds || 0), 0);
-    const total = (hospitals?.items || []).reduce((sum, h) => sum + (h.total_beds || 0), 0);
+    const stats = await api.get('/dashboard/stats');
+    const beds = stats.available_beds ?? '—';
+    const total = stats.total_beds ?? '—';
 
     host.innerHTML =
       metric(stats?.total_users ?? '—', BN ? 'মোট ব্যবহারকারী' : 'Users') +
       metric(stats?.total_doctors ?? '—', BN ? 'ডাক্তার' : 'Doctors') +
-      metric(hospitals?.total ?? '—', BN ? 'হাসপাতাল' : 'Hospitals') +
+      metric(stats.total_hospitals ?? '—', BN ? 'হাসপাতাল' : 'Hospitals') +
       metric(`${beds} / ${total}`, BN ? 'খালি শয্যা' : 'Beds free') +
       metric(stats?.total_triage_sessions ?? '—', BN ? 'উপসর্গ পরীক্ষা' : 'Triage checks') +
       metric(stats?.emergency_triage_sessions ?? '—',

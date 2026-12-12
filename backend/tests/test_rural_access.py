@@ -261,6 +261,10 @@ class ChwBatchTests(RuralTestCase):
         self.assertEqual("question", pending["client_reference"])
         visit["answers"] = {pending["question"]["id"]: "no"}
         response = self.client.post(endpoint, json={"assessments": [visit]}, headers=headers)
+        duration = response.json()["pending_follow_up"][0]["question"]
+        self.assertEqual("duration", duration["id"])
+        visit["answers"]["duration"] = "২ দিন"
+        response = self.client.post(endpoint, json={"assessments": [visit]}, headers=headers)
         self.assertEqual(1, response.json()["accepted"])
         self.assertEqual([], response.json()["pending_follow_up"])
 

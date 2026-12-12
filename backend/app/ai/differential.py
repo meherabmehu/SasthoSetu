@@ -102,6 +102,7 @@ def _score_condition(
     symptoms: set[str],
     duration_days: Optional[int],
     month: Optional[int],
+    absent: set[str],
 ) -> Optional[dict]:
     required = entry.get("required") or []
     if required and not any(name in symptoms for name in required):
@@ -122,7 +123,10 @@ def _score_condition(
 
     excluding = entry.get("excluding") or []
     contradictions = [name for name in excluding if name in symptoms]
-    penalty = 0.55 ** len(contradictions)
+    # An explicit denial is evidence. Missing answers are simply unknown,
+    # and a denied supporting symptom never rules out a condition by itself.
+    denied_weight = sum(weight for name, weight in supporting.items() if name in absent)
+    penalty = (0.55 ** len(contradictions)) * (1 - 0.65 * denied_weight / total_weight)
 
     score = (
         raw
@@ -147,17 +151,20 @@ def differential(
     duration_days: Optional[int] = None,
     age: Optional[int] = None,
     now: Optional[datetime] = None,
+    *,
+    negated_symptoms: list[str] | None = None,
 ) -> list[dict]:
     """Rank plausible conditions for a set of extracted symptoms."""
     if not symptoms:
         return []
 
     symptom_set = set(symptoms)
+    absent = set(negated_symptoms or ()) - symptom_set
     month = (now or datetime.now(timezone.utc)).month
 
     scored = []
     for key, entry in CONDITIONS.items():
-        result = _score_condition(key, entry, symptom_set, duration_days, month)
+        result = _score_condition(key, entry, symptom_set, duration_days, month, absent)
         if result:
             scored.append(result)
 
@@ -230,6 +237,8 @@ def differential_with_provenance(
     duration_days: Optional[int] = None,
     age: Optional[int] = None,
     now: Optional[datetime] = None,
+    *,
+    negated_symptoms: list[str] | None = None,
 ) -> tuple[list[dict], dict]:
     """The differential, with the learned ranker's contribution described.
 
@@ -242,7 +251,7 @@ def differential_with_provenance(
     The second element of the returned pair says what the learned layer did,
     so a clinician can tell a rule-derived ranking from a model-assisted one.
     """
-    candidates = differential(symptoms, duration_days, age, now)
+    candidates = differential(symptoms, duration_days, age, now, negated_symptoms=negated_symptoms)
     if not candidates:
         return candidates, {"model_used": False}
 

@@ -131,10 +131,11 @@ def list_hospitals_service(
     total = query.count()
     hospitals = query.order_by(Hospital.name).offset(offset).limit(limit).all()
 
-    items = []
-    for hospital in hospitals:
-        wards = db.query(Ward).filter(Ward.hospital_id == hospital.id).all()
-        items.append(_hospital_payload(hospital, wards))
+    wards_by_hospital = {}
+    if hospitals:
+        for ward in db.query(Ward).filter(Ward.hospital_id.in_([h.id for h in hospitals])).all():
+            wards_by_hospital.setdefault(ward.hospital_id, []).append(ward)
+    items = [_hospital_payload(hospital, wards_by_hospital.get(hospital.id, [])) for hospital in hospitals]
 
     return {"total": total, "limit": limit, "offset": offset, "items": items}
 

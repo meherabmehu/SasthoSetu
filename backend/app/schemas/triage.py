@@ -87,6 +87,7 @@ class TriageResponse(BaseModel):
     uncertainty_note_bn: str = ""
     low_confidence: bool = False
     matched_symptoms: list[str]
+    reported_absent_symptoms: list[str] = Field(default_factory=list)
     safety_flags: list[str]
     # Ranked possible conditions. Always a list of possibilities, never a
     # single asserted diagnosis.

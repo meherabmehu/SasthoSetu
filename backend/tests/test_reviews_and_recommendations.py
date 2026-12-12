@@ -433,6 +433,23 @@ class RecommendationTests(ReviewTestCase):
 
 
 class ConditionIdentificationTests(ReviewTestCase):
+    def test_web_interview_requires_answers_and_explains_denied_breathlessness(self):
+        _, headers = self._patient()
+        url = "/api/v1/triage/sessions?interview=text"
+        body = {"symptoms": "জ্বর আর কাশি", "answers": {"symptom:shortness_of_breath": "no"}}
+        pending = self.client.post(url, json=body, headers=headers)
+        self.assertEqual(pending.status_code, 409)
+        self.assertEqual(pending.json()["detail"]["question"]["id"], "duration")
+        body["answers"]["duration"] = "২ দিন"
+        response = self.client.post(url, json=body, headers=headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["reported_absent_symptoms"], ["shortness_of_breath"])
+        self.assertEqual(result["possible_condition"], "Fever and cough need assessment")
+        self.assertEqual(result["recommended_specialty"], "General Physician")
+        self.assertEqual(result["safety_flags"], [])
+        self.assertEqual(result["differential"], [])
+
     def test_triage_returns_a_ranked_differential(self):
         _, headers = self._patient()
         body = self.client.post(

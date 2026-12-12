@@ -64,6 +64,7 @@ def create_triage_session_service(
     engine: str = "rules",
     latitude: float | None = None,
     longitude: float | None = None,
+    reviewed_interview: bool = False,
 ):
     """Run triage and persist the assessment."""
     if engine == "ml":
@@ -96,7 +97,9 @@ def create_triage_session_service(
             "model_version": raw["model_version"],
         }
     else:
-        response = triage_symptoms(payload)
+        # The web assessment uses the same extraction as its interview, so
+        # undisclosed model-inferred symptoms cannot change the final result.
+        response = triage_symptoms(payload, use_llm=not reviewed_interview)
         result = response.model_dump()
         result["triage_level"] = response.triage_level.value
         result["severity_level"] = {

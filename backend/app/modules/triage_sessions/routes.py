@@ -1,9 +1,13 @@
+from typing import Literal
+
 from fastapi import APIRouter
 from fastapi import Depends
+from fastapi import HTTPException
 from fastapi import Query
 
 from sqlalchemy.orm import Session
 
+from app.ai.follow_up import next_questions
 from app.core.dependencies import get_db
 from app.core.security import get_current_user
 
@@ -27,6 +31,8 @@ def create_triage_session(
     engine: str = Query(default="rules", pattern="^(rules|ml)$"),
     latitude: float | None = Query(default=None, ge=-90, le=90),
     longitude: float | None = Query(default=None, ge=-180, le=180),
+    interview: Literal["text", "voice", "image"] | None = None,
+    image_kind: Literal["skin", "xray", "eye", "oral"] | None = None,
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -36,6 +42,16 @@ def create_triage_session(
     record a clinician can review. Someone in an emergency without an account
     is still served by the SMS and IVR channels, which stay open.
     """
+    if interview:
+        state = next_questions(
+            payload.symptoms, answers=payload.answers, age_years=payload.age_years,
+            temperature_c=payload.temperature_c, modality=interview, image_kind=image_kind,
+        )
+        if state["questions"]:
+            raise HTTPException(status_code=409, detail={
+                "message": "Answer the required follow-up question before requesting an assessment.",
+                "question": state["questions"][0],
+            })
     return create_triage_session_service(
         payload,
         current_user,
@@ -43,6 +59,7 @@ def create_triage_session(
         engine=engine,
         latitude=latitude,
         longitude=longitude,
+        reviewed_interview=interview is not None,
     )
 
 

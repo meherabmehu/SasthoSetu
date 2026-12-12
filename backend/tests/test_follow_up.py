@@ -15,7 +15,7 @@ def test_questions_change_after_answer_and_include_safety_gate():
     ids = {item["id"] for item in first["questions"]}
     assert ids == {"symptom:shortness_of_breath"}
     answered = next_questions("fever and chest pain", answers={"symptom:shortness_of_breath": "no"})
-    assert not answered["questions"]
+    assert [item["id"] for item in answered["questions"]] == ["duration"]
 
 
 def test_image_observations_use_same_question_engine():
@@ -98,18 +98,27 @@ def test_the_data_basis_lists_only_the_sources_that_contributed():
         assert "generated multilingual question corpus" not in result["data_basis"]
 
 
-def test_simple_fever_and_cough_ask_once_across_languages_and_modalities():
+def test_simple_fever_and_cough_check_breathing_then_missing_duration_across_modalities():
     for note, modality in (("fever and cough", "text"), ("জ্বর ও কাশি", "voice"),
                            ("jor ar kashi", "record"), ("three days of fever and cough", "form")):
         result = next_questions(note, modality=modality, limit=8)
         assert [q["id"] for q in result["questions"]] == ["symptom:shortness_of_breath"]
         for answer in ("no", "unknown"):
-            result = next_questions(note, modality=modality, answers={"symptom:shortness_of_breath": answer})
-            assert result["complete_enough_for_triage"]
+            answers = {"symptom:shortness_of_breath": answer}
+            result = next_questions(note, modality=modality, answers=answers)
+            if modality != "form":
+                assert [q["id"] for q in result["questions"]] == ["duration"]
+                invalid = next_questions(note, modality=modality, answers={**answers, "duration": "later"})
+                assert invalid["invalid_answer_id"] == "duration"
+            assert next_questions(note, modality=modality, answers={**answers, "duration": "2 days"})[
+                "complete_enough_for_triage"
+            ]
 
 
 def test_already_reported_breathing_information_is_not_asked_again():
-    assert not next_questions("fever and cough, no shortness of breath")["questions"]
+    assert [item["id"] for item in next_questions("fever and cough, no shortness of breath")["questions"]] == [
+        "duration"
+    ]
     result = next_questions("fever and cough, shortness of breath")
     assert not result["questions"]
     assert result["safety_flags"]
@@ -130,13 +139,14 @@ def test_independent_warning_checks_are_not_cut_off_after_two_answers():
         result = next_questions(note, answers=answers)
         assert [q["id"] for q in result["questions"]] == [expected]
         answers[expected] = "no"
-    assert next_questions(note, answers=answers)["complete_enough_for_triage"]
+    assert [q["id"] for q in next_questions(note, answers=answers)["questions"]] == ["duration"]
+    assert next_questions(note, answers={**answers, "duration": "unknown"})["complete_enough_for_triage"]
 
 
 def test_fever_warning_answer_prevents_repeating_the_bleeding_checks():
     note = "high fever, vomiting and diarrhea"
     assert next_questions(note)["questions"][0]["id"] == "dengue_warning_abdomen"
-    result = next_questions(note, answers={"dengue_warning_abdomen": "no"})
+    result = next_questions(note, answers={"dengue_warning_abdomen": "no", "duration": "2 days"})
     assert result["complete_enough_for_triage"]
 
 
@@ -162,12 +172,13 @@ def test_other_common_presentations_do_not_share_the_fever_interview():
     ):
         result = next_questions(note, limit=8)
         assert [q["id"] for q in result["questions"]] == [expected]
-        assert not next_questions(note, answers={expected: "unknown"})["questions"]
+        follow_up = next_questions(note, answers={expected: "unknown"})["questions"]
+        assert [q["id"] for q in follow_up] == ["duration"]
 
 
 def test_known_patterns_can_finish_with_no_question():
-    assert not next_questions("anxiety and insomnia")["questions"]
-    assert not next_questions("diarrhea, no blood in stool")["questions"]
+    assert not next_questions("anxiety and insomnia for 2 days")["questions"]
+    assert not next_questions("diarrhea for 2 days, no blood in stool")["questions"]
 
 
 def test_unrecognized_text_has_one_clarification_then_a_clear_outcome():

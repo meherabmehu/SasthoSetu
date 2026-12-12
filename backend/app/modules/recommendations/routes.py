@@ -34,6 +34,8 @@ def recommend_doctors(
     hospital_name: str | None = Query(default=None, max_length=150),
     offset: int = Query(default=0, ge=0, le=10000),
     limit: int = Query(default=10, ge=1, le=50),
+    hospital_offset: int = Query(default=0, ge=0, le=20000),
+    hospital_limit: int = Query(default=8, ge=1, le=50),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
@@ -57,4 +59,6 @@ def recommend_doctors(
         doctor_name=doctor_name,
         hospital_name=hospital_name,
         offset=offset,
+        hospital_offset=hospital_offset,
+        hospital_limit=hospital_limit,
     )

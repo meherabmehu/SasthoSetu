@@ -69,12 +69,7 @@
                 <option value="en-US">English</option>
               </select>
             </label>
-            <div class="field">
-              <label for="voiceUpload" class="label" id="voiceUploadLabel">অডিও ফাইল</label>
-              <input id="voiceUpload" type="file" accept="audio/*,.wav" class="input">
-              <button id="transcribeBtn" class="btn btn-secondary mt-2" type="button">লেখায় রূপান্তর করুন</button>
-              <p id="voiceUploadStatus" class="hint" role="status"></p>
-            </div>
+            <p id="voiceStatus" class="hint" role="status"></p>
             <p id="symptomHint" class="hint" data-i18n="triage.subtitle">
               আপনার সমস্যা বাংলায় লিখুন বা বলুন
             </p>
@@ -123,6 +118,7 @@
 <script type="module">
 import { i18n } from './assets/js/i18n.js';
 import { API_BASE, api, session } from './assets/js/api.js';
+import { setupVoiceInput } from './assets/js/voice-input.js';
 import {
   renderChrome, renderFooter, toast, escapeHtml, severityChip,
   severityNumber, setBusy, formatDateTime, emptyState,
@@ -160,57 +156,11 @@ const resultEl = document.getElementById('result');
 const errorEl = document.getElementById('symptomError');
 const form = document.getElementById('triageForm');
 const submitBtn = document.getElementById('submitBtn');
-const audioFile = document.getElementById('voiceUpload');
-const transcribeBtn = document.getElementById('transcribeBtn');
-const voiceStatus = document.getElementById('voiceUploadStatus');
 const banglaUI = i18n.lang === 'bn';
-document.getElementById('voiceUploadLabel').textContent = banglaUI ? 'অডিও ফাইল' : 'Audio recording';
-transcribeBtn.textContent = banglaUI ? 'লেখায় রূপান্তর করুন' : 'Transcribe recording';
-transcribeBtn.addEventListener('click', async () => {
-  const file = audioFile.files[0];
-  if (!file || file.size > 12 * 1024 * 1024) {
-    voiceStatus.textContent = banglaUI ? '১২ এমবির মধ্যে একটি অডিও ফাইল বাছুন।'
-      : 'Choose an audio file of up to 12 MB.';
-    return;
-  }
-  const body = new FormData();
-  body.append('audio', file);
-  transcribeBtn.disabled = true;
-  voiceStatus.textContent = banglaUI ? 'অডিও থেকে লেখা হচ্ছে…' : 'Transcribing…';
-  try {
-    const response = await fetch(`${API_BASE}/ai/voice/transcribe`, {
-      method: 'POST', body, headers: { Authorization: `Bearer ${session.token}` },
-    });
-    const data = await response.json();
-    if (!response.ok || typeof data.transcript !== 'string' || !data.transcript.trim()) {
-      throw new Error('transcript unavailable');
-    }
-    const note = [symptomsEl.value.trim(), data.transcript.trim()].filter(Boolean).join(', ');
-    if (note.length > symptomsEl.maxLength) {
-      voiceStatus.textContent = banglaUI ? 'আগের লেখা ছোট করে আবার চেষ্টা করুন।'
-        : 'Shorten the existing description and try again.';
-      return;
-    }
-    symptomsEl.value = note;
-    if (!hasImageContext) inputModality = 'voice';
-    const recognized = !Array.isArray(data.symptoms_detected) || data.symptoms_detected.length > 0;
-    voiceStatus.textContent = recognized
-      ? (banglaUI ? 'লেখাটি দেখে ঠিক থাকলে পরীক্ষা করুন।' : 'Review the transcript, then check your symptoms.')
-      : (banglaUI ? 'লেখা থেকে কোনো উপসর্গ বোঝা যায়নি। পরীক্ষা করার আগে লেখাটি ঠিক করুন।'
-        : 'No symptoms were recognized. Correct the transcript before checking symptoms.');
-    symptomsEl.focus();
-  } catch {
-    voiceStatus.textContent = banglaUI ? 'অডিও থেকে লেখা যায়নি। উপসর্গ লিখে বা মাইক্রোফোনে বলে চেষ্টা করুন।'
-      : 'Could not transcribe the recording. Try typing your symptoms or using the microphone.';
-  } finally {
-    transcribeBtn.disabled = false;
-  }
-});
 let followUpAnswers = {};
 let pendingFollowUps = [];
 let inputModality = hasImageContext ? 'image' : 'text';
 let interviewKey = '';
-let finishInterview = false;
 let submitting = false;
 
 const imageCategory = document.getElementById('imageKind');
@@ -380,73 +330,16 @@ chipsEl.addEventListener('click', (event) => {
   chip.setAttribute('aria-pressed', String(selected.has(index)));
 });
 
-/* Voice input. Speech recognition is only offered when the browser actually
-   supports it, so the button never appears and then fails silently. */
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (SpeechRecognition) {
-  const micBtn = document.getElementById('micBtn');
-  const speechLanguage = document.getElementById('speechLanguage');
-  document.getElementById('speechLanguageField').hidden = false;
-  document.getElementById('speechLanguageLabel').textContent =
-    i18n.lang === 'bn' ? 'কথা বলার ভাষা' : 'Spoken language';
-  speechLanguage.value = i18n.lang === 'bn' ? 'bn-BD' : 'en-US';
-  micBtn.hidden = false;
-
-  const recognition = new SpeechRecognition();
-  recognition.interimResults = false;
-  recognition.continuous = false;
-
-  let listening = false;
-
-  micBtn.addEventListener('click', () => {
-    if (listening) {
-      recognition.stop();
-      return;
-    }
-    try {
-      recognition.lang = speechLanguage.value;
-      recognition.start();
-      listening = true;
-      micBtn.setAttribute('aria-pressed', 'true');
-      toast(i18n.t('triage.listening'));
-    } catch {
-      toast(i18n.t('status.error'), 'danger');
-    }
-  });
-
-  recognition.addEventListener('result', (event) => {
-    const transcript = Array.from(event.results)
-      .map((r) => r[0].transcript)
-      .join(' ');
-    const current = symptomsEl.value.trim();
-    symptomsEl.value = current ? `${current}, ${transcript}` : transcript;
+setupVoiceInput({
+  onTranscript(transcript) {
+    const note = [symptomsEl.value.trim(), transcript.trim()].filter(Boolean).join(', ');
+    if (note.length > symptomsEl.maxLength) return false;
+    symptomsEl.value = note;
     if (!hasImageContext) inputModality = 'voice';
-  });
-  recognition.addEventListener('end', () => {
-    listening = false;
-    micBtn.setAttribute('aria-pressed', 'false');
-  });
-  recognition.addEventListener('error', (event) => {
-    listening = false;
-    micBtn.setAttribute('aria-pressed', 'false');
-    // "Something went wrong" teaches nobody anything. The four failures a
-    // reader can actually act on are each named, because the difference
-    // between "allow the microphone" and "the connection dropped" decides
-    // what they do next.
-    const reason = event.error;
-    let key = 'status.error';
-    if (reason === 'not-allowed' || reason === 'service-not-allowed') {
-      key = 'triage.voiceMicDenied';
-    } else if (reason === 'network') {
-      key = 'triage.voiceNetwork';
-    } else if (reason === 'no-speech') {
-      key = 'triage.voiceNoSpeech';
-    } else if (reason === 'audio-capture') {
-      key = 'triage.voiceNoMic';
-    }
-    toast(i18n.t(key), 'danger');
-  });
-}
+    symptomsEl.focus();
+    return true;
+  },
+});
 
 function renderResult(data) {
   const level = severityNumber(data.triage_level, data.severity_level);
@@ -507,33 +400,29 @@ function renderResult(data) {
          href="recommend.html?${recQuery}">
          ${escapeHtml(i18n.t('rec.title'))}</a>`;
 
+  const absent = (data.reported_absent_symptoms || []).map(symptomLabel);
+  const answerSummary = absent.length
+    ? `<p class="small mt-2"><strong>${banglaUI ? 'আপনি যেগুলো নেই বলেছেন' : 'Symptoms you reported as absent'}</strong>
+        ${escapeHtml(absent.join(', '))}</p>`
+    : '';
+
   const differential = (data.differential || []).length
     ? `<div class="card mt-4">
          <div class="row-between">
            <h3 class="mb-0">${escapeHtml(data.is_underdetermined
              ? i18n.t('triage.commonCauses') : i18n.t('triage.differential'))}</h3>
-           <span class="tiny subtle">${escapeHtml(i18n.t('triage.likelihood'))}</span>
          </div>
          ${data.is_underdetermined
            ? `<p class="small muted mt-2">${escapeHtml(i18n.t('triage.thinEvidence'))}</p>`
            : ''}
          <div class="stack mt-4">
            ${data.differential.map((item) => {
-             const pct = Math.round((item.likelihood || 0) * 100);
              const name = i18n.pick(item.name_en, item.name_bn);
              const advice = i18n.pick(item.advice_en, item.advice_bn);
              const symptoms = (item.matched_symptoms || [])
                .map((s) => escapeHtml(symptomLabel(s))).join(', ');
              return `<div class="condition-row${item.is_red_flag ? ' condition-urgent' : ''}">
-               <div class="row-between">
-                 <strong>${escapeHtml(name)}</strong>
-                 <span class="bold nowrap">${pct}%</span>
-               </div>
-               <div class="progress" role="img"
-                 aria-label="${escapeHtml(name)} ${pct}%">
-                 <div class="progress-bar${item.is_red_flag ? ' progress-urgent' : ''}"
-                   style="width:${pct}%"></div>
-               </div>
+               <strong>${escapeHtml(name)}</strong>
                ${item.is_red_flag
                  ? `<div class="tiny bold" style="color:var(--danger);margin-top:.35rem">
                       ⚠ ${escapeHtml(i18n.t('triage.urgentCare'))}</div>`
@@ -588,8 +477,6 @@ function renderResult(data) {
     <div class="card severity-banner severity-${level}">
       <div class="row-between">
         ${severityChip(level)}
-        <span class="small muted">${escapeHtml(i18n.t('triage.confidence'))}:
-          ${Number(data.confidence || 0)}%</span>
       </div>
       <h3 class="mt-4">${escapeHtml(condition || '')}</h3>
       <p>${escapeHtml(advice || '')}</p>
@@ -602,6 +489,7 @@ function renderResult(data) {
 
     <div class="card mt-4">
       ${matched}
+      ${answerSummary}
       ${aiNote}
       <div class="field">
         <div class="label">${escapeHtml(i18n.t('triage.specialty'))}</div>
@@ -626,7 +514,8 @@ function renderFollowUps(payload) {
       if (['number', 'duration', 'free_text'].includes(q.kind)) {
         return `<label class="field"><span class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</span>
           <input class="input follow-up-answer" data-question="${escapeHtml(q.id)}"
-            type="text" maxlength="200" /></label>`;
+            type="text" maxlength="200" /></label>
+          ${q.kind === 'duration' ? `<p class="hint">${bn ? 'যেমন ২ দিন, ৩ ঘণ্টা। সময় মনে না থাকলে “জানি না” লিখুন।' : 'For example, 2 days or 3 hours. If you are unsure, type “not sure”.'}</p>` : ''}`;
       }
       const choices = options.length ? options : [
         { value: 'yes', label_en: 'Yes', label_bn: 'হ্যাঁ' },
@@ -636,30 +525,30 @@ function renderFollowUps(payload) {
       return `<fieldset class="field" style="border:0;padding:0"><legend class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</legend>
         <div class="symptom-chips">${choices.map((o) => `<label class="chip"><input type="radio" name="follow-${escapeHtml(q.id)}" data-question="${escapeHtml(q.id)}" value="${escapeHtml(o.value)}"> ${escapeHtml(bn ? o.label_bn : o.label_en)}</label>`).join('')}</div></fieldset>`;
     }).join('')}</div>
-    <p class="error-text" id="followUpError" role="alert" hidden></p>
-    <button type="button" class="btn btn-block mt-4" id="continueFollowUp">${bn ? 'চালিয়ে যান' : 'Continue'}</button>
-    <button type="button" class="btn btn-secondary btn-block mt-2" id="finishInterview">${bn ? 'প্রশ্ন এড়িয়ে ফল দেখুন' : 'Skip to results'}</button>
+    <p id="followUpError" class="error-text" role="alert" ${payload.invalid_answer_id === 'duration' ? '' : 'hidden'}>
+      ${payload.invalid_answer_id === 'duration' ? (bn ? 'সময়ের সঙ্গে দিন বা ঘণ্টা লিখুন।' : 'Include a unit such as days or hours.') : ''}
+    </p>
+    <button type="button" class="btn btn-block mt-4" id="continueFollowUp">${bn ? 'উত্তর দিয়ে এগিয়ে যান' : 'Submit answer'}</button>
   </div>`;
-  function continueInterview(skip) {
+  function continueInterview() {
     const answer = resultEl.querySelector('.follow-up-answer, input[data-question]:checked');
     const value = answer?.value.trim();
-    if (!value && !skip) {
+    if (!value) {
       const hint = document.getElementById('followUpError');
+      hint.textContent = bn ? 'এগিয়ে যেতে প্রশ্নটির উত্তর দিন।' : 'Answer this question to continue.';
       hint.hidden = false;
-      hint.textContent = i18n.t('triage.answerNeeded');
       resultEl.querySelector('input')?.focus();
       return;
     }
-    if (value) followUpAnswers[answer.dataset.question] = value;
-    finishInterview = skip;
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    const normalizedValue = /^(?:not sure|unknown|জানি না|নিশ্চিত নই)$/iu.test(value) ? 'unknown' : value;
+    followUpAnswers[answer.dataset.question] = normalizedValue;
+    form.requestSubmit();
   }
-  document.getElementById('finishInterview').addEventListener('click', () => continueInterview(true));
-  document.getElementById('continueFollowUp').addEventListener('click', () => continueInterview(false));
+  document.getElementById('continueFollowUp').addEventListener('click', continueInterview);
   resultEl.querySelector('.follow-up-answer')?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing) {
       event.preventDefault();
-      continueInterview(false);
+      continueInterview();
     }
   });
   resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -746,7 +635,6 @@ form.addEventListener('submit', async (event) => {
   if (key !== interviewKey) {
     interviewKey = key;
     followUpAnswers = {};
-    finishInterview = false;
   }
   body.answers = followUpAnswers;
 
@@ -761,7 +649,7 @@ form.addEventListener('submit', async (event) => {
     // and observations supplied by an image/record workflow. It asks only
     // unanswered, presentation-specific questions and never replaces the
     // deterministic emergency checks in the API.
-    const followUp = finishInterview && !hasImageContext ? null : await api.post('/triage/follow-up', {
+    const followUp = await api.post('/triage/follow-up', {
       ...body,
       modality: inputModality,
       image_kind: hasImageContext ? imageKind || null : null,
@@ -773,11 +661,13 @@ form.addEventListener('submit', async (event) => {
       else showImageError(i18n.t('imaging.selectCategory'), imageCategory);
       return;
     }
-    if (!finishInterview && followUp && renderFollowUps(followUp)) return;
+    if (renderFollowUps(followUp)) return;
     const hasReportedSymptoms = text || followUp?.symptoms_detected?.length || followUp?.safety_flags?.length;
     let emergency = followUp?.status === 'emergency';
     if (!hasImageContext || hasReportedSymptoms) {
-      const data = await api.post('/triage/sessions', {
+      const interview = new URLSearchParams({ interview: inputModality });
+      if (imageKind) interview.set('image_kind', imageKind);
+      const data = await api.post(`/triage/sessions?${interview}`, {
         ...body, symptoms: text || i18n.t('nav.imaging'),
       }, { auth: session.isAuthenticated });
       renderResult(data);
@@ -796,7 +686,9 @@ form.addEventListener('submit', async (event) => {
     // A rejected field is a correction to make in the form, so it belongs
     // beside the form. Showing it in the results panel put the message at the
     // bottom of the page, away from the input that caused it.
-    if (error.status === 422) {
+    if (error.status === 409 && error.body?.detail?.question) {
+      renderFollowUps({ questions: [error.body.detail.question] });
+    } else if (error.status === 422) {
       errorEl.textContent = error.message;
       errorEl.classList.remove('hidden');
       resultEl.innerHTML = '';
