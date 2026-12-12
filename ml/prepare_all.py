@@ -59,6 +59,7 @@ STEPS = [
      "generate_global_disease_dataset.py"),
     ("Train global discovery ranker", "train_global_disease_ranker.py"),
     ("Global question corpus", "generate_global_question_dataset.py"),
+    ("Multilingual dialogue corpus and rankers", "train_dialogue_rankers.py"),
 ]
 
 # The skin model needs 2.8 GB of dermatoscopic images, which is a long download

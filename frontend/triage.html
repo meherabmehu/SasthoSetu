@@ -392,6 +392,19 @@ function renderResult(data) {
   const condition = i18n.pick(data.possible_condition, data.possible_condition_bn);
   const advice = i18n.pick(data.advice, data.advice_bn);
   const disclaimer = i18n.pick(data.disclaimer, data.disclaimer_bn);
+  const summary = data.understanding?.response_evidence;
+  const selectedSymptoms = i18n.pick(summary?.labels_en, summary?.labels_bn) || [];
+  const days = summary?.duration_days;
+  const durationText = days === 0
+    ? (banglaUI ? 'সময়কাল এক দিনের কম।' : 'Duration under one day.')
+    : Number.isInteger(days) && days > 0
+      ? (banglaUI ? `সময়কাল প্রায় ${days.toLocaleString('bn-BD')} দিন।`
+        : `Duration about ${days} ${days === 1 ? 'day' : 'days'}.`)
+      : '';
+  const reason = level < 5 && selectedSymptoms.length
+    ? `<p class="small mb-0">${banglaUI ? 'আপনি জানিয়েছেন' : 'You reported'}
+        ${escapeHtml(new Intl.ListFormat(banglaUI ? 'bn' : 'en').format(selectedSymptoms))}${banglaUI ? '।' : '.'} ${durationText}</p>`
+    : '';
 
   const flags = (data.safety_flags || []).length
     ? `<div class="alert alert-danger mt-4">
@@ -527,6 +540,7 @@ function renderResult(data) {
       </div>
       <h3 class="mt-4">${escapeHtml(condition || '')}</h3>
       <p>${escapeHtml(advice || '')}</p>
+      ${reason}
       ${flags}
     </div>
 

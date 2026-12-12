@@ -1,0 +1,47 @@
+{
+  "synthetic_only": true,
+  "clinically_validated": false,
+  "seed": 7241,
+  "rows": 107619,
+  "clinical_groups": 308,
+  "rows_by_split": {
+    "train": 85093,
+    "test": 22526
+  },
+  "rows_by_language": {
+    "mixed": 27046,
+    "en": 27005,
+    "bn": 26863,
+    "bl": 26705
+  },
+  "split_rule": "Group by the full initial symptom set. Use separate held out language templates.",
+  "metrics": {
+    "question": {
+      "holdout_accuracy": 0.8481,
+      "holdout_macro_f1": 0.4185,
+      "top3_accuracy_known_classes": 0.958,
+      "majority_baseline": 0.5098,
+      "train_labels": 36,
+      "by_language": {
+        "bn": 0.847,
+        "bl": 0.8489,
+        "en": 0.8502,
+        "mixed": 0.8464
+      },
+      "asked_question_accuracy": 0.7496
+    },
+    "answer": {
+      "holdout_accuracy": 0.8409,
+      "holdout_macro_f1": 0.737,
+      "top3_accuracy_known_classes": 0.9925,
+      "majority_baseline": 0.1433,
+      "train_labels": 12,
+      "by_language": {
+        "bn": 0.8509,
+        "bl": 0.8353,
+        "en": 0.8439,
+        "mixed": 0.8336
+      }
+    }
+  }
+}

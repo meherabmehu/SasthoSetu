@@ -9,6 +9,8 @@ vocabulary. It is synthetic development data, not clinical evidence.
 from __future__ import annotations
 
 import csv
+import gzip
+import io
 import random
 from pathlib import Path
 import sys
@@ -20,7 +22,8 @@ from app.ai.lexicon import SYMPTOMS  # noqa: E402
 
 OUT = ROOT / "data" / "triage" / "condition_multilingual_dataset.csv"
 SEED = 20261209
-ROWS_PER_CONDITION = 900
+ROWS_PER_CONDITION = 3000
+BASELINE_ROWS_PER_CONDITION = 900
 LANGS = ("bn", "bl", "en", "mixed")
 CONNECTORS = {
     "bn": [" ও ", " সাথে ", ", "],
@@ -65,39 +68,57 @@ def make_text(rng: random.Random, symptoms: list[str], lang: str) -> str:
     return text
 
 
-def main() -> None:
+def generate(*, augmented: bool) -> list[dict]:
     rng = random.Random(SEED)
     rows: list[dict] = []
     for condition, entry in CONDITIONS.items():
-        available = [s for s in (entry.get("supporting") or {}) if s in SYMPTOMS]
+        supporting = entry.get("supporting") or {}
+        excluding = set(entry.get("excluding") or ())
+        available = [s for s in supporting if s in SYMPTOMS and (not augmented or s not in excluding)]
         if not available:
             continue
-        excluding = [s for s in (entry.get("excluding") or []) if s in SYMPTOMS]
-        for _ in range(ROWS_PER_CONDITION):
+        required = sorted(set(entry.get("required") or ()) & set(available))
+        excluded_in_legacy = [s for s in entry.get("excluding", ()) if s in SYMPTOMS]
+        for _ in range(ROWS_PER_CONDITION if augmented else BASELINE_ROWS_PER_CONDITION):
             lang = rng.choices(LANGS, weights=[0.40, 0.25, 0.20, 0.15])[0]
-            count = min(len(available), rng.randint(1, min(4, len(available))))
+            if augmented:
+                count = 1 if rng.random() < 0.15 else rng.randint(min(2, len(available)), min(5, len(available)))
+            else:
+                count = rng.randint(1, min(4, len(available)))
             symptoms = rng.sample(available, count)
-            # A small amount of contradiction teaches the model that common
-            # symptoms are not sufficient on their own.
-            if excluding and rng.random() < 0.12:
-                symptoms.append(rng.choice(excluding))
+            if augmented and required and not set(symptoms).intersection(required):
+                symptoms[0] = rng.choice(required)
+            elif not augmented and excluded_in_legacy and rng.random() < 0.12:
+                symptoms.append(rng.choice(excluded_in_legacy))
             rows.append(
                 {
                     "text": make_text(rng, symptoms, lang),
                     "language": lang,
                     "condition": condition,
                     "symptoms": "|".join(dict.fromkeys(symptoms)),
+                    "source": "augmented" if augmented else "legacy",
                     "split": "train"
                     if len(rows) % 10 < 8
                     else ("val" if len(rows) % 10 == 8 else "test"),
                 }
             )
     rng.shuffle(rows)
+    return rows
+
+
+def main() -> None:
+    rows = generate(augmented=False) + generate(augmented=True)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=rows[0].keys())
         writer.writeheader()
         writer.writerows(rows)
+    with OUT.with_suffix(".csv.gz").open("wb") as raw:
+        with gzip.GzipFile(fileobj=raw, filename="", mode="wb", mtime=0) as compressed:
+            with io.TextIOWrapper(compressed, encoding="utf-8", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=rows[0].keys())
+                writer.writeheader()
+                writer.writerows(rows)
     print(f"conditions={len({r['condition'] for r in rows})} rows={len(rows)} -> {OUT}")
 
 
