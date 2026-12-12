@@ -81,6 +81,7 @@ const WARDS = {
 
 const params = new URLSearchParams(window.location.search);
 const isEmergency = params.get('emergency') === '1';
+const hospitalDoctorsLabel = i18n.lang === 'bn' ? 'এই হাসপাতালের ডাক্তার' : 'Doctors at this hospital';
 
 document.getElementById('subtitle').textContent = i18n.lang === 'bn'
   ? 'রিয়েল-টাইম শয্যা তথ্য — কোথায় এখন জায়গা আছে দেখুন।'
@@ -193,7 +194,7 @@ function hospitalCard(hospital) {
       <a class="btn btn-sm" href="hospital-detail.html?id=${encodeURIComponent(hospital.id)}">
         ${escapeHtml(i18n.t('action.view'))}</a>
       <a class="btn btn-sm btn-secondary" href="recommend.html?${new URLSearchParams({ hospital_id: hospital.id })}">
-        ${BN ? 'এই হাসপাতালের ডাক্তার' : 'Doctors at this hospital'}</a>
+        ${hospitalDoctorsLabel}</a>
     </div>
   </article>`;
 }
@@ -226,7 +227,7 @@ function listCard(hospital) {
     </div>
     ${wards}
     <a class="btn btn-sm btn-secondary mt-2" href="recommend.html?${new URLSearchParams({ hospital_id: hospital.id })}">
-      ${BN ? 'এই হাসপাতালের ডাক্তার' : 'Doctors at this hospital'}</a>
+      ${hospitalDoctorsLabel}</a>
   </article>`;
 }
 
