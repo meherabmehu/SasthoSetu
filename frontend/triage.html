@@ -119,6 +119,7 @@
 import { i18n } from './assets/js/i18n.js';
 import { API_BASE, api, session } from './assets/js/api.js';
 import { setupVoiceInput } from './assets/js/voice-input.js';
+import { registerServiceWorker } from './assets/js/page.js';
 import {
   renderChrome, renderFooter, toast, escapeHtml, severityChip,
   severityNumber, setBusy, formatDateTime, emptyState,
@@ -130,6 +131,7 @@ const imageKinds = ['skin', 'xray', 'eye', 'oral'];
 let imageKind = imageKinds.includes(imageParam) ? imageParam : '';
 const hasImageContext = imageParam === '1' || Boolean(imageKind);
 renderChrome({ active: hasImageContext ? 'triage.html?image=1' : 'triage.html' });
+registerServiceWorker();
 if (!requireAuth()) throw new Error('unauthenticated');
 
 // Common presentations offered as one-tap chips. This is the difference
@@ -157,10 +159,8 @@ const errorEl = document.getElementById('symptomError');
 const form = document.getElementById('triageForm');
 const submitBtn = document.getElementById('submitBtn');
 const banglaUI = i18n.lang === 'bn';
-let followUpAnswers = {};
-let pendingFollowUps = [];
 let inputModality = hasImageContext ? 'image' : 'text';
-let interviewKey = '';
+let activeInterview = null;
 let submitting = false;
 
 const imageCategory = document.getElementById('imageKind');
@@ -181,7 +181,7 @@ function showImageError(message, field) {
 }
 
 function resetImageInterview() {
-  interviewKey = '';
+  endInterview();
   resultEl.replaceChildren();
   imageResult.replaceChildren();
   imageCategory.removeAttribute('aria-invalid');
@@ -442,9 +442,9 @@ function renderResult(data) {
     : '';
 
   // Source cards are metadata from the curated server-side catalogue, not
-  // generated medical instructions. Only approved WHO links are rendered.
+  // generated medical instructions. Only approved publisher links are rendered.
   const evidence = (data.evidence_sources || []).filter((source) =>
-    /^https:\/\/www\.who\.int\//.test(String(source.url || ''))
+    /^https:\/\/www\.(?:who\.int\/|nice\.org\.uk\/guidance\/)/.test(String(source.url || ''))
   );
   const evidenceCards = evidence.length
     ? `<div class="card mt-4">
@@ -503,19 +503,30 @@ function renderResult(data) {
   resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-function renderFollowUps(payload) {
-  pendingFollowUps = payload.questions || [];
-  if (!pendingFollowUps.length) return false;
+function endInterview() {
+  activeInterview = null;
+  form.inert = false;
+}
+
+function renderFollowUps(payload, requestError) {
+  const questions = payload.questions || [];
+  if (!questions.length) return false;
+  activeInterview.prompt = payload;
+  form.inert = true;
   const bn = i18n.lang === 'bn';
   resultEl.innerHTML = `<div class="card" id="followUpCard">
     <h3>${bn ? 'পরবর্তী প্রশ্ন' : 'Follow-up question'}</h3>
-    <div class="stack mt-4">${pendingFollowUps.map((q) => {
+    <div class="stack mt-4">${questions.map((q) => {
       const options = q.options || [];
       if (['number', 'duration', 'free_text'].includes(q.kind)) {
         return `<label class="field"><span class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</span>
           <input class="input follow-up-answer" data-question="${escapeHtml(q.id)}"
             type="text" maxlength="200" /></label>
-          ${q.kind === 'duration' ? `<p class="hint">${bn ? 'যেমন ২ দিন, ৩ ঘণ্টা। সময় মনে না থাকলে “জানি না” লিখুন।' : 'For example, 2 days or 3 hours. If you are unsure, type “not sure”.'}</p>` : ''}`;
+          ${q.kind === 'duration' ? `<div class="row">
+            <button type="button" class="btn btn-sm btn-secondary" data-duration="0 days">${bn ? 'আজ থেকে' : 'Since today'}</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-duration="1 day">${bn ? 'গতকাল থেকে' : 'Since yesterday'}</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-duration="unknown">${bn ? 'মনে নেই' : 'I don’t remember'}</button>
+          </div><p class="hint">${bn ? 'অন্য সময় হলে লিখুন, যেমন ৩ দিন বা ৫ ঘণ্টা।' : 'For another duration, type it here, such as 3 days or 5 hours.'}</p>` : ''}`;
       }
       const choices = options.length ? options : [
         { value: 'yes', label_en: 'Yes', label_bn: 'হ্যাঁ' },
@@ -529,22 +540,44 @@ function renderFollowUps(payload) {
       ${payload.invalid_answer_id === 'duration' ? (bn ? 'সময়ের সঙ্গে দিন বা ঘণ্টা লিখুন।' : 'Include a unit such as days or hours.') : ''}
     </p>
     <button type="button" class="btn btn-block mt-4" id="continueFollowUp">${bn ? 'উত্তর দিয়ে এগিয়ে যান' : 'Submit answer'}</button>
+    <button type="button" class="btn btn-secondary mt-2" id="editSymptoms">${bn ? 'উপসর্গ সংশোধন করে আবার শুরু করুন' : 'Edit symptoms and start again'}</button>
   </div>`;
-  function continueInterview() {
+  const hint = document.getElementById('followUpError');
+  if (requestError) {
+    hint.textContent = requestError;
+    hint.hidden = false;
+  }
+  function continueInterview(preset) {
+    if (submitting) return;
     const answer = resultEl.querySelector('.follow-up-answer, input[data-question]:checked');
-    const value = answer?.value.trim();
+    const value = preset ?? answer?.value.trim();
     if (!value) {
-      const hint = document.getElementById('followUpError');
       hint.textContent = bn ? 'এগিয়ে যেতে প্রশ্নটির উত্তর দিন।' : 'Answer this question to continue.';
       hint.hidden = false;
       resultEl.querySelector('input')?.focus();
       return;
     }
     const normalizedValue = /^(?:not sure|unknown|জানি না|নিশ্চিত নই)$/iu.test(value) ? 'unknown' : value;
-    followUpAnswers[answer.dataset.question] = normalizedValue;
-    form.requestSubmit();
+    activeInterview.body.answers[answer.dataset.question] = normalizedValue;
+    submitInterview();
   }
-  document.getElementById('continueFollowUp').addEventListener('click', continueInterview);
+  document.getElementById('continueFollowUp').addEventListener('click', () => continueInterview());
+  document.getElementById('editSymptoms').addEventListener('click', () => {
+    endInterview();
+    resultEl.replaceChildren();
+    symptomsEl.focus();
+  });
+  resultEl.querySelectorAll('[data-duration]').forEach((button) => {
+    button.addEventListener('click', () => continueInterview(button.dataset.duration));
+  });
+  if (requestError) {
+    const lastValue = activeInterview.body.answers[questions[0].id];
+    const fields = resultEl.querySelectorAll('[data-question]');
+    for (const field of fields) {
+      if (field.type === 'radio') field.checked = field.value === lastValue;
+      else field.value = lastValue || '';
+    }
+  }
   resultEl.querySelector('.follow-up-answer')?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing) {
       event.preventDefault();
@@ -595,9 +628,9 @@ async function screenImage(file, age, kind) {
   }
 }
 
-form.addEventListener('submit', async (event) => {
+form.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (submitting) return;
+  if (submitting || activeInterview) return;
   const text = symptomsEl.value.trim();
   const file = imageUpload.files[0];
 
@@ -616,7 +649,7 @@ form.addEventListener('submit', async (event) => {
     showImageError('');
     imageCategory.removeAttribute('aria-invalid');
     imageUpload.removeAttribute('aria-invalid');
-    if (!imageKind && !text) {
+    if (!imageKind) {
       showImageError(i18n.t('imaging.selectCategory'), imageCategory);
       return;
     }
@@ -631,14 +664,15 @@ form.addEventListener('submit', async (event) => {
   const temp = document.getElementById('temp').value;
   if (age !== '') body.age_years = Number(age);
   if (temp !== '') body.temperature_c = Number(temp);
-  const key = JSON.stringify(body);
-  if (key !== interviewKey) {
-    interviewKey = key;
-    followUpAnswers = {};
-  }
-  body.answers = followUpAnswers;
+  body.answers = {};
+  activeInterview = { body, text, file, age, kind: imageKind, modality: inputModality };
+  submitInterview();
+});
 
+async function submitInterview() {
+  const { body, text, file, age, kind, modality } = activeInterview;
   submitting = true;
+  form.inert = true;
   imageCategory.disabled = imageUpload.disabled = true;
   setBusy(submitBtn, true, i18n.t('triage.analyzing'));
   imageResult.replaceChildren();
@@ -651,22 +685,22 @@ form.addEventListener('submit', async (event) => {
     // deterministic emergency checks in the API.
     const followUp = await api.post('/triage/follow-up', {
       ...body,
-      modality: inputModality,
-      image_kind: hasImageContext ? imageKind || null : null,
+      modality,
+      image_kind: hasImageContext ? kind : null,
       limit: 1,
     }, { auth: session.isAuthenticated });
     if (hasImageContext && !file && followUp.status !== 'emergency') {
       resultEl.replaceChildren();
-      if (imageKind) showImageError(i18n.t('skin.needPhoto'), imageUpload);
-      else showImageError(i18n.t('imaging.selectCategory'), imageCategory);
+      endInterview();
+      showImageError(i18n.t('skin.needPhoto'), imageUpload);
       return;
     }
     if (renderFollowUps(followUp)) return;
     const hasReportedSymptoms = text || followUp?.symptoms_detected?.length || followUp?.safety_flags?.length;
     let emergency = followUp?.status === 'emergency';
     if (!hasImageContext || hasReportedSymptoms) {
-      const interview = new URLSearchParams({ interview: inputModality });
-      if (imageKind) interview.set('image_kind', imageKind);
+      const interview = new URLSearchParams({ interview: modality });
+      if (kind) interview.set('image_kind', kind);
       const data = await api.post(`/triage/sessions?${interview}`, {
         ...body, symptoms: text || i18n.t('nav.imaging'),
       }, { auth: session.isAuthenticated });
@@ -678,10 +712,10 @@ form.addEventListener('submit', async (event) => {
     }
     if (hasImageContext && file && !emergency) {
       imageResult.innerHTML = `<div class="card"><div class="skeleton" style="height:80px"></div></div>`;
-      await screenImage(file, age, imageKind);
+      await screenImage(file, age, kind);
       if (!hasReportedSymptoms) imageResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-    interviewKey = '';
+    endInterview();
   } catch (error) {
     // A rejected field is a correction to make in the form, so it belongs
     // beside the form. Showing it in the results panel put the message at the
@@ -689,11 +723,15 @@ form.addEventListener('submit', async (event) => {
     if (error.status === 409 && error.body?.detail?.question) {
       renderFollowUps({ questions: [error.body.detail.question] });
     } else if (error.status === 422) {
+      endInterview();
       errorEl.textContent = error.message;
       errorEl.classList.remove('hidden');
       resultEl.innerHTML = '';
       errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else if (activeInterview.prompt) {
+      renderFollowUps(activeInterview.prompt, error.message);
     } else {
+      endInterview();
       resultEl.innerHTML =
         `<div class="alert alert-danger">${escapeHtml(error.message)}</div>`;
     }
@@ -702,7 +740,7 @@ form.addEventListener('submit', async (event) => {
     imageCategory.disabled = imageUpload.disabled = false;
     setBusy(submitBtn, false);
   }
-});
+}
 
 async function loadHistory() {
   if (!session.isAuthenticated) return;

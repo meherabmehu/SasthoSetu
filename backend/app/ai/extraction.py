@@ -105,7 +105,7 @@ _DUR_UNIT_DAYS = {
     "দিন": 1, "din": 1, "day": 1, "days": 1,
     "সপ্তাহ": 7, "shoptaho": 7, "week": 7, "weeks": 7,
     "মাস": 30, "mash": 30, "month": 30, "months": 30,
-    "ঘণ্টা": 0, "ghonta": 0, "hour": 0, "hours": 0,  # < 1 day -> 0
+    "ঘণ্টা": 0, "ঘন্টা": 0, "ghonta": 0, "ghanta": 0, "hour": 0, "hours": 0,
     "বছর": 365, "bochor": 365, "year": 365, "years": 365,
 }
 
@@ -115,8 +115,10 @@ _ALL_NUM_WORDS = {**BN_NUM_WORDS, **_EN_NUMS}
 
 _DUR_RE = re.compile(
     r"(\d+|" + "|".join(map(re.escape, _ALL_NUM_WORDS)) + r")\s*"
-    r"(দিন|সপ্তাহ|মাস|ঘণ্টা|বছর|din|shoptaho|mash|ghonta|bochor|days?|weeks?|months?|hours?|years?)"
+    r"(দিন|সপ্তাহ|মাস|ঘণ্টা|ঘন্টা|বছর|din|shoptaho|mash|ghonta|ghanta|bochor|days?|weeks?|months?|hours?|years?)"
 )
+_YESTERDAY = re.compile(r"গতকাল|কাল\s+থেকে|(?<!\w)(?:gotokal|kal\s+theke|yesterday)(?!\w)")
+_TODAY = re.compile(r"(?:^|\s)আজ(?:কে)?(?:\s|$)|(?<!\w)(?:ajke|aj|today|this morning)(?!\w)")
 
 _AGE_RE = re.compile(
     r"(?:বয়স|age|boyosh)\s*(\d+)|(\d+)\s*(?:বছর|bochor|years?\s*old|yrs?\b|yo\b)"
@@ -221,13 +223,14 @@ def _find_duration(norm: str) -> Optional[int]:
     for m in _DUR_RE.finditer(norm):
         qty_raw, unit = m.group(1), m.group(2)
         qty = int(qty_raw) if qty_raw.isdigit() else _ALL_NUM_WORDS.get(qty_raw, 1)
-        days = qty * _DUR_UNIT_DAYS.get(unit, 1) if _DUR_UNIT_DAYS.get(unit, 1) else 0
+        unit_days = _DUR_UNIT_DAYS[unit]
+        days = qty * unit_days if unit_days else qty // 24
         best = days if best is None else max(best, days)
     if best is None:
-        if "আজ" in norm or "aj " in norm or "today" in norm or "morning" in norm:
-            best = 0
-        elif "গতকাল" in norm or "gotokal" in norm or "yesterday" in norm:
+        if _YESTERDAY.search(norm):
             best = 1
+        elif _TODAY.search(norm):
+            best = 0
     return best
 
 

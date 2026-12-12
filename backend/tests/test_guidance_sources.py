@@ -34,6 +34,12 @@ class GuidanceSourceTests(unittest.TestCase):
         for source in retrieve_guidance_sources(symptoms=[], safety_flags=[]):
             self.assertIn("not patient-specific treatment advice", source["retrieval_note"])
 
+    def test_fever_and_cough_do_not_surface_dengue_as_a_reference(self):
+        from app.ai.guidance_sources import retrieve_guidance_sources
+
+        sources = retrieve_guidance_sources(symptoms=["fever", "cough"], safety_flags=[])
+        self.assertEqual([source["id"] for source in sources], ["nice_acute_respiratory_assessment"])
+
     def test_safety_graph_keeps_red_flags_before_ml_and_rag(self):
         from app.ai.care_pathway_graph import build_care_pathway_graph
 
