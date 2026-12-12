@@ -4,11 +4,24 @@ from __future__ import annotations
 
 import numpy as np
 from PIL import Image
+from .image_quality_model import classify_defect, quality_bundle, quality_vector
 
 
 class ImageQualityError(ValueError):
     """An uploaded image is too poor to produce a meaningful screen."""
 
+    def __init__(self, message, *, reason=None):
+        super().__init__(message)
+        self.reason = reason
+
+
+RECAPTURE = {
+    "dark": "The image is too dark. Use more even light and retake it.",
+    "bright": "The image is too bright. Reduce glare or flash and retake it.",
+    "low_contrast": "The image has too little contrast. Retake it so the area is clearly visible.",
+    "blur": "The image is too blurry. Hold the camera steady and focus before retaking it.",
+    "pixelated": "The image has too little detail. Upload the original image at a higher resolution.",
+}
 
 def validate_image_quality(
     image: Image.Image,
@@ -38,6 +51,14 @@ def validate_image_quality(
     if detail < min_detail:
         reasons.append("image_is_too_blurry_or_uniform")
 
+    defect = None
+    if not reasons:
+        bundle = quality_bundle()
+        if purpose in bundle.get("thresholds", {}):
+            defect = classify_defect(bundle, quality_vector(image, purpose), purpose)
+            if defect:
+                reasons.append(f"image_is_{defect}")
+
     result = {
         "accepted": not reasons,
         "reasons": reasons,
@@ -47,8 +68,9 @@ def validate_image_quality(
         "detail": round(detail, 4),
     }
     if reasons:
-        raise ImageQualityError(
-            "This photograph is too dark, bright, blurry or uniform for a "
-            f"reliable {purpose} screen. Use a clear, well-lit image."
-        )
+        primary = {
+            "image_is_too_dark": "dark", "image_is_too_bright": "bright",
+            "image_has_too_little_contrast": "low_contrast", "image_is_too_blurry_or_uniform": "blur",
+        }.get(reasons[0], defect)
+        raise ImageQualityError(RECAPTURE[primary], reason=primary)
     return result

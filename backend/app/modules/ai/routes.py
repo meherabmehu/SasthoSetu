@@ -16,6 +16,7 @@ from app.ai.observability import record_event
 from app.ai.observability import record_failure
 from app.ai.observability import telemetry_summary
 from app.ai.follow_up import next_questions
+from app.ai.image_safety import ImageQualityError
 
 from app.schemas.ai import (
     DrugCheckRequest,
@@ -112,6 +113,11 @@ def _record_inference_failure(db, request, *, feature, version, status_code, age
         request_id=getattr(request.state, "request_id", None),
     )
 
+
+def _image_error_detail(error):
+    if isinstance(error, ImageQualityError):
+        return {"code": error.reason, "message": str(error)}
+    return str(error)
 
 
 @router.post(
@@ -279,7 +285,7 @@ async def skin_check(
         raise HTTPException(status_code=503, detail=str(error)) from error
     except ValueError as error:
         _record_inference_failure(db, http_request, feature="skin", version="sasthosetu-skin-v1.0", status_code=400, age_years=age_years)
-        raise HTTPException(status_code=400, detail=str(error)) from error
+        raise HTTPException(status_code=400, detail=_image_error_detail(error)) from error
 
 
 @router.get(
@@ -327,7 +333,7 @@ async def xray_check(
         raise HTTPException(status_code=503, detail=str(error)) from error
     except ValueError as error:
         _record_inference_failure(db, http_request, feature="xray", version="sasthosetu-cxr-v1.0", status_code=400, age_years=age_years)
-        raise HTTPException(status_code=400, detail=str(error)) from error
+        raise HTTPException(status_code=400, detail=_image_error_detail(error)) from error
 
 
 @router.get(
@@ -377,7 +383,7 @@ async def eye_check(
         raise HTTPException(status_code=503, detail=str(error)) from error
     except ValueError as error:
         _record_inference_failure(db, http_request, feature="retina", version="sasthosetu-dr-v1.0", status_code=400, age_years=age_years)
-        raise HTTPException(status_code=400, detail=str(error)) from error
+        raise HTTPException(status_code=400, detail=_image_error_detail(error)) from error
 
 
 @router.get(
@@ -425,7 +431,7 @@ async def oral_check(
         raise HTTPException(status_code=503, detail=str(error)) from error
     except ValueError as error:
         _record_inference_failure(db, http_request, feature="oral", version="sasthosetu-oral-v1.0", status_code=400, age_years=age_years)
-        raise HTTPException(status_code=400, detail=str(error)) from error
+        raise HTTPException(status_code=400, detail=_image_error_detail(error)) from error
 
 
 @router.get(

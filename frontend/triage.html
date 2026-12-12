@@ -676,8 +676,22 @@ async function screenImage(file, age, kind) {
     });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) {
+      const detail = data?.detail;
+      const recapture = {
+        dark: 'ছবিটি বেশি অন্ধকার। ভালো আলোতে আবার ছবি তুলুন।',
+        bright: 'ছবিতে আলো বা ঝলক বেশি। কম ঝলকে আবার ছবি তুলুন।',
+        low_contrast: 'ছবিতে অংশটি স্পষ্ট বোঝা যাচ্ছে না। পরিষ্কার আলোতে আবার তুলুন।',
+        blur: 'ছবিটি ঝাপসা। ক্যামেরা স্থির রেখে ফোকাস করে আবার তুলুন।',
+        pixelated: 'ছবির রেজোলিউশন কম। সম্ভব হলে মূল ছবিটি আপলোড করুন।',
+      };
+      if (detail && Object.hasOwn(recapture, detail.code)) {
+        const message = i18n.lang === 'bn' ? recapture[detail.code] : detail.message;
+        imageResult.innerHTML = `<div class="alert alert-warning mt-4" role="alert">${escapeHtml(message)}</div>`;
+        imageResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
       throw new Error(response.status === 503 ? i18n.t('imaging.offline')
-        : typeof data?.detail === 'string' ? data.detail : i18n.t('status.error'));
+        : typeof detail === 'string' ? detail : i18n.t('status.error'));
     }
     const tone = data.urgent ? 'danger' : data.band === 'watch_it' ? 'success' : 'warning';
     const findings = (data.findings ?? data.differential ?? []).map((item) =>

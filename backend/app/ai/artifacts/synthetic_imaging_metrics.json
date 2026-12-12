@@ -1,0 +1,204 @@
+{
+  "clinically_validated": false,
+  "seed": 8142,
+  "source_images": 3576,
+  "total_examples": 28608,
+  "generated_variants": 25032,
+  "partition_rows": {
+    "train": 17208,
+    "test": 6408,
+    "validation": 4992
+  },
+  "quality": {
+    "skin photograph": {
+      "clean_examples": 912,
+      "defect_examples": 1520,
+      "false_reject_rate": 0.0,
+      "defect_recall": 0.3717,
+      "enabled": true
+    },
+    "chest X-ray": {
+      "clean_examples": 390,
+      "defect_examples": 650,
+      "false_reject_rate": 0.0,
+      "defect_recall": 0.4385,
+      "enabled": true
+    },
+    "fundus photograph": {
+      "clean_examples": 711,
+      "defect_examples": 1185,
+      "false_reject_rate": 0.0,
+      "defect_recall": 0.3941,
+      "enabled": true
+    },
+    "mouth photograph": {
+      "clean_examples": 390,
+      "defect_examples": 650,
+      "false_reject_rate": 0.0,
+      "defect_recall": 0.38,
+      "enabled": true
+    }
+  },
+  "clinical_candidates": {
+    "skin": {
+      "original_holdout": {
+        "baseline": {
+          "macro_f1": 0.441,
+          "review_recall": 0.8658,
+          "nonreview_specificity": 0.5548,
+          "images": 304
+        },
+        "candidate": {
+          "macro_f1": 0.4589,
+          "review_recall": 0.8725,
+          "nonreview_specificity": 0.4581,
+          "images": 304
+        }
+      },
+      "mild_variant_holdout": {
+        "baseline": {
+          "macro_f1": 0.4225,
+          "review_recall": 0.8456,
+          "nonreview_specificity": 0.5774,
+          "images": 608
+        },
+        "candidate": {
+          "macro_f1": 0.4591,
+          "review_recall": 0.8624,
+          "nonreview_specificity": 0.4774,
+          "images": 608
+        }
+      }
+    },
+    "chest_xray": {
+      "original_holdout": {
+        "baseline": {
+          "macro_f1": 0.738,
+          "review_recall": 0.9385,
+          "nonreview_specificity": 0.5385,
+          "images": 130
+        },
+        "candidate": {
+          "macro_f1": 0.8077,
+          "review_recall": 1.0,
+          "nonreview_specificity": 0.0308,
+          "images": 130
+        }
+      },
+      "mild_variant_holdout": {
+        "baseline": {
+          "macro_f1": 0.697,
+          "review_recall": 0.9692,
+          "nonreview_specificity": 0.4538,
+          "images": 260
+        },
+        "candidate": {
+          "macro_f1": 0.78,
+          "review_recall": 1.0,
+          "nonreview_specificity": 0.0308,
+          "images": 260
+        }
+      }
+    },
+    "dr": {
+      "original_holdout": {
+        "baseline": {
+          "macro_f1": 0.4488,
+          "review_recall": 0.931,
+          "nonreview_specificity": 0.4022,
+          "images": 237
+        },
+        "candidate": {
+          "macro_f1": 0.4857,
+          "review_recall": 0.9655,
+          "nonreview_specificity": 0.4022,
+          "images": 237
+        }
+      },
+      "mild_variant_holdout": {
+        "baseline": {
+          "macro_f1": 0.3613,
+          "review_recall": 0.5603,
+          "nonreview_specificity": 0.6201,
+          "images": 474
+        },
+        "candidate": {
+          "macro_f1": 0.4793,
+          "review_recall": 0.9655,
+          "nonreview_specificity": 0.3855,
+          "images": 474
+        }
+      }
+    },
+    "oral": {
+      "original_holdout": {
+        "baseline": {
+          "macro_f1": 0.9075,
+          "review_recall": 0.8462,
+          "nonreview_specificity": 0.9538,
+          "images": 130
+        },
+        "candidate": {
+          "macro_f1": 0.7052,
+          "review_recall": 0.7231,
+          "nonreview_specificity": 0.6615,
+          "images": 130
+        }
+      },
+      "mild_variant_holdout": {
+        "baseline": {
+          "macro_f1": 0.85,
+          "review_recall": 0.8,
+          "nonreview_specificity": 0.8692,
+          "images": 260
+        },
+        "candidate": {
+          "macro_f1": 0.6783,
+          "review_recall": 0.7154,
+          "nonreview_specificity": 0.6154,
+          "images": 260
+        }
+      }
+    }
+  },
+  "category_candidate": {
+    "heldout_examples": 2403,
+    "macro_f1": 0.9726,
+    "confident_wrong": 0,
+    "class_order": [
+      "chest X-ray",
+      "fundus photograph",
+      "mouth photograph",
+      "skin photograph"
+    ],
+    "confusion_matrix": [
+      [
+        386,
+        0,
+        3,
+        1
+      ],
+      [
+        0,
+        710,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        385,
+        5
+      ],
+      [
+        23,
+        2,
+        25,
+        862
+      ]
+    ],
+    "released": false
+  },
+  "clinical_images_resized_to": 256,
+  "patient_grouping": "Uses each source evaluation split; identifiers are not available for all sources."
+}
