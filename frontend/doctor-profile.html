@@ -90,7 +90,9 @@ async function load() {
           </div>
         </div>
         <div class="row mt-4">
-          <span class="badge badge-success">✔ ${escapeHtml(i18n.t('doctor.verified'))}</span>
+          ${doctor.demo_profile
+            ? `<span class="badge badge-warning">${escapeHtml(i18n.t('doctor.demo'))}</span>`
+            : `<span class="badge badge-success">✔ ${escapeHtml(i18n.t('doctor.verified'))}</span>`}
           <span class="badge">${escapeHtml(i18n.t('doctor.experience'))}:
             ${escapeHtml(String(doctor.experience_years || 0))}
             ${escapeHtml(i18n.t('doctor.years'))}</span>

@@ -98,7 +98,9 @@ function doctorCard(doctor) {
         <span>${escapeHtml(doctor.hospital_name || '')}</span>
       </div>
       <div class="row mt-4">
-        <span class="badge badge-success">✔ ${escapeHtml(i18n.t('doctor.verified'))}</span>
+        ${doctor.demo_profile
+          ? `<span class="badge badge-warning">${escapeHtml(i18n.t('doctor.demo'))}</span>`
+          : `<span class="badge badge-success">✔ ${escapeHtml(i18n.t('doctor.verified'))}</span>`}
         <span class="badge">${escapeHtml(i18n.t('doctor.fee'))}: ${formatBdt(doctor.consultation_fee)}</span>
       </div>
     </div>
