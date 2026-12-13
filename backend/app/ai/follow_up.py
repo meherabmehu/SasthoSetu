@@ -19,6 +19,7 @@ from app.modules.symptom_checker.rules import CONDITION_RULES, SEVERITY_PRIORITY
 from .conditions import CONDITIONS
 from .dialogue import dialogue_input, scores
 from .differential import differential
+from .emergency_events import detect_emergency_events
 from .extraction import ExtractionResult, extract, normalize
 from .lexicon import SYMPTOMS
 from .safety import check_red_flags
@@ -97,6 +98,19 @@ def interview_safety_flags(result, answers, age=None, temperature_c=None):
     if answers.get("sudden_severe_abdominal_pain") == "yes":
         flags.append({"flag": "sudden_severe_abdominal_pain", "en": "Sudden severe abdominal pain",
                       "bn": "হঠাৎ শুরু হওয়া তীব্র পেটব্যথা"})
+    # Poisoning, suicidal intent, drowning, anaphylaxis and the WHO danger
+    # signs are events rather than symptoms, so they are read from the note
+    # and from any free-text answer rather than from the extracted symptoms.
+    written = [result.normalized_text, *(
+        value for value in answers.values() if isinstance(value, str)
+    )]
+    raised = {flag["flag"] for flag in flags}
+    for event in detect_emergency_events(
+        " , ".join(written), result.symptoms, age if age is not None else result.age,
+    ):
+        if event["flag"] not in raised:
+            flags.append(event)
+            raised.add(event["flag"])
     return flags
 
 

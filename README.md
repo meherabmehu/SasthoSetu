@@ -55,7 +55,7 @@ retrained imaging models use the grouped research evaluation linked below.
 | Capability | Detail |
 |---|---|
 | **Bilingual triage** | Bangla, Banglish, English and code-switched input. Deterministic red-flag layer plus a calibrated ML classifier |
-| **Clinical safety** | 11 hard-coded red-flag rules that can only escalate. Machine learning never lowers a severity a rule has raised |
+| **Clinical safety** | 11 hard-coded red-flag rules that can only escalate, plus deterministic detection of emergencies described as events: poisoning or overdose, suicidal intent, drowning, anaphylaxis, and WHO danger signs in young children and pregnancy. Machine learning never lowers a severity a rule has raised |
 | **Doctor matching** | Ranked by soonest availability, filtered to BMDC-verified doctors |
 | **Consultations** | Notes, diagnosis, two-way messaging between patient and clinician; records become append-only once signed |
 | **Prescriptions** | Multi-item, HMAC-signed, single-use dispensing, forgery and expiry detection |
@@ -159,7 +159,7 @@ docs/                Roadmap, API notes, model cards, testing guide, CI workflow
 ```
 raw note (bn / banglish / en / mixed)
    ↓  entity extraction  — lexicon of 58 symptoms, negation, duration, age
-   ↓  red-flag check     — 10 deterministic rules
+   ↓  red-flag check     — 11 deterministic rules, plus emergency events read from the note
    ↓  ML classification  — TF-IDF word + char n-grams + structured features
    ↓  safety override    — escalate only, never downgrade
    ↓  care pathway, specialty, confidence, bilingual disclaimer
