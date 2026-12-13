@@ -121,6 +121,7 @@ const TRANSLATIONS = {
     'doctor.years': 'বছর',
     'doctor.nextSlot': 'পরবর্তী সময়',
     'doctor.verified': 'বিএমডিসি যাচাইকৃত',
+    'doctor.demo': 'ডেমো প্রোফাইল — আসল চিকিৎসক নন',
     'doctor.noneFound': 'কোনো ডাক্তার পাওয়া যায়নি',
 
     'appointment.book': 'অ্যাপয়েন্টমেন্ট বুক করুন',
@@ -426,6 +427,7 @@ const TRANSLATIONS = {
     'doctor.years': 'years',
     'doctor.nextSlot': 'Next available',
     'doctor.verified': 'BMDC verified',
+    'doctor.demo': 'Demo profile — not a real doctor',
     'doctor.noneFound': 'No doctors found',
 
     'appointment.book': 'Book an appointment',

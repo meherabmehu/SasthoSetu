@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.doctor import Doctor
 from app.models.review import DoctorRatingSummary
+from app.modules.doctors.demo_profiles import is_demo_profile
 
 
 def create_doctor_profile_service(
@@ -157,6 +158,7 @@ def get_doctor_by_id_service(
         "hospital_name": doctor.hospital_name,
         "bio": doctor.bio,
         "verification_status": bool(doctor.verification_status),
+        "demo_profile": is_demo_profile(user.email if user else None),
         "rating": summary.average_rating if summary else None,
         "bayesian_rating": summary.bayesian_rating if summary else None,
         "review_count": summary.review_count if summary else 0,

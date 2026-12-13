@@ -310,12 +310,16 @@ def match_doctors_service(
     # Attach display names in one query rather than per doctor.
     from app.models.user import User
 
-    user_ids = {d.user_id: None for d in doctors}
-    if user_ids:
-        for user in db.query(User).filter(User.id.in_(list(user_ids))).all():
-            user_ids[user.id] = user.full_name
+    from app.modules.doctors.demo_profiles import is_demo_profile
+
+    users = {d.user_id: None for d in doctors}
+    if users:
+        for user in db.query(User).filter(User.id.in_(list(users))).all():
+            users[user.id] = user
     for doctor, row in zip(doctors, results, strict=True):
-        row["name"] = user_ids.get(doctor.user_id)
+        user = users.get(doctor.user_id)
+        row["name"] = user.full_name if user else None
+        row["demo_profile"] = is_demo_profile(user.email if user else None)
 
     results.sort(
         key=lambda r: (
