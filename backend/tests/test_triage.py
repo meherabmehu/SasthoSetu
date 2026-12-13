@@ -121,6 +121,24 @@ RED_FLAG_MATRIX = [
             "shash nite parchi na",
         ],
     ),
+    (
+        "cannot breathe, in everyday English and another Banglish spelling",
+        [
+            "I have chest pain and I can't breathe",
+            "I cannot breathe",
+            "he is gasping for air",
+            "buke betha ar shash nite kosto hocche",
+        ],
+    ),
+    (
+        "stroke described in everyday words",
+        [
+            "my father's face is drooping and his speech is slurred",
+            "her face drooped on one side",
+            "he is slurring his words",
+            "sudden weakness on one side of the body",
+        ],
+    ),
 ]
 
 
@@ -389,6 +407,23 @@ class TriageServiceTests(unittest.TestCase):
         result = run("জ্বর নেই কিন্তু হালকা কাশি আছে")
         self.assertIsNot(TriageLevel.EMERGENCY, result.triage_level)
         self.assertNotIn("fever", result.matched_symptoms)
+
+    def test_denied_breathing_difficulty_stays_denied(self):
+        for note in ("no difficulty breathing, mild cough", "not short of breath, runny nose"):
+            with self.subTest(note=note):
+                self.assertIsNot(TriageLevel.EMERGENCY, run(note).triage_level)
+
+    def test_a_blocked_nose_is_not_breathlessness(self):
+        """"I can't breathe through my nose" is a cold, not respiratory distress."""
+        for note in (
+            "I can't breathe through my nose, runny nose for 2 days",
+            "নাক দিয়ে শ্বাস নিতে পারছি না, সর্দি",
+            "nak diye shash nite parchi na, shordi",
+        ):
+            with self.subTest(note=note):
+                result = run(note)
+                self.assertIsNot(TriageLevel.EMERGENCY, result.triage_level)
+                self.assertNotIn("severe_respiratory_distress", result.safety_flags)
 
     def test_absence_and_inability_are_told_apart(self):
         """"হচ্ছে না" reports absence; "পারছি না" reports an inability.

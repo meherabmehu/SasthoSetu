@@ -65,6 +65,17 @@ def _build_surface_index() -> list[tuple[str, str, int]]:
 
 _SURFACE_INDEX = _build_surface_index()
 
+# Breathing through the nose is a blocked nose, not breathlessness. "I can't
+# breathe through my nose" and "নাক দিয়ে শ্বাস নিতে পারছি না" describe a cold, so
+# a breathing-difficulty match inside such a phrase is set aside rather than
+# raising the respiratory-distress red flag. The Bangla is normalised like the
+# notes are, so its decomposed characters match.
+_NASAL_BREATHING = re.compile("|".join([
+    r"breath[a-z]* (?:through|from|out of|with) (?:my |the |his |her |your |their )?nose",
+    r"nak di(?:ye|e) (?:shash|shas|nishash|nisshash|niswas|nishwas|dom)",
+    *(re.escape(normalize(f"নাক দিয়ে {word}")) for word in ("শ্বাস", "নিঃশ্বাস", "নিশ্বাস", "দম")),
+]))
+
 # Bangla negation particles follow the symptom ("জ্বর নেই"); English negation
 # precedes it ("no fever"). They are matched in different windows accordingly.
 # "না" is listed on its own because the symptom's own surface form often
@@ -202,12 +213,17 @@ def _find_symptoms(norm: str) -> tuple[list[str], list[str]]:
 
     # Prefer higher acuity, then longer match, then earlier position.
     spans.sort(key=lambda s: (-s[3], -(s[1] - s[0]), s[0]))
+    nasal = [(m.start(), m.end()) for m in _NASAL_BREATHING.finditer(norm)]
 
     taken: list[tuple[int, int]] = []
     found: list[str] = []
     negated: list[str] = []
     for start, end, canonical, _level in spans:
         if any(start < t_end and end > t_start for t_start, t_end in taken):
+            continue
+        if canonical == "shortness_of_breath" and any(
+            start < n_end and end > n_start for n_start, n_end in nasal
+        ):
             continue
         taken.append((start, end))
         target = negated if _is_negated(norm, start, end) else found
