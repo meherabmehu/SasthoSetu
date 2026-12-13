@@ -410,6 +410,23 @@ class NoUnguardedRouteTests(AccessTestCase):
         "/api/v1/fhir/metadata",
         "/api/v1/payments/methods",
         "/api/v1/payments/callback",
+        # Readiness probe for the host: reports booleans only.
+        "/ready",
+        # Account recovery and session renewal happen before a user can sign
+        # in. Each consumes a single-use token or only sends a link.
+        "/api/v1/auth/forgot-password",
+        "/api/v1/auth/reset-password",
+        "/api/v1/auth/verify-email",
+        "/api/v1/auth/refresh",
+        # Clinician self-registration. The profile stays unverified until an
+        # administrator checks the BMDC number.
+        "/api/v1/auth/register-doctor",
+        # Public documentation showcase. Each handler returns 404 unless an
+        # administrator has published it, and exposes aggregate counts only.
+        "/docs.html",
+        "/api/v1/docs/public",
+        "/api/v1/docs/export",
+        "/api/v1/docs/cases/{case_id}",
     }
 
     GUARDS = (
@@ -421,11 +438,33 @@ class NoUnguardedRouteTests(AccessTestCase):
         "get_optional_user",
     )
 
+    @staticmethod
+    def _all_routes():
+        """Every route the application serves, including included routers.
+
+        FastAPI 0.137 keeps each include_router() call as one wrapper entry
+        in app.routes instead of copying its routes there, so iterating
+        app.routes alone never reaches /api/v1.
+        """
+        for route in app.routes:
+            contexts = getattr(route, "effective_route_contexts", None)
+            if contexts is not None:
+                yield from contexts()
+            else:
+                yield route
+
     def test_every_route_is_guarded_or_deliberately_public(self):
         import inspect
 
+        routes = list(self._all_routes())
+        paths = {getattr(route, "path", "") for route in routes}
+        # If the walk stops reaching the API routers, this check would pass
+        # while inspecting nothing. Fail instead.
+        self.assertIn("/api/v1/auth/login", paths)
+        self.assertIn("/api/v1/admin/users", paths)
+
         unguarded = []
-        for route in app.routes:
+        for route in routes:
             endpoint = getattr(route, "endpoint", None)
             path = getattr(route, "path", "")
             if endpoint is None or path in self.PUBLIC:
