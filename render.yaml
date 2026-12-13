@@ -34,6 +34,10 @@ services:
       # boot. Idempotent, so later restarts leave the data alone.
       - key: SEED_ON_START
         value: "true"
+      # SEED_DEMO_ACCOUNTS is deliberately not set: the demo logins' passwords
+      # are published, so production does not create them. Accounts that
+      # already exist are left alone, and the seed log warns about any that
+      # still accept a published password.
       # Generated once and kept, so tokens issued before a redeploy stay
       # valid afterwards.
       - key: SECRET_KEY

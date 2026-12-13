@@ -1,8 +1,13 @@
 # -*- coding: utf-8 -*-
 """Seed the database with reference facilities, doctors and demo accounts.
 
-Idempotent: existing rows are updated in place rather than duplicated, so the
-script is safe to re-run against a live environment.
+Idempotent: existing reference rows are updated in place rather than
+duplicated, and existing accounts are left as they are, so the script is safe
+to re-run against a live environment.
+
+The demo accounts' passwords are published in this repository. They are
+created by default only in development and test. A staging or production
+database gets them only when SEED_DEMO_ACCOUNTS=true is set deliberately.
 
 Run ``alembic upgrade head`` first.
 
@@ -11,7 +16,9 @@ Run ``alembic upgrade head`` first.
 from __future__ import annotations
 
 import json
+import os
 import random
+import secrets
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -20,8 +27,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.ai.drug_safety import normalize_drug  # noqa: E402
+from app.core.config import settings  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
-from app.core.security import hash_password  # noqa: E402
+from app.core.security import hash_password, verify_password  # noqa: E402
 from app.models.doctor import Doctor  # noqa: E402
 from app.models.doctor_availability import DoctorAvailability  # noqa: E402
 from app.models.hospital import Hospital, Ward  # noqa: E402
@@ -74,13 +82,50 @@ DEMO_ACCOUNTS = [
 ]
 
 
+# Published with the seeded doctor accounts. Only used where demo accounts are.
+DEMO_DOCTOR_PASSWORD = "Doctor@12345"
+SEEDED_DOCTOR_DOMAIN = "@doctors.sasthosetu.gov.bd"
+_PUBLIC_ENVIRONMENTS = {"staging", "production"}
+
+
+def demo_accounts_enabled() -> bool:
+    """Whether to create accounts whose passwords are published here.
+
+    SEED_DEMO_ACCOUNTS=true or false decides explicitly. Without it, only
+    development and test get them: on a reachable deployment a published
+    administrator password is an administrator account for anyone.
+    """
+    explicit = os.environ.get("SEED_DEMO_ACCOUNTS", "").strip().lower()
+    if explicit in {"true", "1", "yes"}:
+        return True
+    if explicit in {"false", "0", "no"}:
+        return False
+    return settings.app_env not in _PUBLIC_ENVIRONMENTS
+
+
+def published_password_accounts(db) -> list[str]:
+    """Active accounts that still accept a password published in this file."""
+    exposed = []
+    for spec in DEMO_ACCOUNTS:
+        user = db.query(User).filter(User.email == spec["email"]).first()
+        if user and user.is_active and verify_password(spec["password"], user.password_hash):
+            exposed.append(spec["email"])
+    doctor = (
+        db.query(User)
+        .filter(User.email.like(f"%{SEEDED_DOCTOR_DOMAIN}"), User.is_active.is_(True))
+        .order_by(User.email)
+        .first()
+    )
+    if doctor and verify_password(DEMO_DOCTOR_PASSWORD, doctor.password_hash):
+        exposed.append(f"seeded doctor accounts (*{SEEDED_DOCTOR_DOMAIN})")
+    return exposed
+
+
 def _upsert_user(db, spec):
     user = db.query(User).filter(User.email == spec["email"]).first()
     if user:
-        user.full_name = spec["full_name"]
-        user.role = spec["role"]
-        user.is_active = True
-        user.is_verified = True
+        # An existing account is left as it is. Re-enabling or re-promoting
+        # it here would undo an administrator's decision on every restart.
         return user, False
 
     user = User(
@@ -189,15 +234,22 @@ def seed_doctors(db) -> int:
         for offset in range(1, 8)
     ]
 
+    # The seeded doctors are reference data the booking flow needs, so they
+    # are created everywhere. Their published password is only given where
+    # demo accounts are wanted; elsewhere each gets a secret nobody holds.
+    demo = demo_accounts_enabled()
+
     for index, record in enumerate(records):
-        email = f"{record['doctor_id'].lower()}@doctors.sasthosetu.gov.bd"
+        email = f"{record['doctor_id'].lower()}{SEEDED_DOCTOR_DOMAIN}"
         user = db.query(User).filter(User.email == email).first()
         if not user:
             user = User(
                 full_name=record["name"],
                 email=email,
                 phone=f"017{10000000 + index:08d}"[:11],
-                password_hash=hash_password("Doctor@12345"),
+                password_hash=hash_password(
+                    DEMO_DOCTOR_PASSWORD if demo else secrets.token_urlsafe(32)
+                ),
                 role="DOCTOR",
                 is_active=True,
                 is_verified=True,
@@ -562,9 +614,20 @@ def main() -> None:
         labs = seed_labs(db)
         db.commit()
 
-        print("Seeding demo accounts...")
-        accounts = seed_demo_accounts(db)
-        db.commit()
+        accounts = 0
+        if demo_accounts_enabled():
+            print("Seeding demo accounts...")
+            accounts = seed_demo_accounts(db)
+            db.commit()
+        else:
+            print("Skipping demo accounts: their passwords are published. "
+                  "Set SEED_DEMO_ACCOUNTS=true to create them deliberately.")
+
+        if settings.app_env in _PUBLIC_ENVIRONMENTS:
+            for account in published_password_accounts(db):
+                print(f"WARNING: the password published in scripts/seed_database.py still "
+                      f"works for {account}. Change it or disable the account.",
+                      file=sys.stderr)
 
         # Availability is a rolling window. Re-running the seed on an older
         # database must clear slots that have expired, or every doctor still
@@ -578,9 +641,10 @@ def main() -> None:
             f"new accounts={accounts} new slots={new_slots} "
             f"expired slots removed={expired}"
         )
-        print("\nDemo credentials:")
-        for spec in DEMO_ACCOUNTS:
-            print(f"  {spec['role']:8} {spec['email']}  {spec['password']}")
+        if demo_accounts_enabled():
+            print("\nDemo credentials:")
+            for spec in DEMO_ACCOUNTS:
+                print(f"  {spec['role']:8} {spec['email']}  {spec['password']}")
     except Exception:
         db.rollback()
         raise

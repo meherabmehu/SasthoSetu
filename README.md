@@ -131,6 +131,13 @@ Open **http://localhost:5500**.
 | Doctor | `doctor@sasthosetu.gov.bd` | `Doctor@12345` |
 | Patient | `patient@sasthosetu.gov.bd` | `Patient@12345` |
 
+These passwords are public, so the seed script creates the accounts only when
+`APP_ENV` is `development` or `test`, and in the local Docker stack. On staging
+or production they are created only if `SEED_DEMO_ACCOUNTS=true` is set
+deliberately; never do that on a deployment with real patient data. Seeded
+doctors and the demo doctor are fictional and are labelled "Demo profile"
+wherever they are listed.
+
 ---
 
 ## Architecture
