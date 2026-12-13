@@ -294,8 +294,23 @@ const SYMPTOM_LABELS_BN = {
 // both are normalised to the same lookup key.
 function symptomLabel(value) {
   const key = String(value).trim().toLowerCase().replace(/\s+/g, '_');
+  if (i18n.lang === 'bn' && ['stomach_pain', 'belly_pain'].includes(key)) return 'পেটব্যথা';
   if (i18n.lang === 'bn' && SYMPTOM_LABELS_BN[key]) return SYMPTOM_LABELS_BN[key];
   return String(value).replace(/_/g, ' ');
+}
+
+function specialtyLabel(value) {
+  const bangla = {
+    'General Physician': 'সাধারণ চিকিৎসক', 'General Medicine': 'সাধারণ মেডিসিন',
+    'Internal Medicine': 'মেডিসিন', 'Emergency Medicine': 'জরুরি চিকিৎসা',
+    'Gastroenterology': 'পরিপাকতন্ত্র', 'Cardiology': 'হৃদ্‌রোগ', 'Pulmonology': 'শ্বাসতন্ত্র',
+    'Neurology': 'স্নায়ুরোগ', 'Dermatology': 'চর্মরোগ', 'Paediatrics': 'শিশুরোগ',
+    'Endocrinology': 'হরমোন ও বিপাক', 'Nephrology': 'কিডনি রোগ', 'Urology': 'মূত্রতন্ত্র',
+    'Ophthalmology': 'চক্ষুরোগ', 'ENT': 'নাক, কান ও গলা', 'Orthopedics': 'হাড় ও জয়েন্ট',
+    'Gynaecology & Obstetrics': 'স্ত্রীরোগ ও প্রসূতি', 'Psychiatry': 'মানসিক স্বাস্থ্য',
+    'Dentistry': 'দন্তচিকিৎসা',
+  };
+  return i18n.pick(value, bangla[value]) || '-';
 }
 
 function renderChips() {
@@ -405,6 +420,10 @@ function renderResult(data) {
     ? `<p class="small mb-0">${banglaUI ? 'আপনি জানিয়েছেন' : 'You reported'}
         ${escapeHtml(new Intl.ListFormat(banglaUI ? 'bn' : 'en').format(selectedSymptoms))}${banglaUI ? '।' : '.'} ${durationText}</p>`
     : '';
+  const uncertainty = level < 5 && data.is_underdetermined && data.needs_doctor
+    ? `<p class="small muted">${banglaUI ? 'এই তথ্য দিয়ে নির্দিষ্ট কারণ বোঝা যাচ্ছে না।'
+      : 'The reported symptoms are compatible with several causes.'}</p>`
+    : '';
 
   const flags = (data.safety_flags || []).length
     ? `<div class="alert alert-danger mt-4">
@@ -444,19 +463,15 @@ function renderResult(data) {
   // the reason is stated plainly instead of leaving a bare result.
   const recQuery = new URLSearchParams({
     specialty: data.recommended_specialty || '',
-    condition: data.differential?.[0]?.condition || '',
     urgent: level >= 4 ? 'true' : 'false',
   });
-  const selfCareNote = i18n.pick(data.self_care_note, data.self_care_note_bn);
   const selfCare = data.needs_doctor === false && level <= 2;
-  const doctorAction = selfCare && selfCareNote
-    ? `<div class="alert alert-success mt-4">
-         <div><strong>${escapeHtml(i18n.t('triage.noDoctorNeeded'))}</strong></div>
-         <div class="mt-2">${escapeHtml(selfCareNote)}</div>
-       </div>
-       <a class="btn btn-secondary btn-block mt-4" href="recommend.html?${recQuery}">
+  const doctorAction = selfCare
+    ? `<a class="btn btn-secondary btn-block mt-4" href="recommend.html?${recQuery}">
          ${escapeHtml(i18n.t('triage.seeDoctorAnyway'))}</a>`
-    : level === 5 ? '' : `<a class="btn btn-secondary btn-block mt-4"
+    : level === 5 ? '' : data.urgent_in_person
+      ? `<a class="btn btn-secondary btn-block mt-4" href="hospitals.html">${escapeHtml(i18n.t('triage.findHospital'))}</a>`
+      : `<a class="btn btn-secondary btn-block mt-4"
          href="recommend.html?${recQuery}">
          ${escapeHtml(i18n.t('rec.title'))}</a>`;
 
@@ -466,33 +481,21 @@ function renderResult(data) {
         ${escapeHtml(absent.join(', '))}</p>`
     : '';
 
-  const differential = !selfCare && (data.differential || []).length
+  const differential = !selfCare && level < 5 && !data.is_underdetermined && (data.differential || []).length
     ? `<div class="card mt-4">
          <div class="row-between">
-           <h3 class="mb-0">${escapeHtml(data.is_underdetermined
-             ? i18n.t('triage.commonCauses') : i18n.t('triage.differential'))}</h3>
+           <h3 class="mb-0">${escapeHtml(i18n.t('triage.differential'))}</h3>
          </div>
-         ${data.is_underdetermined
-           ? `<p class="small muted mt-2">${escapeHtml(i18n.t('triage.thinEvidence'))}</p>`
-           : ''}
          <div class="stack mt-4">
            ${data.differential.map((item) => {
              const name = i18n.pick(item.name_en, item.name_bn);
-             const advice = i18n.pick(item.advice_en, item.advice_bn);
              const symptoms = (item.matched_symptoms || [])
                .map((s) => escapeHtml(symptomLabel(s))).join(', ');
-             return `<div class="condition-row${item.is_red_flag ? ' condition-urgent' : ''}">
+             return `<div class="condition-row">
                <strong>${escapeHtml(name)}</strong>
-               ${item.is_red_flag
-                 ? `<div class="tiny bold" style="color:var(--danger);margin-top:.35rem">
-                      ⚠ ${escapeHtml(i18n.t('triage.urgentCare'))}</div>`
-                 : ''}
                ${symptoms
                  ? `<div class="tiny subtle" style="margin-top:.25rem">
                       ${escapeHtml(i18n.t('triage.basedOn'))}: ${symptoms}</div>`
-                 : ''}
-               ${advice
-                 ? `<div class="small" style="margin-top:.35rem">${escapeHtml(advice)}</div>`
                  : ''}
              </div>`;
            }).join('')}
@@ -504,7 +507,7 @@ function renderResult(data) {
   // Source cards are metadata from the curated server-side catalogue, not
   // generated medical instructions. Only approved publisher links are rendered.
   const evidence = (data.evidence_sources || []).filter((source) =>
-    /^https:\/\/www\.(?:who\.int\/|nice\.org\.uk\/guidance\/)/.test(String(source.url || ''))
+    /^https:\/\/www\.(?:who\.int\/|nice\.org\.uk\/guidance\/|nhs\.uk\/symptoms\/)/.test(String(source.url || ''))
   );
   const evidenceCards = evidence.length
     ? `<div class="card mt-4">
@@ -514,9 +517,9 @@ function renderResult(data) {
            : 'These are references, not a diagnosis or personal treatment plan.'}</p>
          <div class="stack mt-4">${evidence.map((source) => `
            <div class="condition-row">
-             <strong>${escapeHtml(source.title || '')}</strong>
+             <strong>${escapeHtml(i18n.pick(source.title, source.title_bn) || '')}</strong>
              <div class="tiny subtle mt-2">${escapeHtml(source.publisher || '')} · ${escapeHtml(String(source.year || ''))}</div>
-             <div class="small mt-2">${escapeHtml(source.scope || '')}</div>
+             <div class="small mt-2">${escapeHtml(i18n.pick(source.scope, source.scope_bn) || '')}</div>
              <a class="small" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">
                ${i18n.lang === 'bn' ? 'মূল উৎস দেখুন' : 'Open primary source'}</a>
            </div>`).join('')}</div>
@@ -524,24 +527,35 @@ function renderResult(data) {
     : '';
 
   const graph = data.care_pathway_graph;
-  const graphNodes = (graph?.nodes || []).map((node) => escapeHtml(node.label || node.id)).join(' → ');
+  const banglaSteps = {
+    input: 'উপসর্গ গ্রহণ', normalise: 'উপসর্গ বোঝা', safety: 'জরুরি সংকেত যাচাই',
+    ml: 'সম্ভাব্য কারণ মূল্যায়ন', rag: 'প্রাসঙ্গিক উৎস খোঁজা',
+    clinician_or_self_care: 'পরবর্তী করণীয়', emergency_referral: 'জরুরি চিকিৎসার নির্দেশনা',
+  };
+  const graphNodes = (graph?.nodes || []).map((node) =>
+    escapeHtml(i18n.pick(node.label || node.id, banglaSteps[node.id]))).join(' → ');
   const graphCard = !selfCare && graphNodes
-    ? `<div class="card mt-4">
-         <h3 class="mb-0">${i18n.lang === 'bn' ? 'AI নিরাপত্তা পথ' : 'AI safety pathway'}</h3>
+    ? `<details class="card mt-4">
+         <summary>${i18n.lang === 'bn' ? 'AI কীভাবে ফল তৈরি করেছে' : 'How AI produced this result'}</summary>
          <p class="small mt-2">${graphNodes}</p>
-         <p class="hint mt-2">${escapeHtml(graph.invariant || '')}</p>
-       </div>`
+         <p class="hint mt-2">${escapeHtml(i18n.pick(graph.invariant || '', 'জরুরি সংকেত ধরা পড়লে সে অনুযায়ী করণীয় দেখানো হয়।'))}</p>
+       </details>`
     : '';
 
   resultEl.innerHTML = `
     <div class="card severity-banner severity-${selfCare ? 1 : level}">
       <div class="row-between">
-        ${severityChip(selfCare ? 1 : level)}
+        ${data.urgent_in_person
+          ? `<strong>${banglaUI ? 'আজই সরাসরি চিকিৎসা নিন' : 'Seek in-person care today'}</strong>`
+          : severityChip(selfCare ? 1 : level)}
       </div>
       <h3 class="mt-4">${escapeHtml(condition || '')}</h3>
       <p>${escapeHtml(advice || '')}</p>
       ${reason}
+      ${uncertainty}
       ${flags}
+      ${emergencyAction}
+      ${doctorAction}
     </div>
 
     ${differential}
@@ -554,13 +568,11 @@ function renderResult(data) {
       ${aiNote}
       <div class="field">
         <div class="label">${escapeHtml(i18n.t('triage.specialty'))}</div>
-        <div>${escapeHtml(data.recommended_specialty || '-')}</div>
+        <div>${escapeHtml(specialtyLabel(data.recommended_specialty))}</div>
       </div>
-      ${emergencyAction}
-      ${doctorAction}
       <p class="hint mt-4">${escapeHtml(disclaimer || i18n.t('disclaimer'))}</p>
     </div>
-    ${level < 5 && data.recommended_specialty ? `<section class="card mt-4" id="nearbyDoctor">
+    ${level < 5 && !data.urgent_in_person && data.recommended_specialty ? `<section class="card mt-4" id="nearbyDoctor">
       <h3>${banglaUI ? 'কাছাকাছি চিকিৎসক' : 'Doctor near you'}</h3>
       <div data-doctor></div>
       <p class="hint" role="status"></p>

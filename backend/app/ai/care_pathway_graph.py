@@ -15,7 +15,7 @@ def build_care_pathway_graph(*, triage_level: str, safety_flags: list[str]) -> d
         {"id": "normalise", "label": "Closed-vocabulary LLM + lexicon normalisation", "kind": "llm"},
         {"id": "safety", "label": "Deterministic red-flag safety rules", "kind": "safety"},
         {"id": "ml", "label": "Calibrated ML confidence", "kind": "ml"},
-        {"id": "rag", "label": "WHO evidence retrieval", "kind": "rag"},
+        {"id": "rag", "label": "Curated clinical reference retrieval", "kind": "rag"},
         {"id": route, "label": "Emergency referral" if emergency else "Care pathway and clinician handoff", "kind": "outcome"},
     ]
     return {

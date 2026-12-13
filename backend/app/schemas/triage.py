@@ -109,6 +109,7 @@ class TriageResponse(BaseModel):
     # True when a single ordinary symptom cannot support naming a condition,
     # so the interface describes common causes instead of asserting one.
     is_underdetermined: bool = False
+    urgent_in_person: bool = False
     advice: str
     advice_bn: str = ""
     disclaimer: str

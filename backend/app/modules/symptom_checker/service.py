@@ -15,7 +15,7 @@ table in ``app.ai.safety`` and can only raise severity, never lower it.
 from typing import Optional
 
 from app.ai.differential import differential_with_provenance
-from app.ai.differential import is_underdetermined, recommended_specialty
+from app.ai.differential import is_underdetermined, patient_differential, recommended_specialty
 from app.ai.dialogue import response_evidence
 from app.ai.lexicon import SYMPTOMS
 from app.ai.extraction import extract
@@ -185,6 +185,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
     conditions, ranking_provenance = differential_with_provenance(
         found, duration_days=result.duration_days, age=age, negated_symptoms=absent,
     )
+    conditions = patient_differential(conditions, found_set, result.duration_days)
     discovery = discovery_tier(request.symptoms)
     # One block explains every layer that shaped the answer: what the text
     # normaliser contributed, what the learned ranker did to the ordering, and
@@ -212,7 +213,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
             matched_symptoms=[_readable(s) for s in found],
             reported_absent_symptoms=absent,
             safety_flags=[f["flag"] for f in flags],
-            differential=conditions,
+            differential=[],
             advice=EMERGENCY_ADVICE,
             advice_bn=EMERGENCY_ADVICE_BN,
             disclaimer=CLINICAL_DISCLAIMER,
@@ -235,6 +236,19 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
         matched = _rule_matches(rule, found_set)
         if matched:
             candidates.append((SEVERITY_PRIORITY[rule["severity"]], len(matched), rule, matched))
+
+    if "abdominal_pain" in found_set and found_set & {"fever", "high_fever"}:
+        urgency = request.answers.get("abdominal_progression") == "yes"
+        abdominal_rule = {
+            "code": "ABDOMINAL_PAIN_WITH_FEVER",
+            "severity": "SPECIALIST" if urgency else "GP_VISIT",
+            "condition": "Abdominal pain with fever needs assessment",
+            "condition_bn": "জ্বরের সঙ্গে পেটব্যথা",
+            "specialty": "General Physician",
+            "advice": "Get an in-person assessment today. If the pain becomes severe, seek emergency care.",
+            "advice_bn": "আজই সরাসরি চিকিৎসকের কাছে মূল্যায়ন করান। ব্যথা তীব্র হলে জরুরি বিভাগে যান।",
+        }
+        candidates.insert(0, (SEVERITY_PRIORITY[abdominal_rule["severity"]], 2, abdominal_rule, ["abdominal_pain", "fever"]))
 
     age_question = age_context_question(found_set, age)
     if age_question and request.answers.get(age_question.id) == "yes":
@@ -267,17 +281,20 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
             "fever", "high_fever", "cough", "sore_throat", "runny_nose",
         }
         age_review = rule["code"] == "AGE_SPECIFIC_REVIEW"
-        thin = is_underdetermined(found) or nonspecific_fever_cough or age_review
+        abdominal_review = rule["code"] == "ABDOMINAL_PAIN_WITH_FEVER"
+        thin = is_underdetermined(found) or not conditions or nonspecific_fever_cough or age_review or abdominal_review
         top = _headline(conditions)
         use_differential = bool(top and top["likelihood"] >= 0.45 and not thin)
 
         condition_en = top["name_en"] if use_differential else rule["condition"]
         condition_bn = top["name_bn"] if use_differential else rule["condition_bn"]
 
-        if age_review or nonspecific_fever_cough or not _needs_doctor(severity):
+        if age_review or nonspecific_fever_cough or abdominal_review or not _needs_doctor(severity):
             referral = rule["specialty"]
         else:
-            referral = recommended_specialty(conditions)
+            referral = recommended_specialty(
+                [item for item in conditions if severity == "SPECIALIST" or not item["is_red_flag"]],
+            )
         if not referral:
             referral = (
                 _specialty_for(found)
@@ -285,7 +302,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
                 else rule["specialty"]
             )
 
-        confidence = 55 if nonspecific_fever_cough or age_review else _confidence(rule, len(matched))
+        confidence = 55 if thin else _confidence(rule, len(matched))
         band, low, notes = _uncertainty(confidence, len(matched), thin)
         return TriageResponse(
             triage_level=TriageLevel(severity),
@@ -300,7 +317,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
             matched_symptoms=[_readable(s) for s in found],
             reported_absent_symptoms=absent,
             safety_flags=[],
-            differential=[] if nonspecific_fever_cough or age_review else conditions,
+            differential=[] if nonspecific_fever_cough or age_review or abdominal_review else conditions,
             advice=rule["advice"],
             advice_bn=rule["advice_bn"],
             disclaimer=CLINICAL_DISCLAIMER,
@@ -317,6 +334,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
                 "" if _needs_doctor(severity) else _SELF_CARE_NOTE_BN
             ),
             is_underdetermined=thin,
+            urgent_in_person=abdominal_review and request.answers.get("abdominal_progression") == "yes",
         )
 
     # ---- Recognised symptoms but no rule: use lexicon acuity -------------
@@ -324,7 +342,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
     if baseline:
         severity = LEVEL_TO_SEVERITY[baseline]
         headline = _headline(conditions)
-        thin = is_underdetermined(found)
+        thin = is_underdetermined(found) or not conditions
         band, low, notes = _uncertainty(60, len(found), thin)
         return TriageResponse(
             triage_level=TriageLevel(severity),
@@ -347,7 +365,9 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
                 )
             ),
             recommended_specialty=(
-                recommended_specialty(conditions) or _specialty_for(found)
+                recommended_specialty(
+                    [item for item in conditions if severity == "SPECIALIST" or not item["is_red_flag"]],
+                ) or _specialty_for(found)
             ),
             confidence=60,
             confidence_band=band,
