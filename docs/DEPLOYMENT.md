@@ -205,6 +205,7 @@ DATABASE_URL=postgresql+psycopg2://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}
 | `CORS_ORIGINS` | if the frontend is elsewhere | The frontend's public address. Not needed when the container serves both. |
 | `WEB_CONCURRENCY` | recommended | Each worker holds ~190 MB once the models load. `2` on 1 GB, `1` on 512 MB. |
 | `SEED_ON_START` | optional | `true` loads the 570 hospitals, 50 doctors and drug data on first boot. |
+| `SEED_DEMO_ACCOUNTS` | optional | Leave unset in production. `true` also creates the demo logins, whose passwords are published in the README. The seed log warns about any existing account that still accepts a published password. |
 | `PORT` | automatic | Supplied by the host; the entrypoint binds to it. |
 
 To include the imaging models, add `--with-skin` to the `prepare_all.py` call
@@ -259,7 +260,7 @@ Expect an `access_token`.
 | Symptom | Cause |
 |---|---|
 | 503 mentioning the schema | Migrations have not run. Check the build log. |
-| 401 on the demo account | Seed data is absent. Run `scripts/seed_database.py` against the deployment database. |
+| 401 on the demo account | Seed data is absent, or this is a production deployment, where demo accounts are not created unless `SEED_DEMO_ACCOUNTS=true`. |
 | Pages load, every action fails | Open the console. A CORS message means the API does not allow the frontend's origin; a request to `localhost:8000` means the pages were built without `API_BASE_URL`. |
 | Skin or X-ray says unavailable | Expected on Vercel. The models are not in the bundle. |
 
