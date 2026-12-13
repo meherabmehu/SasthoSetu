@@ -50,3 +50,34 @@ def test_urination_and_thirst_are_recorded_as_separate_symptoms():
     assert set(extract("ঘন ঘন প্রস্রাব, অতিরিক্ত পিপাসা").symptoms) == {
         "frequent_urination", "excessive_thirst",
     }
+
+
+def test_fever_aches_and_diarrhea_prioritize_hydration_and_withhold_unproven_causes():
+    from app.modules.symptom_checker.service import triage_symptoms
+    from app.schemas.triage import TriageRequest
+
+    note = "তিন দিন ধরে জ্বর, পাতলা পায়খানা, শরীর ব্যথা"
+    answers = {"dengue_warning_abdomen": "no"}
+    for modality in ("text", "voice", "image", "record"):
+        reply = next_questions(note, answers=answers, age_years=30, modality=modality)
+        assert [question["id"] for question in reply["questions"]] == ["diarrhea_hydration"]
+    for answer in ("yes", "no", "unknown"):
+        outcome = triage_symptoms(TriageRequest(
+            symptoms=note, age_years=30, answers={**answers, "diarrhea_hydration": answer},
+        ), use_llm=False)
+        assert outcome.possible_condition_bn == "জ্বরের সঙ্গে পাতলা পায়খানা"
+        assert "আজই" in outcome.advice_bn
+        assert outcome.is_underdetermined and not outcome.differential
+        assert outcome.urgent_in_person == (answer == "yes")
+        assert [source["id"] for source in outcome.evidence_sources] == ["niddk_diarrhea"]
+
+
+def test_dengue_warning_remains_emergency_even_when_diarrhea_dominates():
+    from app.modules.symptom_checker.service import triage_symptoms
+    from app.schemas.triage import TriageRequest
+
+    outcome = triage_symptoms(TriageRequest(
+        symptoms="জ্বর, পাতলা পায়খানা, শরীর ব্যথা",
+        answers={"dengue_warning_abdomen": "yes"},
+    ), use_llm=False)
+    assert outcome.triage_level.value == "EMERGENCY" and not outcome.differential

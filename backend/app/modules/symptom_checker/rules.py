@@ -33,15 +33,15 @@ LEVEL_TO_SEVERITY = {
 # "all" requires every listed symptom; "any" requires at least one.
 CONDITION_RULES = [
     {
-        "code": "FEBRILE_ILLNESS_DENGUE",
+        "code": "FEVER_WITH_ACHES",
         "symptoms": ["fever", "body_ache"],
         "match": "all",
-        "severity": "SPECIALIST",
-        "condition": "Possible dengue or another febrile illness",
-        "condition_bn": "সম্ভাব্য ডেঙ্গু বা অন্য জ্বরজনিত অসুস্থতা",
-        "specialty": "Internal Medicine",
-        "advice": "Arrange an urgent medical consultation. Testing may be needed.",
-        "advice_bn": "দ্রুত চিকিৎসকের পরামর্শ নিন। পরীক্ষা প্রয়োজন হতে পারে।",
+        "severity": "GP_VISIT",
+        "condition": "Fever with body aches",
+        "condition_bn": "জ্বর ও শরীরব্যথা",
+        "specialty": "General Physician",
+        "advice": "Contact a clinician for an assessment. Seek urgent care if symptoms worsen or warning signs appear.",
+        "advice_bn": "উপসর্গগুলো জানিয়ে চিকিৎসকের পরামর্শ নিন। অবস্থা খারাপ হলে দ্রুত চিকিৎসা নিন।",
     },
     {
         "code": "DEHYDRATION_RISK",

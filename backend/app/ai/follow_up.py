@@ -193,6 +193,12 @@ _CHILD_GUT_INTAKE = Question(
     "বমি বা পাতলা পায়খানা শুরুর পর থেকে শিশুর প্রস্রাব কি স্বাভাবিকের চেয়ে অনেক কম?",
     options=YES_NO, priority=117,
 )
+_DIARRHEA_HYDRATION = Question(
+    "diarrhea_hydration",
+    "Is your urine much less than usual, or are you unable to drink or keep fluids down?",
+    "প্রস্রাব কি স্বাভাবিকের তুলনায় অনেক কম, অথবা পানি বা খাবার স্যালাইন পান করতে বা পেটে রাখতে পারছেন না?",
+    options=YES_NO, priority=116,
+)
 _OLDER_RESPIRATORY_CONTEXT = Question(
     "older_respiratory_context",
     "Do you have a long term lung condition, a weakened immune system, or need help with daily activities because of frailty?",
@@ -201,7 +207,7 @@ _OLDER_RESPIRATORY_CONTEXT = Question(
 )
 _CHOICE_IDS = {
     "dengue_warning_abdomen", _ABDOMINAL_ONSET.id, _ABDOMINAL_PROGRESSION.id, _HEADACHE_ONSET.id,
-    _CHILD_FEVER_INTAKE.id, _CHILD_GUT_INTAKE.id, _OLDER_RESPIRATORY_CONTEXT.id,
+    _CHILD_FEVER_INTAKE.id, _CHILD_GUT_INTAKE.id, _OLDER_RESPIRATORY_CONTEXT.id, _DIARRHEA_HYDRATION.id,
 }
 
 
@@ -445,9 +451,14 @@ def next_questions(
     can_ask = not flags
     bank = _presentation_questions(extracted, image_context) if can_ask else []
     if can_ask:
-        age_question = age_context_question(symptoms, age_years if age_years is not None else extracted.age)
+        age = age_years if age_years is not None else extracted.age
+        age_question = age_context_question(symptoms, age)
         if age_question:
             bank.append(age_question)
+        if (age is None or age >= 5) and "diarrhea" in symptoms and (
+            symptoms & _FEVER or (extracted.duration_days or 0) >= 3
+        ):
+            bank.append(_DIARRHEA_HYDRATION)
     insufficient = not symptoms and not flags
     if can_ask and insufficient and not image_context:
         bank = [_BANK["clarify_symptom"]]

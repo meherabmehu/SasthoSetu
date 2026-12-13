@@ -286,7 +286,7 @@ CONDITIONS = {
     # -------------------------------------------------------- gastrointestinal
     "acute_gastroenteritis": {
         "en": "Acute gastroenteritis",
-        "bn": "পেটের সংক্রমণ (ডায়রিয়া ও বমি)",
+        "bn": "সম্ভাব্য অন্ত্রের সংক্রমণ",
         "specialty": "Internal Medicine",
         "required": [],
         "supporting": {

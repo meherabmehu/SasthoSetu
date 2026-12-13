@@ -5,6 +5,7 @@ that paraphrases treatment guidance. It returns source cards for clinician
 review after the deterministic triage decision has already been made.
 """
 from __future__ import annotations
+from .differential import has_dengue_pattern
 
 
 _SOURCES = {
@@ -56,9 +57,16 @@ _SOURCES = {
         "scope": "When abdominal pain needs medical assessment.",
         "scope_bn": "পেটব্যথায় কখন চিকিৎসকের মূল্যায়ন দরকার।",
     },
+    "niddk_diarrhea": {
+        "id": "niddk_diarrhea",
+        "title": "NIDDK guidance on diarrhoea and dehydration",
+        "title_bn": "পাতলা পায়খানা ও পানিশূন্যতা নিয়ে NIDDK নির্দেশিকা",
+        "publisher": "NIDDK",
+        "url": "https://www.niddk.nih.gov/health-information/digestive-diseases/diarrhea/symptoms-causes",
+        "scope": "Dehydration signs and when to seek medical assessment for diarrhoea.",
+        "scope_bn": "পানিশূন্যতার লক্ষণ ও পাতলা পায়খানায় কখন চিকিৎসা নিতে হয়।",
+    },
 }
-
-_DENGUE_CONTEXT = {"rash", "skin_rash", "joint_pain", "body_ache", "eye_pain"}
 
 
 def retrieve_guidance_sources(
@@ -77,10 +85,11 @@ def retrieve_guidance_sources(
     reported = set(symptoms)
     if "abdominal_pain" in reported:
         source_ids.append("nhs_abdominal_pain")
+    if "diarrhea" in reported:
+        source_ids.append("niddk_diarrhea")
     if reported & {"cough", "runny_nose", "sore_throat"}:
         source_ids.append("nice_acute_respiratory_assessment")
-    if ("dengue" in condition or "reported_warning_sign" in safety_flags
-            or (reported & {"fever", "high_fever"} and reported & _DENGUE_CONTEXT)):
+    if "dengue" in condition or has_dengue_pattern(reported):
         source_ids.extend(["who_dengue_primary_care", "who_arboviral_guideline"])
     seen: set[str] = set()
     return [

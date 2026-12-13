@@ -21,6 +21,7 @@ in every response says so.
 """
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -281,6 +282,14 @@ def recommended_specialty(results: list[dict]) -> Optional[str]:
     return results[0]["specialty"]
 
 
+def has_dengue_pattern(symptoms: set[str]) -> bool:
+    fever = bool(symptoms & {"fever", "high_fever"})
+    rash = bool(symptoms & {"skin_rash", "rash"})
+    aches = bool(symptoms & {"body_ache", "joint_pain"})
+    eye_pain = "eye_pain" in symptoms
+    return fever and sum((rash, aches, eye_pain)) >= 2
+
+
 def patient_differential(results: list[dict], symptoms: set[str], duration_days: int | None) -> list[dict]:
     """Expose supported possibilities without turning their catalogue advice into patient instructions."""
     if is_underdetermined(symptoms) or symptoms <= {"abdominal_pain", "fever", "high_fever"}:
@@ -290,6 +299,14 @@ def patient_differential(results: list[dict], symptoms: set[str], duration_days:
         matched = set(item["matched_symptoms"])
         key = item["condition"]
         if item["contradicted_by"] or (len(matched) < 2 and not any(map(_is_alarming, matched))):
+            continue
+        if key in {"typhoid", "malaria"}:
+            continue
+        if key == "dengue" and not has_dengue_pattern(symptoms):
+            continue
+        if key == "chikungunya" and "joint_pain" not in symptoms:
+            continue
+        if key == "influenza" and not symptoms & {"cough", "sore_throat", "runny_nose"}:
             continue
         if key == "acute_gastroenteritis" and not symptoms & {"diarrhea", "vomiting"}:
             continue
@@ -301,4 +318,10 @@ def patient_differential(results: list[dict], symptoms: set[str], duration_days:
         if minimum and (duration_days is None or duration_days < minimum):
             continue
         candidates.append({**item, "advice_en": "", "advice_bn": ""})
-    return candidates
+    # A different model score does not distinguish labels supported by
+    # exactly the same observations. Withhold that group from patient output.
+    evidence_counts = Counter(frozenset(item["matched_symptoms"]) for item in candidates)
+    return [
+        item for item in candidates
+        if evidence_counts[frozenset(item["matched_symptoms"])] == 1
+    ]

@@ -250,6 +250,21 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
         }
         candidates.insert(0, (SEVERITY_PRIORITY[abdominal_rule["severity"]], 2, abdominal_rule, ["abdominal_pain", "fever"]))
 
+    fever = found_set & {"fever", "high_fever"}
+    bowel_in_person = bool(found_set & {"bloody_stool"}) or request.answers.get("diarrhea_hydration") == "yes"
+    if "diarrhea" in found_set and (fever or bowel_in_person or (result.duration_days or 0) >= 3):
+        bowel_rule = {
+            "code": "DIARRHEA_NEEDS_REVIEW",
+            "severity": "SPECIALIST" if bowel_in_person else "GP_VISIT",
+            "condition": "Diarrhoea with fever" if fever else "Diarrhoea needs assessment",
+            "condition_bn": "জ্বরের সঙ্গে পাতলা পায়খানা" if fever else "পাতলা পায়খানার মূল্যায়ন প্রয়োজন",
+            "specialty": "Paediatrics" if age is not None and age < 5 else "General Physician",
+            "advice": "Get an in-person assessment today. If you can drink, take small sips of oral rehydration solution.",
+            "advice_bn": "আজই সরাসরি চিকিৎসকের কাছে মূল্যায়ন করান। পান করতে পারলে অল্প অল্প করে খাবার স্যালাইন পান করুন।",
+        }
+        matched = sorted(fever | {"diarrhea"})
+        candidates.insert(0, (SEVERITY_PRIORITY[bowel_rule["severity"]], len(matched), bowel_rule, matched))
+
     age_question = age_context_question(found_set, age)
     if age_question and request.answers.get(age_question.id) == "yes":
         child = age < 5
@@ -282,14 +297,16 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
         }
         age_review = rule["code"] == "AGE_SPECIFIC_REVIEW"
         abdominal_review = rule["code"] == "ABDOMINAL_PAIN_WITH_FEVER"
-        thin = is_underdetermined(found) or not conditions or nonspecific_fever_cough or age_review or abdominal_review
+        bowel_review = rule["code"] == "DIARRHEA_NEEDS_REVIEW"
+        focused_review = nonspecific_fever_cough or age_review or abdominal_review or bowel_review
+        thin = is_underdetermined(found) or not conditions or focused_review
         top = _headline(conditions)
         use_differential = bool(top and top["likelihood"] >= 0.45 and not thin)
 
         condition_en = top["name_en"] if use_differential else rule["condition"]
         condition_bn = top["name_bn"] if use_differential else rule["condition_bn"]
 
-        if age_review or nonspecific_fever_cough or abdominal_review or not _needs_doctor(severity):
+        if focused_review or not _needs_doctor(severity):
             referral = rule["specialty"]
         else:
             referral = recommended_specialty(
@@ -317,7 +334,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
             matched_symptoms=[_readable(s) for s in found],
             reported_absent_symptoms=absent,
             safety_flags=[],
-            differential=[] if nonspecific_fever_cough or age_review or abdominal_review else conditions,
+            differential=[] if focused_review else conditions,
             advice=rule["advice"],
             advice_bn=rule["advice_bn"],
             disclaimer=CLINICAL_DISCLAIMER,
@@ -334,7 +351,8 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
                 "" if _needs_doctor(severity) else _SELF_CARE_NOTE_BN
             ),
             is_underdetermined=thin,
-            urgent_in_person=abdominal_review and request.answers.get("abdominal_progression") == "yes",
+            urgent_in_person=(abdominal_review and request.answers.get("abdominal_progression") == "yes")
+            or (bowel_review and bowel_in_person),
         )
 
     # ---- Recognised symptoms but no rule: use lexicon acuity -------------
