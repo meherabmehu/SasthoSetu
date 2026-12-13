@@ -38,6 +38,11 @@ SCENARIOS = (
                           "buke betha ar shash nite koshto"),
      "", "", "emergency"),
 )
+# A routine note that does not say how long it has lasted gets a duration
+# question after its first check. These scenarios answer it the way a person
+# would in each language, so the run reaches the same final state as a user.
+DURATION_ANSWERS = ("2 days", "২ দিন", "2 din")
+ASKS_DURATION = {"respiratory", "stool", "skin"}
 
 
 def evaluate() -> list[dict]:
@@ -50,6 +55,8 @@ def evaluate() -> list[dict]:
                 answers = {}
                 if expected_question:
                     answers[expected_question] = answer[index] if isinstance(answer, tuple) else answer
+                if case in ASKS_DURATION:
+                    answers["duration"] = DURATION_ANSWERS[index]
                 final = next_questions(note, modality=modality, answers=answers)
                 triage = triage_symptoms(TriageRequest(symptoms=note, answers=answers), use_llm=False)
                 expected_emergency = expected_status == "emergency"

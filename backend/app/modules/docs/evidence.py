@@ -16,7 +16,7 @@ CASES = {
         "title": "An interview that stops when it has enough context",
         "note": "জ্বর ও কাশি",
         "language": "bn",
-        "answers": {"symptom:shortness_of_breath": "no"},
+        "answers": {"symptom:shortness_of_breath": "no", "duration": "২ দিন"},
         "link": "/triage.html",
     },
     "urgent": {
@@ -31,7 +31,7 @@ CASES = {
         "note": "vomiting",
         "language": "en",
         "image_kind": "xray",
-        "answers": {"symptom:shortness_of_breath": "no", "symptom:blood_vomiting": "no"},
+        "answers": {"symptom:shortness_of_breath": "no", "symptom:blood_vomiting": "no", "duration": "2 days"},
         "link": "/triage.html?image=xray",
     },
 }
