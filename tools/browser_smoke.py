@@ -5,6 +5,7 @@ python tools/browser_smoke.py # terminal 2; install Playwright's Chromium first
 """
 import os
 from pathlib import Path
+from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright
 
@@ -13,7 +14,10 @@ BASE = os.environ.get("QA_BASE_URL", "http://127.0.0.1:8765")
 
 def run():
     with sync_playwright() as playwright:
-        options = {"headless": True}
+        # A synthetic microphone lets the voice recording path run headless.
+        options = {"headless": True, "args": [
+            "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+        ]}
         if os.environ.get("QA_CHROMIUM_PATH"):
             options["executable_path"] = os.environ["QA_CHROMIUM_PATH"]
         browser = playwright.chromium.launch(**options)
@@ -41,16 +45,47 @@ def run():
         assert page.locator("#interviewReport tbody tr").count() >= 12
         assert page.locator("#product tbody tr").count() >= 12
 
+        # Voice input: a microphone recording sent for server transcription
+        # fills the note. It runs in its own context so that browser speech
+        # recognition can be removed, which makes the recording path run, and
+        # so that the service worker is blocked, which lets the fixtures below
+        # answer the API calls it would otherwise make itself.
+        voice = browser.new_context(
+            viewport={"width": 390, "height": 844},
+            permissions=["microphone"], service_workers="block",
+        )
+        voice.add_init_script(
+            "localStorage.setItem('sasthosetu.apiBase', " + json.dumps(BASE + "/api/v1") + ");"
+            "for (const name of ['SpeechRecognition', 'webkitSpeechRecognition'])"
+            " Object.defineProperty(window, name, {value: undefined, configurable: true});")
+        voice.route("**/ai/data-sources/status", lambda route: route.fulfill(
+            json={"voice": {"server_transcription_configured": True}}))
+        recordings = []
+
+        def transcribe_fixture(route):
+            recordings.append(route.request.headers["content-type"])
+            route.fulfill(json={"transcript": "fever and cough"})
+
+        voice.route("**/ai/voice/transcribe", transcribe_fixture)
+        voice_page = voice.new_page()
+        voice_page.on("pageerror", lambda error: errors.append(str(error)))
+        voice_page.goto(BASE + "/login.html")
+        voice_page.locator("#loginEmail").fill("patient@qa.example")
+        voice_page.locator("#loginPassword").fill("BrowserDemo123!")
+        voice_page.locator("#loginBtn").click()
+        voice_page.wait_for_url(lambda url: "login.html" not in str(url))
+        voice_page.goto(BASE + "/triage.html")
+        microphone = voice_page.locator("#micBtn")
+        microphone.wait_for()
+        microphone.click()
+        voice_page.locator('#micBtn[aria-pressed="true"]').wait_for()
+        microphone.click()
+        voice_page.wait_for_function("document.querySelector('#symptoms').value === 'fever and cough'")
+        assert len(recordings) == 1 and "multipart/form-data" in recordings[0]
+        voice.close()
+
         page.goto(BASE + "/triage.html")
         page.locator("#chips .chip").first.wait_for()
-        transcribe_url = "**/ai/voice/transcribe"
-        page.route(transcribe_url, lambda route: route.fulfill(json={"transcript": "fever and cough"}))
-        page.locator("#voiceUpload").set_input_files({
-            "name": "fixture.wav", "mimeType": "audio/wav", "buffer": b"synthetic fixture",
-        })
-        page.locator("#transcribeBtn").click()
-        page.wait_for_function("document.querySelector('#symptoms').value === 'fever and cough'")
-        page.unroute(transcribe_url)
         page.locator("#symptoms").fill("fever and cough")
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as simple:
             page.locator("#submitBtn").click()
@@ -59,7 +94,12 @@ def run():
         page.locator("#followUpError").wait_for()
         assert not page.locator("#result .severity-banner").count()
         page.locator('input[data-question="symptom:shortness_of_breath"][value="no"]').check()
-        with page.expect_response(lambda response: response.url.endswith("/triage/sessions")) as routine:
+        # A routine note without a duration asks for one after the breathing check.
+        with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as asked:
+            page.locator("#continueFollowUp").click()
+        assert [q["id"] for q in asked.value.json()["questions"]] == ["duration"]
+        page.locator('input[data-question="duration"]').fill("2")
+        with page.expect_response(lambda response: urlparse(response.url).path.endswith("/triage/sessions")) as routine:
             page.locator("#continueFollowUp").click()
         assert routine.value.ok
         page.locator("#result .severity-banner").wait_for()
@@ -69,6 +109,7 @@ def run():
         for question in ("shortness_of_breath", "blood_vomiting", "bloody_stool"):
             page.locator(f'input[data-question="symptom:{question}"][value="no"]').check()
             page.locator("#continueFollowUp").click()
+        page.locator('[data-duration="unknown"]').click()
         page.locator("#result .severity-banner").wait_for()
 
         page.locator("#symptoms").fill("high fever and body ache")
@@ -76,7 +117,7 @@ def run():
             page.locator("#submitBtn").click()
         assert interview.value.ok
         page.locator('input[data-question="dengue_warning_abdomen"][value="yes"]').check()
-        with page.expect_response(lambda response: response.url.endswith("/triage/sessions")) as assessment:
+        with page.expect_response(lambda response: urlparse(response.url).path.endswith("/triage/sessions")) as assessment:
             page.locator("#continueFollowUp").click()
         assert assessment.value.json()["triage_level"] == "EMERGENCY"
         page.locator("#result .severity-banner.severity-5").wait_for()
@@ -93,9 +134,11 @@ def run():
             })
 
         photo = {"name": "fixture.png", "mimeType": "image/png", "buffer": b"synthetic fixture"}
-        for kind, question in (
-            ("skin", "skin_change"), ("xray", "symptom:shortness_of_breath"),
-            ("eye", "vision_change"), ("oral", "oral_lesion"),
+        # The interview has no skip button: each image is screened once its
+        # question is answered.
+        for kind, question, answer in (
+            ("skin", "skin_change", "2"), ("xray", "symptom:shortness_of_breath", "no"),
+            ("eye", "vision_change", "unknown"), ("oral", "oral_lesion", "unknown"),
         ):
             page.route(f"**/ai/{kind}-check/status", lambda route: route.fulfill(json={"available": True}))
             page.route(f"**/ai/{kind}-check", screen_fixture)
@@ -108,19 +151,25 @@ def run():
             page.locator("#submitBtn").click()
             page.locator(f'[data-question="{question}"]').first.wait_for(state="attached")
             assert len(uploads) == ("skin", "xray", "eye", "oral").index(kind)
-            page.locator("#finishInterview").click()
+            if question.startswith("symptom:"):
+                page.locator(f'input[data-question="{question}"][value="{answer}"]').check()
+            else:
+                page.locator(f'input[data-question="{question}"]').fill(answer)
+            page.locator("#continueFollowUp").click()
             page.locator("#imageResult .card h3").wait_for()
             assert uploads[-1] == f"{kind}-check"
 
+        # The photo and its category are separate inputs: changing the category
+        # keeps the chosen photo and clears the previous category's result.
         page.locator("#imageKind").select_option("xray")
-        assert not page.locator("#imageUpload").input_value()
+        assert page.locator("#imageUpload").input_value()
         assert not page.locator("#imageResult .card").count()
-        page.locator("#imageUpload").set_input_files(photo)
         page.locator("#symptoms").fill("vomiting")
         page.locator("#submitBtn").click()
         for question in ("shortness_of_breath", "blood_vomiting"):
             page.locator(f'input[data-question="symptom:{question}"][value="no"]').check()
             page.locator("#continueFollowUp").click()
+        page.locator('[data-duration="1 day"]').click()
         page.locator("#result .severity-banner").wait_for()
         page.locator("#imageResult .card h3").wait_for()
         assert uploads[-1] == "xray-check"
