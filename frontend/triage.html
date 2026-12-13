@@ -745,7 +745,10 @@ form.addEventListener('submit', (event) => {
     showImageError('');
     imageCategory.removeAttribute('aria-invalid');
     imageUpload.removeAttribute('aria-invalid');
-    if (!imageKind) {
+    // A photo needs a category to choose its screening model. Typed symptoms
+    // without a photo still go through, so a reported emergency is never
+    // held back by the image form.
+    if (!imageKind && (file || !text)) {
       showImageError(i18n.t('imaging.selectCategory'), imageCategory);
       return;
     }
@@ -782,13 +785,14 @@ async function submitInterview() {
     const followUp = await api.post('/triage/follow-up', {
       ...body,
       modality,
-      image_kind: hasImageContext ? kind : null,
+      image_kind: hasImageContext ? kind || null : null,
       limit: 1,
     }, { auth: session.isAuthenticated });
     if (hasImageContext && !file && followUp.status !== 'emergency') {
       resultEl.replaceChildren();
       endInterview();
-      showImageError(i18n.t('skin.needPhoto'), imageUpload);
+      if (kind) showImageError(i18n.t('skin.needPhoto'), imageUpload);
+      else showImageError(i18n.t('imaging.selectCategory'), imageCategory);
       return;
     }
     if (renderFollowUps(followUp)) return;
