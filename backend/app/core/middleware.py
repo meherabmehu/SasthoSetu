@@ -33,7 +33,9 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "geolocation=(self), microphone=(), camera=()",
+    # The voice button records through the browser, so the microphone is
+    # allowed for this origin only. microphone=() blocked it on every page.
+    "Permissions-Policy": "geolocation=(self), microphone=(self), camera=()",
     "Cross-Origin-Opener-Policy": "same-origin",
 }
 

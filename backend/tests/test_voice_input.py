@@ -176,5 +176,40 @@ class SpeechConfigurationTests(unittest.TestCase):
                     os.environ[key] = value
 
 
+class MicrophonePermissionTests(unittest.TestCase):
+    """The pages must be allowed to use the microphone the voice button asks for.
+
+    The voice button records through the browser. A Permissions-Policy of
+    microphone=() blocks that on every page the application serves, so voice
+    input fails for every user while every server-side test still passes.
+    """
+
+    @staticmethod
+    def _microphone(policy: str) -> str:
+        directives = dict(
+            part.strip().split("=", 1) for part in policy.split(",") if part.strip()
+        )
+        return directives.get("microphone", "")
+
+    def test_pages_served_by_the_api_allow_the_microphone_for_this_origin(self):
+        from app.core.middleware import SECURITY_HEADERS
+
+        self.assertEqual("(self)", self._microphone(SECURITY_HEADERS["Permissions-Policy"]))
+
+    def test_the_static_deployment_allows_the_microphone_for_this_origin(self):
+        import json
+        from pathlib import Path
+
+        manifest = Path(__file__).resolve().parents[2] / "vercel.json"
+        rules = json.loads(manifest.read_text(encoding="utf-8"))["headers"]
+        policies = [
+            header["value"] for rule in rules for header in rule["headers"]
+            if header["key"] == "Permissions-Policy"
+        ]
+        self.assertTrue(policies)
+        for policy in policies:
+            self.assertEqual("(self)", self._microphone(policy))
+
+
 if __name__ == "__main__":
     unittest.main()
