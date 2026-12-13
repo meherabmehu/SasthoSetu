@@ -30,6 +30,11 @@ API_CLIENT = FRONTEND / "assets" / "js" / "api.js"
 NOT_NAVIGABLE = {"offline.html"}
 # The published document and its editor require passing an online gate.
 ONLINE_ONLY = {"docs.html", "docs-admin.html"}
+# Video recording scenes are fixed-size capture assets for the submission
+# video, not pages of the application. Nothing in the app links to them, and
+# caching them would cost every patient's phone storage and data for pages
+# they never open. tools/accessibility_audit.py excludes them the same way.
+RECORDING_SCENE_PREFIX = "aibc-"
 
 
 def shell_assets() -> set[str]:
@@ -46,6 +51,7 @@ class ServiceWorkerTests(unittest.TestCase):
         cached = shell_assets()
         pages = {
             path.name for path in FRONTEND.glob("*.html")
+            if not path.name.startswith(RECORDING_SCENE_PREFIX)
         } - NOT_NAVIGABLE - ONLINE_ONLY
 
         missing = sorted(pages - cached)
