@@ -20,7 +20,9 @@ services:
     # region.
     region: singapore
     healthCheckPath: /health
-    autoDeployTrigger: commit
+    # Deploy a commit only after its GitHub checks pass. With "commit", every
+    # push went live even while CI was failing.
+    autoDeployTrigger: checksPass
     envVars:
       - key: APP_ENV
         value: production
