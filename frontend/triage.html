@@ -853,7 +853,7 @@ async function loadHistory() {
     list.innerHTML = data.items.map((item) => `
       <div class="list-item">
         <div>
-          <h4>${escapeHtml(item.input_text.slice(0, 70))}${item.input_text.length > 70 ? '…' : ''}</h4>
+          <h3 class="heading-sm">${escapeHtml(item.input_text.slice(0, 70))}${item.input_text.length > 70 ? '…' : ''}</h3>
           <div class="list-meta">
             <span>${escapeHtml(formatDateTime(item.created_at))}</span>
             <span>${escapeHtml(item.recommended_specialty || '')}</span>
