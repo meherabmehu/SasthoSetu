@@ -507,7 +507,7 @@ function renderResult(data) {
   // Source cards are metadata from the curated server-side catalogue, not
   // generated medical instructions. Only approved publisher links are rendered.
   const evidence = (data.evidence_sources || []).filter((source) =>
-    /^https:\/\/www\.(?:who\.int\/|nice\.org\.uk\/guidance\/|nhs\.uk\/symptoms\/)/.test(String(source.url || ''))
+    /^https:\/\/www\.(?:who\.int\/|nice\.org\.uk\/guidance\/|nhs\.uk\/symptoms\/|niddk\.nih\.gov\/health-information\/)/.test(String(source.url || ''))
   );
   const evidenceCards = evidence.length
     ? `<div class="card mt-4">

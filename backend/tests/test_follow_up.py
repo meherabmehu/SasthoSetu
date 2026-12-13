@@ -229,7 +229,7 @@ def test_fever_warning_answer_prevents_repeating_the_bleeding_checks():
     note = "high fever, vomiting and diarrhea"
     assert next_questions(note)["questions"][0]["id"] == "dengue_warning_abdomen"
     result = next_questions(note, answers={"dengue_warning_abdomen": "no", "duration": "2 days"})
-    assert result["complete_enough_for_triage"]
+    assert [question["id"] for question in result["questions"]] == ["diarrhea_hydration"]
 
 
 def test_emergency_answer_ends_the_interview_even_with_more_checks_available():

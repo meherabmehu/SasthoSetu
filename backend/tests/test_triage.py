@@ -196,14 +196,10 @@ class EvidenceThresholdTests(unittest.TestCase):
         keys = [item["condition"] for item in differential(["shortness_of_breath"])]
         self.assertIn("asthma_exacerbation", keys)
 
-    def test_the_headline_is_the_most_likely_condition(self):
-        # Two symptoms, so conditions may be named at all; the headline must
-        # then be the most likely one rather than the most alarming.
+    def test_candidates_with_identical_symptom_evidence_do_not_set_the_headline(self):
         result = run("পেট ব্যথা ও বমি", age_years=30)
-
-        top = max(result.differential, key=lambda item: item["likelihood"])
-        self.assertEqual(top["name_en"], result.possible_condition)
-        self.assertNotEqual("Possible appendicitis", result.possible_condition)
+        self.assertTrue(result.is_underdetermined)
+        self.assertFalse(result.differential)
 
     def test_the_headline_never_understates_a_red_flag_result(self):
         """Ordering the headline by likelihood must not soften an emergency."""
@@ -368,9 +364,11 @@ class TriageServiceTests(unittest.TestCase):
         self.assertIsNot(TriageLevel.EMERGENCY, result.triage_level)
         self.assertEqual([], result.safety_flags)
 
-    def test_dengue_rule_requires_both_symptoms(self):
+    def test_fever_and_body_aches_without_a_distinguishing_sign_need_general_assessment(self):
         result = run("জ্বর এবং শরীর ব্যথা")
-        self.assertIs(TriageLevel.SPECIALIST, result.triage_level)
+        self.assertIs(TriageLevel.GP_VISIT, result.triage_level)
+        self.assertNotIn("dengue", result.possible_condition.lower())
+        self.assertTrue(result.is_underdetermined)
 
     def test_mixed_language_input_is_supported_in_auto_mode(self):
         result = run("High fever with শরীর ব্যথা since yesterday")
@@ -491,7 +489,7 @@ class TriageServiceTests(unittest.TestCase):
 
     def test_compatibility_adapter_returns_expected_shape(self):
         result = analyze_symptoms_service("জ্বর এবং শরীর ব্যথা")
-        self.assertEqual("SPECIALIST", result.severity)
+        self.assertEqual("GP_VISIT", result.severity)
         self.assertTrue(result.recommended_specialist)
 
 
