@@ -279,3 +279,26 @@ def recommended_specialty(results: list[dict]) -> Optional[str]:
         return red_flags[0]["specialty"]
 
     return results[0]["specialty"]
+
+
+def patient_differential(results: list[dict], symptoms: set[str], duration_days: int | None) -> list[dict]:
+    """Expose supported possibilities without turning their catalogue advice into patient instructions."""
+    if is_underdetermined(symptoms) or symptoms <= {"abdominal_pain", "fever", "high_fever"}:
+        return []
+    candidates = []
+    for item in results:
+        matched = set(item["matched_symptoms"])
+        key = item["condition"]
+        if item["contradicted_by"] or (len(matched) < 2 and not any(map(_is_alarming, matched))):
+            continue
+        if key == "acute_gastroenteritis" and not symptoms & {"diarrhea", "vomiting"}:
+            continue
+        if key == "upper_gi_bleed" and not symptoms & {"bloody_stool", "blood_vomiting"}:
+            continue
+        if key == "appendicitis" and not {"abdominal_pain", "vomiting"} <= symptoms:
+            continue
+        minimum = CONDITIONS[key].get("duration_days_min")
+        if minimum and (duration_days is None or duration_days < minimum):
+            continue
+        candidates.append({**item, "advice_en": "", "advice_bn": ""})
+    return candidates

@@ -47,9 +47,18 @@ _SOURCES = {
         "url": "https://www.nice.org.uk/guidance/ng237/chapter/Recommendations",
         "scope": "First contact and remote assessment of suspected acute respiratory infection in adults.",
     },
+    "nhs_abdominal_pain": {
+        "id": "nhs_abdominal_pain",
+        "title": "NHS guidance on abdominal pain",
+        "title_bn": "পেটব্যথা নিয়ে এনএইচএস নির্দেশিকা",
+        "publisher": "NHS",
+        "url": "https://www.nhs.uk/symptoms/stomach-ache/",
+        "scope": "When abdominal pain needs medical assessment.",
+        "scope_bn": "পেটব্যথায় কখন চিকিৎসকের মূল্যায়ন দরকার।",
+    },
 }
 
-_DENGUE_CONTEXT = {"rash", "skin_rash", "joint_pain", "body_ache", "eye_pain", "abdominal_pain", "vomiting"}
+_DENGUE_CONTEXT = {"rash", "skin_rash", "joint_pain", "body_ache", "eye_pain"}
 
 
 def retrieve_guidance_sources(
@@ -66,14 +75,13 @@ def retrieve_guidance_sources(
         source_ids.extend(["who_basic_emergency_care", "who_emergency_care_toolkit"])
     condition = possible_condition.lower()
     reported = set(symptoms)
+    if "abdominal_pain" in reported:
+        source_ids.append("nhs_abdominal_pain")
     if reported & {"cough", "runny_nose", "sore_throat"}:
         source_ids.append("nice_acute_respiratory_assessment")
     if ("dengue" in condition or "reported_warning_sign" in safety_flags
             or (reported & {"fever", "high_fever"} and reported & _DENGUE_CONTEXT)):
         source_ids.extend(["who_dengue_primary_care", "who_arboviral_guideline"])
-    if not source_ids:
-        source_ids.append("who_basic_emergency_care")
-
     seen: set[str] = set()
     return [
         {

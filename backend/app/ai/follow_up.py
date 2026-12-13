@@ -157,6 +157,12 @@ _ABDOMINAL_ONSET = Question(
     options=YES_NO,
     priority=116,
 )
+_ABDOMINAL_PROGRESSION = Question(
+    "abdominal_progression",
+    "Is the pain getting worse, or has it moved to or stayed in the lower right of your abdomen?",
+    "পেটব্যথা কি বাড়ছে, অথবা পেটের ডান দিকের নিচে সরে গেছে বা সেখানেই আছে?",
+    options=YES_NO, priority=115,
+)
 _FEVER = {"fever", "high_fever"}
 _FEVER_CONTEXT = {"body_ache", "eye_pain", "rash", "skin_rash", "abdominal_pain", "vomiting"}
 _COMMON_COLD = {"fever", "cough", "runny_nose", "sore_throat"}
@@ -194,7 +200,7 @@ _OLDER_RESPIRATORY_CONTEXT = Question(
     options=YES_NO, priority=112,
 )
 _CHOICE_IDS = {
-    "dengue_warning_abdomen", _ABDOMINAL_ONSET.id, _HEADACHE_ONSET.id,
+    "dengue_warning_abdomen", _ABDOMINAL_ONSET.id, _ABDOMINAL_PROGRESSION.id, _HEADACHE_ONSET.id,
     _CHILD_FEVER_INTAKE.id, _CHILD_GUT_INTAKE.id, _OLDER_RESPIRATORY_CONTEXT.id,
 }
 
@@ -348,6 +354,8 @@ def _presentation_questions(extracted: ExtractionResult, image_kind: str | None)
         questions.append(_HEADACHE_ONSET)
     if "abdominal_pain" in symptoms:
         questions.append(_ABDOMINAL_ONSET)
+        if symptoms & _FEVER:
+            questions.append(_ABDOMINAL_PROGRESSION)
     if symptoms & _FEVER and (
         symptoms & (_FEVER_CONTEXT | {"high_fever"})
         or ("cough" not in symptoms and (extracted.duration_days or 0) >= 3)

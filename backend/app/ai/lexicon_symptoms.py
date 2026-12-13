@@ -376,9 +376,9 @@ SYMPTOMS = {
         "specialty": "Gastroenterology", "level": 3,
     },
     "diabetes_symptoms": {
-        "bn": ["ঘন ঘন প্রস্রাব", "খুব পিপাসা লাগে", "ডায়াবেটিস বেড়ে গেছে"],
-        "bl": ["ghono ghono prosrab", "khub pipasha", "sugar bere geche"],
-        "en": ["frequent urination", "excessive thirst", "sugar level high"],
+        "bn": ["ডায়াবেটিস বেড়ে গেছে"],
+        "bl": ["sugar bere geche"],
+        "en": ["sugar level high"],
         "specialty": "Endocrinology", "level": 3,
     },
     "high_bp": {
@@ -423,15 +423,15 @@ SYMPTOMS = {
         "specialty": "Nephrology", "level": 3,
     },
     "frequent_urination": {
-        "bn": ["ঘন ঘন প্রস্রাবের বেগ", "বারবার বাথরুমে যেতে হয়"],
-        "bl": ["ghono ghono prosrab hoy", "barbar bathroom"],
-        "en": ["urinating frequently", "passing urine often",
+        "bn": ["ঘন ঘন প্রস্রাবের বেগ", "ঘন ঘন প্রস্রাব", "বারবার বাথরুমে যেতে হয়"],
+        "bl": ["ghono ghono prosrab hoy", "ghono ghono prosrab", "barbar bathroom"],
+        "en": ["frequent urination", "urinating frequently", "passing urine often",
                "frequency and urgency of urination", "polyuria", "urinary frequency"],
         "specialty": "Endocrinology", "level": 3,
     },
     "excessive_thirst": {
-        "bn": ["খুব পিপাসা পায়", "সারাক্ষণ পানি খেতে ইচ্ছা করে"],
-        "bl": ["khub pipasa pay", "shobshomoy pani khete iccha"],
+        "bn": ["অতিরিক্ত পিপাসা", "খুব পিপাসা লাগে", "খুব পিপাসা পায়", "সারাক্ষণ পানি খেতে ইচ্ছা করে"],
+        "bl": ["khub pipasa pay", "khub pipasha", "shobshomoy pani khete iccha"],
         "en": ["excessive thirst", "always thirsty", "drinking a lot of water",
                "polydipsia"],
         "specialty": "Endocrinology", "level": 3,
