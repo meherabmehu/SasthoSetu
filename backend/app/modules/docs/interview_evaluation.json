@@ -1,7 +1,7 @@
 {
   "scope": "Synthetic interview regression. Voice rows use transcripts; image rows exercise intake and questions.",
-  "cases": 111,
-  "passed": 111,
+  "cases": 112,
+  "passed": 112,
   "groups": [
     {
       "modality": "form",
@@ -78,10 +78,10 @@
     {
       "modality": "text",
       "language": "bn",
-      "cases": 11,
-      "passed": 11,
-      "median_questions": 1,
-      "expected_emergencies": 6,
+      "cases": 12,
+      "passed": 12,
+      "median_questions": 1.0,
+      "expected_emergencies": 7,
       "emergencies_missed": 0
     },
     {
