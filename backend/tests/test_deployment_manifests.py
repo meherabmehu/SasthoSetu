@@ -50,7 +50,9 @@ STDLIB_OR_LOCAL = {"app", "__future__"}
 # that a serverless bundle should not carry: the endpoint answers with a clear
 # message and points the patient at typing instead. A deployment that wants
 # them installs them alongside the pinned requirements.
-OPTIONAL_RUNTIME_IMPORTS = {"av", "faster_whisper"}
+# PyArrow is installed on Render for Parquet export. The smaller
+# serverless build retains the JSON, CSV and JSONL catalog formats.
+OPTIONAL_RUNTIME_IMPORTS = {"av", "faster_whisper", "pyarrow"}
 
 
 def parse(path: Path) -> dict[str, str]:

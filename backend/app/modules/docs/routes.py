@@ -200,8 +200,12 @@ def public_data_catalog(
         return Response("".join(json.dumps(row) + "\n" for row in rows),
                         media_type="application/x-ndjson", headers=headers)
     if format == "parquet":
-        import pyarrow as pa
-        import pyarrow.parquet as pq
+        try:
+            import pyarrow as pa
+            import pyarrow.parquet as pq
+        except ImportError:
+            raise HTTPException(status_code=503, detail="Parquet export is unavailable on this deployment.",
+                                headers={"Cache-Control": "no-store"})
 
         buffer = pa.BufferOutputStream()
         pq.write_table(pa.Table.from_pylist(list(rows)), buffer)
