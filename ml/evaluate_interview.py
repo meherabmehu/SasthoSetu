@@ -73,18 +73,27 @@ def evaluate() -> list[dict]:
                     and (triage.triage_level.value == "EMERGENCY") == expected_emergency
                     and (expected_status != "insufficient_information" or triage.low_confidence),
                 })
-    expected_levels = {"routine": "GP_VISIT", "urgent": "EMERGENCY", "image": "TELECONSULT"}
+    expected_levels = {
+        "routine": "GP_VISIT",
+        "follow-up-escalation": "EMERGENCY",
+        "urgent": "EMERGENCY",
+        "image": "TELECONSULT",
+    }
     for case_id, spec in SHOWCASE_CASES.items():
         trace = case_trace(case_id)
+        expected_level = expected_levels[case_id]
+        expected_status = "emergency" if expected_level == "EMERGENCY" else "ready"
         rows.append({
             "source": "synthetic_showcase_regression", "case": case_id, "language": spec["language"],
             "modality": "image" if spec.get("image_kind") else "text", "note": spec["note"],
             "answers": json.dumps(spec["answers"], ensure_ascii=False),
             "expected_question": next(iter(spec["answers"]), ""), "actual_questions": "",
-            "expected_status": "emergency" if case_id == "urgent" else "ready", "actual_status": trace["status"],
+            "expected_status": expected_status,
+            "actual_status": trace["status"],
             "triage_level": trace["final_urgency"], "question_count": len(trace["steps"]),
             "pass": len(trace["steps"]) == len(spec["answers"])
-            and trace["final_urgency"] == expected_levels[case_id]
+            and trace["status"] == expected_status
+            and trace["final_urgency"] == expected_level
             and all(step["answer"] is not None for step in trace["steps"]),
         })
     return rows
