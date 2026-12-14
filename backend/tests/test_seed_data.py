@@ -167,8 +167,9 @@ class PortabilityTests(unittest.TestCase):
         offenders = []
 
         for path in root.rglob("*.py"):
-            if any(part in {".venv", "venv", "node_modules"}
-                   for part in path.parts):
+            # Keep local QA fixtures and installed tool SDKs out of the source audit.
+            if any(part in {".tmp", ".venv", "venv", "node_modules"}
+                   for part in path.relative_to(root).parts):
                 continue
             try:
                 tree = ast.parse(path.read_text(encoding="utf-8"))

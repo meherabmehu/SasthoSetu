@@ -242,11 +242,14 @@ SYMPTOMS = {
     "severe_bleeding": {
         "bn": ["প্রচুর রক্তক্ষরণ", "প্রচণ্ড রক্তপাত", "অতিরিক্ত রক্তপাত",
                "রক্ত বন্ধ হচ্ছে না", "রক্তপাত বন্ধ হচ্ছে না", "অনেক রক্ত পড়ছে",
-               "প্রচণ্ড রক্তক্ষরণ"],
+               "প্রচণ্ড রক্তক্ষরণ", "নাক দিয়ে রক্ত পড়ছে অনেক",
+               "নাক দিয়ে অনেক রক্ত পড়ছে", "নাক দিয়ে প্রচুর রক্ত পড়ছে"],
         "bl": ["onek rokto porche", "rokto bondho hocche na",
-               "prochondo roktopat", "prochur roktopat", "beshi rokto porche"],
+               "prochondo roktopat", "prochur roktopat", "beshi rokto porche",
+               "nak diye rokto porche onek", "nak diye prochur rokto porche"],
         "en": ["heavy bleeding", "bleeding wont stop", "severe bleeding",
-               "hemorrhage", "haemorrhage", "uncontrolled bleeding"],
+               "hemorrhage", "haemorrhage", "uncontrolled bleeding",
+               "heavy nosebleed", "nose is bleeding heavily"],
         "specialty": "Emergency", "level": 5,
     },
     "stiff_neck": {

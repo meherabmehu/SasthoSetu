@@ -345,7 +345,7 @@ def _local_model(model_name: str):
         return None
 
 
-def _transcribe_locally(wav_bytes: bytes) -> Optional[str]:
+def _transcribe_locally(wav_bytes: bytes, language: str) -> Optional[str]:
     """Transcribe with a locally installed speech model, if there is one.
 
     The model is optional. A deployment that ships one gets transcription
@@ -364,7 +364,7 @@ def _transcribe_locally(wav_bytes: bytes) -> Optional[str]:
         samples, _rate = _wav_to_samples(wav_bytes)
         segments, _ = model.transcribe(
             samples,
-            language=os.environ.get("SPEECH_LANGUAGE", "bn"),
+            language=None if language == "auto" else language,
             task="transcribe",
         )
         return " ".join(segment.text.strip() for segment in segments).strip()
@@ -373,7 +373,7 @@ def _transcribe_locally(wav_bytes: bytes) -> Optional[str]:
         return None
 
 
-def _transcribe_via_provider(wav_bytes: bytes) -> Optional[str]:
+def _transcribe_via_provider(wav_bytes: bytes, language: str) -> Optional[str]:
     """Transcribe through the configured HTTP speech provider."""
     url = os.environ.get("SPEECH_API_URL", "").strip()
     key = os.environ.get("SPEECH_API_KEY", "").strip()
@@ -385,17 +385,16 @@ def _transcribe_via_provider(wav_bytes: bytes) -> Optional[str]:
     import urllib.error
     import urllib.request
 
-    body = json.dumps(
-        {
-            "audio": base64.b64encode(wav_bytes).decode("ascii"),
-            "language": os.environ.get("SPEECH_LANGUAGE", "bn"),
-            "model": os.environ.get("SPEECH_MODEL", "whisper-1"),
-        }
-    ).encode("utf-8")
+    body = {
+        "audio": base64.b64encode(wav_bytes).decode("ascii"),
+        "model": os.environ.get("SPEECH_MODEL", "whisper-1"),
+    }
+    if language != "auto":
+        body["language"] = language
 
     request = urllib.request.Request(
         url,
-        data=body,
+        data=json.dumps(body).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {key}",
@@ -421,7 +420,7 @@ def _transcribe_via_provider(wav_bytes: bytes) -> Optional[str]:
     return None
 
 
-def transcribe(payload: bytes) -> tuple[str, dict]:
+def transcribe(payload: bytes, *, language: str | None = None) -> tuple[str, dict]:
     """Transcribe a recording, or explain why it could not be transcribed.
 
     Returns the transcript and a provenance record. The record says which
@@ -430,13 +429,14 @@ def transcribe(payload: bytes) -> tuple[str, dict]:
     """
     quality = inspect_audio(payload)
     wav_bytes = _decode_to_wav(payload)
+    language = language or os.environ.get("SPEECH_LANGUAGE", "bn")
 
     engine = "unavailable"
-    text = _transcribe_locally(wav_bytes)
+    text = _transcribe_locally(wav_bytes, language)
     if text:
         engine = "local_model"
     else:
-        text = _transcribe_via_provider(wav_bytes)
+        text = _transcribe_via_provider(wav_bytes, language)
         if text:
             engine = "http_provider"
 
@@ -448,6 +448,7 @@ def transcribe(payload: bytes) -> tuple[str, dict]:
 
     return text, {
         "engine": engine,
+        "language_hint": language,
         "model": (
             os.environ.get("SPEECH_LOCAL_MODEL")
             if engine == "local_model"

@@ -19,7 +19,7 @@ from app.ai.differential import is_underdetermined, patient_differential, recomm
 from app.ai.dialogue import response_evidence
 from app.ai.lexicon import SYMPTOMS
 from app.ai.extraction import extract
-from app.ai.llm_extraction import extract_with_llm
+from app.ai.llm_extraction import extract_with_llm, is_enabled as llm_is_enabled
 from app.ai.follow_up import age_context_question, apply_interview_answers, interview_safety_flags
 from app.ai.guidance_sources import retrieve_guidance_sources
 from app.ai.ranking import discovery_tier
@@ -158,17 +158,28 @@ def _uncertainty(confidence: int, matched_count: int, thin: bool = False) -> tup
 
 
 def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageResponse:
-    # The language model only widens what is understood from the note; every
-    # decision below still runs on the deterministic rules. When it is not
-    # configured or unreachable, this returns the plain rules result.
+    result = extract(request.symptoms)
+    provenance = {"llm_used": False}
+    llm_available = use_llm and llm_is_enabled()
     if use_llm:
-        result, provenance = extract_with_llm(request.symptoms)
-    else:
-        result, provenance = extract(request.symptoms), {"llm_used": False}
-    apply_interview_answers(
-        result, request.answers, confirmed_symptoms=provenance.get("rule_symptoms"),
-    )
+        provenance.update(
+            llm_available=llm_available,
+            rule_symptoms=list(result.symptoms),
+        )
+    apply_interview_answers(result, request.answers)
     age = request.age_years if request.age_years is not None else result.age
+    flags = interview_safety_flags(result, request.answers, age, request.temperature_c)
+
+    # An explicit red flag can route immediately. When the rules need more
+    # context, extracted model facts still pass through the same safety gate.
+    if not flags and llm_available:
+        result, provenance = extract_with_llm(request.symptoms)
+        apply_interview_answers(
+            result, request.answers, confirmed_symptoms=provenance.get("rule_symptoms"),
+        )
+        age = request.age_years if request.age_years is not None else result.age
+        flags = interview_safety_flags(result, request.answers, age, request.temperature_c)
+
     found = result.symptoms
     found_set = set(found)
     absent = sorted(set(result.negated_symptoms) - found_set)
@@ -176,28 +187,7 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
         item for item in provenance.get("llm_added_symptoms", ()) if item in found_set
     ]
 
-    # Likely conditions, ranked. Independent of the urgency decision below:
-    # urgency stays deterministic, the differential is advisory.
-    #
-    # The learned ranker blends into this ranking rather than replacing it,
-    # so the local epidemiology the rules encode survives into the result. The
-    # provenance record says how much the model actually moved.
-    conditions, ranking_provenance = differential_with_provenance(
-        found, duration_days=result.duration_days, age=age, negated_symptoms=absent,
-    )
-    conditions = patient_differential(conditions, found_set, result.duration_days)
-    discovery = discovery_tier(request.symptoms)
-    # One block explains every layer that shaped the answer: what the text
-    # normaliser contributed, what the learned ranker did to the ordering, and
-    # what the broader discovery corpus suggested.
-    understanding = {
-        **provenance,
-        "ranking": ranking_provenance,
-        "discovery": discovery,
-    }
-
-    # ---- Safety layer: red flags always win -----------------------------
-    flags = interview_safety_flags(result, request.answers, age, request.temperature_c)
+    understanding = dict(provenance)
     understanding["response_evidence"] = response_evidence(
         request.symptoms, result, age, request.answers, emergency=bool(flags),
     )
@@ -229,6 +219,15 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
             uncertainty_note_bn=notes[1],
             low_confidence=low,
         )
+
+    # Advisory rankings and broader discovery are needed only after the
+    # emergency gate. They cannot change a confirmed red-flag response.
+    conditions, ranking_provenance = differential_with_provenance(
+        found, duration_days=result.duration_days, age=age, negated_symptoms=absent,
+    )
+    conditions = patient_differential(conditions, found_set, result.duration_days)
+    discovery = discovery_tier(request.symptoms)
+    understanding.update(ranking=ranking_provenance, discovery=discovery)
 
     # ---- Condition rules -------------------------------------------------
     candidates = []

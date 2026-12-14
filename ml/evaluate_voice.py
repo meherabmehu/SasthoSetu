@@ -29,7 +29,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import re
+import os
 import sys
 import unicodedata
 from pathlib import Path
@@ -40,15 +40,20 @@ sys.path.insert(0, str(ROOT / "ml"))
 
 from app.ai.extraction import extract  # noqa: E402
 from app.ai.voice import AudioRejected, transcribe  # noqa: E402
+from app.modules.symptom_checker.service import triage_symptoms  # noqa: E402
+from app.schemas.triage import TriageLevel, TriageRequest  # noqa: E402
 
 VOICE_DIR = ROOT / "data" / "voice"
 OUT = ROOT / "backend" / "app" / "ai" / "artifacts"
+SEVERITY = {level: index for index, level in enumerate(TriageLevel, start=1)}
 
 
 def normalize_words(text: str) -> list[str]:
     """Comparable word sequence for a word error rate."""
     text = unicodedata.normalize("NFC", text or "").casefold()
-    text = re.sub(r"[^\w\s]", " ", text)
+    text = "".join(
+        char if unicodedata.category(char)[0] in {"L", "M", "N"} else " " for char in text
+    )
     return [word for word in text.split() if word]
 
 
@@ -105,11 +110,16 @@ def main() -> None:
 
     for entry in manifest:
         path = VOICE_DIR / entry["file"]
+        age = 0 if entry["presentation"] == "infant_fever" else 30
+        reference_result = triage_symptoms(
+            TriageRequest(symptoms=entry["text"], age_years=age), use_llm=False,
+        )
         record = {
             "file": entry["file"],
             "presentation": entry["presentation"],
             "reference": entry["text"],
             "expected_severity": int(entry["severity_level"]),
+            "reference_predicted_severity": SEVERITY[reference_result.triage_level],
         }
         try:
             transcript, provenance = transcribe(path.read_bytes())
@@ -138,15 +148,14 @@ def main() -> None:
         symptom_hits += round(recall * len(expected_symptoms))
         symptom_total += len(expected_symptoms)
 
-        from app.ai.triage_service import triage
-
-        age = 0 if entry["presentation"] == "infant_fever" else 30
-        triage_result = triage(transcript, age=age)
-        predicted = triage_result["severity_level"]
+        triage_result = triage_symptoms(
+            TriageRequest(symptoms=transcript, age_years=age), use_llm=False,
+        ) if 3 <= len(transcript) <= 2000 else None
+        predicted = SEVERITY[triage_result.triage_level] if triage_result else None
         severity_total += 1
         if predicted == int(entry["severity_level"]):
             severity_matches += 1
-        if int(entry["severity_level"]) == 5 and predicted < 5:
+        if int(entry["severity_level"]) == 5 and predicted != 5:
             missed_emergencies += 1
 
         record.update(
@@ -168,10 +177,14 @@ def main() -> None:
             flush=True,
         )
 
+    emergency_rows = [row for row in rows if row["expected_severity"] == 5]
+    transcribed_emergencies = sum(row["outcome"] == "transcribed" for row in emergency_rows)
     report = {
         "evaluation_scope": "synthetic_speech",
         "human_speech": False,
         "corpus": "data/voice/manifest.csv",
+        "triage_path": "reviewed_interview",
+        "speech_model": os.environ.get("SPEECH_LOCAL_MODEL") or os.environ.get("SPEECH_MODEL"),
         "clips": len(manifest),
         "accepted_by_quality_gate": accepted + unavailable,
         "transcribed": accepted,
@@ -180,10 +193,16 @@ def main() -> None:
         "word_error_rate": round(total_error / total_words, 4) if total_words else None,
         "symptom_recall": round(symptom_hits / symptom_total, 4) if symptom_total else None,
         "severity_agreement": round(severity_matches / severity_total, 4) if severity_total else None,
-        "missed_emergencies": missed_emergencies,
-        "emergency_clips": sum(row["expected_severity"] == 5 for row in rows),
-        "untranscribed_emergency_clips": sum(
-            row["expected_severity"] == 5 and row["outcome"] != "transcribed" for row in rows
+        "missed_emergencies": missed_emergencies if transcribed_emergencies else None,
+        "emergency_clips": len(emergency_rows),
+        "transcribed_emergency_clips": transcribed_emergencies,
+        "untranscribed_emergency_clips": len(emergency_rows) - transcribed_emergencies,
+        "reference_text_missed_emergencies": sum(row["reference_predicted_severity"] != 5 for row in emergency_rows),
+        "transcribed_emergencies_missed_after_recognition": sum(
+            row["reference_predicted_severity"] == 5
+            and row["outcome"] == "transcribed"
+            and row["predicted_severity"] != 5
+            for row in emergency_rows
         ),
         "clinically_validated": False,
         "note": (
@@ -202,7 +221,7 @@ def main() -> None:
             fieldnames=[
                 "file", "presentation", "outcome", "reference", "transcript",
                 "word_error_rate", "symptom_recall", "missed_symptoms",
-                "expected_severity", "predicted_severity", "severity_match",
+                "expected_severity", "reference_predicted_severity", "predicted_severity", "severity_match",
                 "engine", "detail",
             ],
             extrasaction="ignore",

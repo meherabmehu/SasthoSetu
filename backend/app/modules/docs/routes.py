@@ -2,12 +2,17 @@
 import csv
 import io
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.ai.guidance_sources import search_guidance_catalog
+from app.ai.voice import asr_enabled
+from app.core.config import settings
 from app.core.dependencies import get_db
 from app.core.security import require_admin
 from app.models.ai_inference_event import AIInferenceEvent
@@ -15,6 +20,7 @@ from app.models.doctor import Doctor
 from app.models.docs_publication import DocsPublication, DocsPublicationVersion
 from app.models.hospital import Hospital
 from app.models.user import User
+from app.operations.release import release_status
 from .data_catalog import data_catalog
 from .evidence import CASES, case_trace, evaluation_card, interview_report
 
@@ -47,6 +53,11 @@ FEATURES = (
     ("Independent clinical validation and partner feeds", "Planned", "#roadmap"),
 )
 
+SHOWCASE_SECTION_ORDER = (
+    "problem", "product", "architecture", "ai", "roadmap", "team",
+    "judge", "evaluation", "pitch-details", "adoption", "engineering",
+)
+
 
 class TeamMember(BaseModel):
     name: str = Field(min_length=1, max_length=100)
@@ -68,12 +79,24 @@ class DocsContent(BaseModel):
     team_name: str = Field(default="SasthoSetu", max_length=100)
     team: list[TeamMember] = Field(default_factory=list, max_length=20)
     sections: dict[str, str] = Field(default_factory=dict, max_length=30)
+    section_order: list[str] = Field(default_factory=list, max_length=len(SHOWCASE_SECTION_ORDER))
+
+    @field_validator("section_order")
+    @classmethod
+    def validate_section_order(cls, order):
+        if len(order) != len(set(order)) or any(key not in SHOWCASE_SECTION_ORDER for key in order):
+            raise ValueError("Section order must use unique showcase section identifiers")
+        return order
 
     @field_validator("sections")
     @classmethod
     def limit_section_text(cls, sections):
         if any(len(key) > 50 or len(text) > 5000 for key, text in sections.items()):
             raise ValueError("Section identifiers and text must fit the publication limits")
+        for key in ("architecture_steps", "data_flow_steps"):
+            lines = [line.strip() for line in sections.get(key, "").splitlines() if line.strip()]
+            if lines and (not 2 <= len(lines) <= 8 or any(len(line) > 44 for line in lines)):
+                raise ValueError("A custom diagram needs between two and eight steps of up to 44 characters")
         return sections
 
 
@@ -84,6 +107,7 @@ class PublicationUpdate(BaseModel):
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     content: DocsContent
+    expected_version: int | None = Field(default=None, ge=1)
 
     @field_validator("starts_at", "ends_at")
     @classmethod
@@ -107,8 +131,21 @@ def _publication(db: Session) -> DocsPublication:
     row = db.get(DocsPublication, 1)
     if row is None:
         row = DocsPublication(id=1, content_json=json.dumps(DEFAULT_CONTENT), public_enabled=True)
+        if settings.app_env == "production":
+            dhaka = timezone(timedelta(hours=6))
+            local_now = _now().astimezone(dhaka)
+            year = local_now.year + int((local_now.month, local_now.day) > (6, 14))
+            row.starts_at = datetime(year, 6, 10, tzinfo=dhaka).astimezone(timezone.utc)
+            row.ends_at = datetime(year, 6, 14, 23, 59, 59, 999999, tzinfo=dhaka).astimezone(timezone.utc)
         db.add(row)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            existing = db.get(DocsPublication, 1)
+            if existing is None:
+                raise
+            return existing
         db.refresh(row)
     return row
 
@@ -157,21 +194,28 @@ def _payload(row: DocsPublication, db: Session, *, include_live: bool = True) ->
     }
 
 
-@router.get("/docs/public")
-def public_docs(response: Response, db: Session = Depends(get_db)):
+def _public_payload(response: Response, db: Session) -> dict:
     response.headers["Cache-Control"] = "no-store"
     row = _publication(db)
     if not _is_public(row):
         raise HTTPException(status_code=404, detail="Documentation is not available at this time.",
                             headers={"Cache-Control": "no-store"})
+    release = release_status(db)
+    voice_status = "Server transcription configured" if asr_enabled() else "Browser speech when supported"
     return {
         **_payload(row, db),
-        "features": FEATURES,
+        "features": (*FEATURES, ("Voice symptom input", voice_status, "/triage.html")),
+        "release": {"app_version": release["app_version"], "git_commit": release["git_commit"]},
         "evaluation": evaluation_card(),
         "interview_evaluation": interview_report(),
         "data_catalog_url": "/api/v1/docs/data-catalog",
         "cases": {key: value["title"] for key, value in CASES.items()},
     }
+
+
+@router.get("/docs/public")
+def public_docs(response: Response, db: Session = Depends(get_db)):
+    return _public_payload(response, db)
 
 
 @router.get("/docs/cases/{case_id}")
@@ -218,22 +262,26 @@ def public_data_catalog(
     return Response(output.getvalue(), media_type="text/csv", headers=headers)
 
 
+class ReferenceSearch(BaseModel):
+    query: str = Field(min_length=2, max_length=160)
+
+
+@router.post("/docs/references/search")
+def search_public_references(payload: ReferenceSearch, response: Response, db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    if not _is_public(_publication(db)):
+        raise HTTPException(status_code=404, detail="Documentation is not available at this time.",
+                            headers={"Cache-Control": "no-store"})
+    return {"sources": search_guidance_catalog(payload.query), "scope": "Curated public reference metadata"}
+
+
 @router.get("/docs/export")
 def export_docs(
     response: Response,
     format: str = Query("markdown", pattern="^(markdown|json)$"),
     db: Session = Depends(get_db),
 ):
-    response.headers["Cache-Control"] = "no-store"
-    row = _publication(db)
-    if not _is_public(row):
-        raise HTTPException(status_code=404, detail="Documentation is not available at this time.",
-                            headers={"Cache-Control": "no-store"})
-    payload = {
-        **_payload(row, db), "features": FEATURES,
-        "evaluation": evaluation_card(), "interview_evaluation": interview_report(),
-        "data_catalog_url": "/api/v1/docs/data-catalog",
-    }
+    payload = _public_payload(response, db)
     if format == "json":
         return payload
     content = payload["content"]
@@ -241,9 +289,17 @@ def export_docs(
     lines = ["# SasthoSetu", "", "## Live documentation", ""]
     for name, text in sections.items():
         lines.extend([f"## {str(name).replace('_', ' ').title()}", str(text), ""])
-    lines.extend(["## Product features", *(f"* {name} ({status})" for name, status, _ in FEATURES), ""])
-    lines.extend(["## Offline evaluation", json.dumps(evaluation_card(), indent=2), ""])
-    lines.extend(["## Synthetic interview regression", json.dumps(interview_report(), indent=2), ""])
+    if content.get("team"):
+        lines.extend(["## Team", content.get("team_name", "SasthoSetu"), ""])
+        for member in content["team"]:
+            lines.append(f"* {member['name']} · {member['role']}")
+            if member.get("email"):
+                lines.append(f"  Contact {member['email']}")
+        lines.append("")
+    lines.extend(["## Product features", *(f"* {name} ({status})" for name, status, _ in payload["features"]), ""])
+    lines.extend(["## Release", json.dumps(payload["release"], indent=2), ""])
+    lines.extend(["## Offline evaluation", json.dumps(payload["evaluation"], indent=2), ""])
+    lines.extend(["## Synthetic interview regression", json.dumps(payload["interview_evaluation"], indent=2), ""])
     lines.extend(["## Data provenance", "[Public data catalog](/api/v1/docs/data-catalog)", ""])
     lines.extend(["## Live system summary", json.dumps(payload["live"], indent=2)])
     return {"format": "markdown", "content": "\n".join(lines)}
@@ -251,7 +307,40 @@ def export_docs(
 
 @router.get("/admin/docs/config", dependencies=[Depends(require_admin)])
 def admin_docs_config(db: Session = Depends(get_db)):
-    return _payload(_publication(db), db)
+    row = _publication(db)
+    return {
+        **_payload(row, db),
+        "draft": json.loads(row.draft_content_json) if row.draft_content_json else None,
+        "section_order_options": SHOWCASE_SECTION_ORDER,
+    }
+
+
+class DraftUpdate(BaseModel):
+    expected_version: int = Field(ge=1)
+    content: DocsContent
+
+
+@router.put("/admin/docs/draft", dependencies=[Depends(require_admin)])
+def save_docs_draft(payload: DraftUpdate, db: Session = Depends(get_db)):
+    row = _publication(db)
+    changed = db.execute(
+        update(DocsPublication)
+        .where(DocsPublication.id == row.id, DocsPublication.version == payload.expected_version)
+        .values(draft_content_json=payload.content.model_dump_json())
+    )
+    if not changed.rowcount:
+        raise HTTPException(status_code=409, detail="The published version changed. Reload before saving.")
+    db.commit()
+    return {"saved": True}
+
+
+@router.get("/admin/docs/versions/{version}", dependencies=[Depends(require_admin)])
+def read_docs_version(version: int, db: Session = Depends(get_db)):
+    publication = _publication(db)
+    row = db.query(DocsPublicationVersion).filter_by(publication_id=publication.id, version=version).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Documentation version not found.")
+    return {"version": row.version, "content": json.loads(row.content_json)}
 
 
 @router.put("/admin/docs/config", dependencies=[Depends(require_admin)])
@@ -261,18 +350,27 @@ def update_docs_config(payload: PublicationUpdate, current_user=Depends(require_
     if starts_at and ends_at and starts_at >= ends_at:
         raise HTTPException(status_code=422, detail="The publishing end time must be after the start time")
 
-    row.content_json = payload.content.model_dump_json()
-    row.public_enabled = payload.public_enabled
-    row.starts_at, row.ends_at = starts_at, ends_at
-    row.version += 1
-    row.updated_at = _now()
+    content = payload.content.model_dump_json()
+    previous_content = row.content_json
+    expected_version = payload.expected_version if payload.expected_version is not None else row.version
+    new_version = expected_version + 1
+    changed = db.execute(
+        update(DocsPublication)
+        .where(DocsPublication.id == row.id, DocsPublication.version == expected_version)
+        .values(content_json=content, draft_content_json=None, public_enabled=payload.public_enabled,
+                starts_at=starts_at, ends_at=ends_at, version=new_version, updated_at=_now())
+    )
+    if not changed.rowcount:
+        raise HTTPException(status_code=409, detail="The published version changed. Reload before publishing.")
+    if expected_version == 1:
+        db.add(DocsPublicationVersion(publication_id=row.id, version=1, content_json=previous_content))
     db.add(DocsPublicationVersion(
-        publication_id=row.id, version=row.version, content_json=row.content_json,
+        publication_id=row.id, version=new_version, content_json=content,
         created_by=current_user.get("user_id"),
     ))
     db.commit()
     db.refresh(row)
-    return _payload(row, db)
+    return {**_payload(row, db), "draft": None, "section_order_options": SHOWCASE_SECTION_ORDER}
 
 
 @router.get("/admin/docs/versions", dependencies=[Depends(require_admin)])

@@ -14,6 +14,7 @@ class DocsPublication(Base):
     starts_at = Column(DateTime(timezone=True), nullable=True)
     ends_at = Column(DateTime(timezone=True), nullable=True)
     content_json = Column(Text, nullable=False, default="{}")
+    draft_content_json = Column(Text, nullable=True)
     version = Column(Integer, nullable=False, default=1)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
 

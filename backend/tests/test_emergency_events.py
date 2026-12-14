@@ -11,6 +11,7 @@ the saved assessment, and the adaptive interview.
 """
 import os
 import unittest
+from unittest.mock import patch
 
 os.environ["APP_ENV"] = "test"
 os.environ.setdefault("DATABASE_URL", "sqlite:///./test_emergency_events.db")
@@ -75,6 +76,27 @@ def _flags(result) -> list[str]:
 
 
 class EmergencyEventTests(unittest.TestCase):
+    def test_ml_triage_returns_emergency_without_loading_model(self):
+        with patch("app.ai.triage_service._model", side_effect=AssertionError("unexpected model load")):
+            result = triage("my son drank pesticide 20 minutes ago", age=16)
+        self.assertEqual(5, result["severity_level"])
+        self.assertIn("possible_poisoning", _flags(result))
+        self.assertIsNone(result["ml_predicted_level"])
+        self.assertEqual({}, result["level_probabilities"])
+
+    def test_only_explicit_heavy_nosebleed_triggers_the_bleeding_flag(self):
+        for note in ("নাক দিয়ে রক্ত পড়ছে অনেক", "nak diye rokto porche onek", "heavy nosebleed"):
+            with self.subTest(note=note):
+                response = triage_symptoms(TriageRequest(symptoms=note), use_llm=False)
+                self.assertEqual(TriageLevel.EMERGENCY, response.triage_level)
+                self.assertIn("severe_bleeding", response.safety_flags)
+                self.assertEqual("emergency", next_questions(note)["status"])
+
+        for note in ("নাক দিয়ে অল্প রক্ত পড়ছে", "no heavy nosebleed, just a cough"):
+            with self.subTest(note=note):
+                response = triage_symptoms(TriageRequest(symptoms=note), use_llm=False)
+                self.assertNotIn("severe_bleeding", response.safety_flags)
+
     def test_each_event_escalates_on_every_path(self):
         for expected, note, age in EVENTS:
             with self.subTest(note=note):

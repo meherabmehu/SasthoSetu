@@ -167,16 +167,60 @@ async function runCase(id) {
   }
 }
 
+function renderDiagram(selector, source) {
+  if (!source) return;
+  const container = document.querySelector(selector);
+  const steps = source.split('\n').map((step) => step.trim()).filter(Boolean);
+  if (!container || steps.length < 2) return;
+  const svgNode = (name, attributes) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    return node;
+  };
+  const height = steps.length * 66 - 16;
+  const diagram = svgNode('svg', { viewBox: `0 0 360 ${height}`, width: '360',
+    style: 'display:block;max-width:100%;height:auto;margin:auto', role: 'img' });
+  diagram.setAttribute('aria-label', steps.join(' → '));
+  for (const [index, step] of steps.entries()) {
+    const y = index * 66;
+    diagram.append(svgNode('rect', { x: 4, y, width: 352, height: 45, rx: 8,
+      fill: '#0c4e59', stroke: '#518e8a' }));
+    const label = svgNode('text', { x: 180, y: y + 28, 'text-anchor': 'middle',
+      fill: '#eaf8f6', 'font-size': 12 });
+    label.textContent = step;
+    diagram.append(label);
+    if (index < steps.length - 1) {
+      diagram.append(svgNode('path', { d: `M180 ${y + 47} v15 m-4 -4 l4 4 l4 -4`,
+        fill: 'none', stroke: '#9bd4cd' }));
+    }
+  }
+  container.replaceChildren(diagram);
+}
+
 async function load() {
   try {
     const data = await api.get('/docs/public', { auth: false });
     const metrics = { users: 'users', hospitals: 'hospitals', doctors: 'doctors', events: 'ai_events' };
     for (const [id, key] of Object.entries(metrics)) byId(id).textContent = data.live[key];
     byId('updated').textContent = new Date(data.live.updated_at).toLocaleString('en', { timeZone: 'Asia/Dhaka' }) + ' Dhaka';
+    const revision = data.release?.git_commit;
+    if (/^[a-f0-9]{40}$/i.test(revision || '')) {
+      byId('showcaseRelease').replaceChildren(' · Deployed revision ',
+        link(revision.slice(0, 7), `https://github.com/meherabmehu/SasthoSetu/commit/${revision}`));
+    }
     document.querySelectorAll('[data-content]').forEach((node) => {
       const value = data.content.sections?.[node.dataset.content];
       if (value) node.textContent = value;
     });
+    renderDiagram('#architecture .flow', data.content.sections?.architecture_steps);
+    renderDiagram('#ai .flow', data.content.sections?.data_flow_steps);
+    const main = document.querySelector('main');
+    const sections = [...main.querySelectorAll(':scope > section')];
+    const order = data.content.section_order || [];
+    if (order.length) {
+      const ordered = order.map((id) => sections.find((section) => section.id === id)).filter(Boolean);
+      main.append(...ordered, ...sections.filter((section) => !ordered.includes(section)));
+    }
     renderTeam(data.content);
     renderFeatures(data.features);
     renderEvaluation(data.evaluation);
@@ -193,6 +237,39 @@ async function load() {
 }
 
 const search = byId('search');
+byId('referenceSearch').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button');
+  const results = byId('referenceResults');
+  const status = byId('referenceStatus');
+  const query = form.elements.query.value.trim();
+  results.replaceChildren();
+  if (query.length < 2) {
+    status.textContent = 'Enter a topic with at least two characters.';
+    return;
+  }
+  button.disabled = true;
+  status.textContent = 'Searching the reference catalog…';
+  try {
+    const { sources } = await api.post('/docs/references/search', { query }, { auth: false });
+    for (const source of sources) {
+      const url = httpsLink(source.url);
+      if (!url) continue;
+      const item = element('li');
+      item.append(link(source.title, url), element('p', source.scope));
+      results.append(item);
+    }
+    status.textContent = results.childElementCount
+      ? 'Matched public references.'
+      : 'No matching references in this catalog.';
+  } catch {
+    status.textContent = 'The reference catalog could not be searched.';
+  } finally {
+    button.disabled = false;
+  }
+});
+
 byId('searchBtn').addEventListener('click', () => {
   search.classList.remove('hidden-search');
   search.focus();

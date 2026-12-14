@@ -63,6 +63,10 @@
                 data-i18n-label="triage.speak" aria-label="কথা বলে বলুন" hidden>🎤</button>
             </div>
             <p id="voiceStatus" class="hint" role="status"></p>
+            <label id="voiceConfirmation" hidden>
+              <input type="checkbox" id="voiceConfirmed">
+              <span data-i18n="triage.voiceConfirmed">আমি লেখাটি মিলিয়েছি এবং আমার উপসর্গ ঠিক আছে।</span>
+            </label>
             <p id="symptomHint" class="hint" data-i18n="triage.subtitle">
               আপনার সমস্যা বাংলায় লিখুন বা বলুন
             </p>
@@ -342,11 +346,27 @@ chipsEl.addEventListener('click', (event) => {
   chip.setAttribute('aria-pressed', String(selected.has(index)));
 });
 
+const voiceConfirmation = document.getElementById('voiceConfirmation');
+const voiceConfirmed = document.getElementById('voiceConfirmed');
+symptomsEl.addEventListener('input', () => {
+  voiceConfirmed.checked = false;
+  if (!symptomsEl.value.trim()) {
+    voiceConfirmation.hidden = true;
+    if (!hasImageContext) inputModality = 'text';
+  }
+});
+chipsEl.addEventListener('click', () => { voiceConfirmed.checked = false; });
+voiceConfirmed.addEventListener('change', () => {
+  if (voiceConfirmed.checked) errorEl.classList.add('hidden');
+});
+
 setupVoiceInput({
   onTranscript(transcript) {
     const note = [symptomsEl.value.trim(), transcript.trim()].filter(Boolean).join(', ');
     if (note.length > symptomsEl.maxLength) return false;
     symptomsEl.value = note;
+    voiceConfirmation.hidden = false;
+    voiceConfirmed.checked = false;
     if (!hasImageContext) inputModality = 'voice';
     symptomsEl.focus();
     return true;
@@ -732,6 +752,13 @@ form.addEventListener('submit', (event) => {
 
   errorEl.classList.add('hidden');
   symptomsEl.removeAttribute('aria-invalid');
+
+  if (!voiceConfirmation.hidden && !voiceConfirmed.checked) {
+    errorEl.textContent = i18n.t('triage.voiceConfirmNeeded');
+    errorEl.classList.remove('hidden');
+    voiceConfirmed.focus();
+    return;
+  }
 
   if ((!hasImageContext || text) && text.length < 3) {
     errorEl.textContent = i18n.t('triage.emptyInput');

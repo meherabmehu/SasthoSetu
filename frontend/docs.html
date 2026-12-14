@@ -43,6 +43,27 @@
         <article class="card"><h3>Independent review</h3><p>Next, clinicians review unseen Bangla cases and a supervised study measures task completion, time to reach care guidance and missed urgent cases.</p></article>
       </div>
       <p><a href="/api/v1/docs/data-catalog">Data catalog</a> · <a href="/api/v1/docs/data-catalog?format=csv">Catalog CSV</a> · <a href="/api/v1/docs/data-catalog?format=parquet">Catalog Parquet</a> · <a href="https://github.com/meherabmehu/SasthoSetu/tree/main/data/real">Dataset provenance</a> · <a href="https://github.com/meherabmehu/SasthoSetu/actions">Test runs</a> · <a href="https://github.com/meherabmehu/SasthoSetu/blob/main/docs/CLINICAL_PILOT_PROTOCOL.md">Pilot protocol</a></p>
+      <h3>Find a clinical reference</h3>
+      <form id="referenceSearch" method="post" class="actions">
+        <label>Topic in Bangla, Banglish or English
+          <input type="search" class="search" name="query" minlength="2" maxlength="160" required>
+        </label>
+        <button type="submit" class="button secondary">Find sources</button>
+      </form>
+      <p id="referenceStatus" role="status"></p>
+      <ul id="referenceResults" class="evidence-list"></ul>
+    </div></section>
+    <section id="pitch-details"><div class="wrap">
+      <h2>Opportunity and evidence</h2>
+      <div class="grid">
+        <article class="card"><h3>Why now</h3><p data-content="why_now">Available public directories and multilingual web input make it possible to test a clearer first route to care with Bangla speakers.</p></article>
+        <article class="card"><h3>Market opportunity</h3><p data-content="market">Start with outpatient clinics and community health organizations that already receive patient questions and manage referrals. Buyer demand and willingness to pay remain pilot questions.</p></article>
+        <article class="card"><h3>Traction and evidence</h3><p data-content="traction">The deployed product exposes interactive synthetic cases and the test results below. The clinician and user pilot measures real workflow outcomes.</p></article>
+        <article class="card"><h3>Alternatives</h3><p data-content="competition">Symptom search, a care hotline and a doctor directory each cover part of the first care decision.</p></article>
+        <article class="card"><h3>Unique advantage</h3><p data-content="advantage">A short interview can change the recommended care route as soon as the user provides a relevant answer. The case trace shows which answer drove that change.</p></article>
+        <article class="card"><h3>Go to market</h3><p data-content="go_to_market">Test one outpatient referral workflow with a local organization, then use its completion and handoff results to guide rollout.</p></article>
+        <article class="card"><h3>Vision</h3><p data-content="vision">Make the first step toward care understandable and reachable in the user’s own language.</p></article>
+      </div>
     </div></section>
     <section id="adoption"><div class="wrap">
       <h2>Adoption and delivery</h2>
@@ -51,7 +72,18 @@
         <article class="card"><h3>Partner pilot</h3><p data-content="pilot">Start with one clinic or NGO and measure whether people complete a referral or booking without help.</p></article>
         <article class="card"><h3>Business model</h3><p data-content="business">Keep patient navigation free. Test whether clinics and NGOs will pay for a shared referral, follow-up and reporting workflow.</p></article>
       </div>
-      <p><a href="/ready">Service readiness</a> · <a href="/api-docs">API and authentication reference</a> · <a href="https://github.com/meherabmehu/SasthoSetu/commits/main/">Release changelog</a></p>
+      <p><a href="/ready">Service readiness</a> · <a href="/api-docs">API and authentication reference</a> · <a href="https://github.com/meherabmehu/SasthoSetu/commits/main/">Release changelog</a> <span id="showcaseRelease"></span></p>
+    </div></section>
+    <section id="engineering"><div class="wrap">
+      <h2>Engineering reference</h2>
+      <div class="grid">
+        <article class="card"><h3>Technology stack</h3><p data-content="stack">The browser client calls FastAPI services backed by SQLAlchemy and PostgreSQL. Python trains and evaluates models. GitHub Actions checks changes before Render deploys them.</p></article>
+        <article class="card"><h3>Data layer</h3><p data-content="data_layer">The catalog identifies public directory snapshots, historical estimates and synthetic evaluation artifacts. Application records have separate access controls.</p></article>
+        <article class="card"><h3>AI layer</h3><p data-content="ai_layer">The symptom lexicon and optional language extraction prepare the input. Red flag rules control urgent routing. Advisory models rank conditions and the application links curated clinical references.</p></article>
+        <article class="card"><h3>Security</h3><p data-content="security">Role checks and patient consent constrain clinical record access. The public showcase exposes aggregate figures and synthetic examples.</p></article>
+        <article class="card"><h3>Analytics</h3><p data-content="analytics">The showcase reports aggregate service activity. The pilot measures time to the next care action, comprehension and clinician agreement.</p></article>
+        <article class="card"><h3>Performance</h3><p data-content="performance">The application exposes readiness checks and bounded request handling. Operational review includes API latency, database readiness and errors.</p></article>
+      </div>
     </div></section>
   </main><footer class="footer"><div class="wrap">SasthoSetu · Live product documentation · <a href="/api-docs">API reference</a> · Last live refresh <span id="updated">loading</span></div></footer>
   <script type="module" src="/assets/js/docs-showcase.js"></script>

@@ -428,6 +428,7 @@ class NoUnguardedRouteTests(AccessTestCase):
         "/api/v1/docs/export",
         "/api/v1/docs/cases/{case_id}",
         "/api/v1/docs/data-catalog",
+        "/api/v1/docs/references/search",
     }
 
     GUARDS = (

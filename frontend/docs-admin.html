@@ -35,6 +35,8 @@
           <h2>Showcase content</h2>
           <p class="hint">Leave a field empty to display the default copy.</p>
           <div id="sectionFields"></div>
+          <h3>Section order</h3>
+          <ol id="sectionOrder" class="stack"></ol>
         </section>
         <section class="card">
           <h2>Team profiles</h2>
@@ -45,12 +47,14 @@
         </section>
         <div class="row">
           <button class="btn" type="submit">Save and publish</button>
+          <button class="btn btn-secondary" type="button" id="saveDraft">Save private draft</button>
           <button class="btn btn-secondary" type="button" id="previewContent">Preview edits</button>
           <a href="/docs">Open published docs</a>
         </div>
         <section class="card" id="preview" hidden></section>
         <section class="card">
           <h2>Recent publication history</h2>
+          <p class="hint">Load a prior version to review its content before saving or publishing.</p>
           <ul id="history"></ul>
         </section>
       </form>

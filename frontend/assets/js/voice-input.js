@@ -59,6 +59,7 @@ export function setupVoiceInput({ onTranscript }) {
           const form = new FormData();
           const extension = type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : 'webm';
           form.append('audio', new Blob(chunks, { type }), `microphone.${extension}`);
+          form.append('language', i18n.lang === 'bn' ? 'bn' : 'en');
           const response = await fetch(`${API_BASE}/ai/voice/transcribe`, {
             method: 'POST', body: form, headers: { Authorization: `Bearer ${session.token}` },
           });

@@ -9,6 +9,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 class GuidanceSourceTests(unittest.TestCase):
+    def test_reference_search_ranks_allowlisted_sources_across_languages(self):
+        from app.ai.guidance_sources import search_guidance_catalog
+
+        for query in ("abdominal pain", "পেট ব্যথা", "pet betha"):
+            with self.subTest(query=query):
+                result = search_guidance_catalog(query)
+                self.assertEqual("nhs_abdominal_pain", result[0]["id"])
+                self.assertTrue(result[0]["url"].startswith("https://"))
+        self.assertEqual([], search_guidance_catalog("quantum mechanics quarks"))
+        self.assertEqual([], search_guidance_catalog("  "))
+
+    def test_redacts_bangla_number_and_labelled_identity_fields(self):
+        from app.ai.llm_extraction import redact_pii
+
+        text = "নাম: পরীক্ষার ব্যক্তি\nঠিকানা: নমুনা ঠিকানা\nফোন ০১৭-১২৩৪৫৬৭৮\n৩ দিন ধরে কাশি"
+        redacted = redact_pii(text)
+        self.assertIn("[NAME]", redacted)
+        self.assertIn("[ADDRESS]", redacted)
+        self.assertIn("[PHONE]", redacted)
+        self.assertIn("৩ দিন ধরে কাশি", redacted)
+        self.assertNotIn("পরীক্ষার ব্যক্তি", redacted)
+        self.assertNotIn("নমুনা ঠিকানা", redacted)
+
     def test_emergency_includes_basic_emergency_care(self):
         from app.ai.guidance_sources import retrieve_guidance_sources
 
@@ -46,9 +69,27 @@ class GuidanceSourceTests(unittest.TestCase):
         graph = build_care_pathway_graph(
             triage_level="EMERGENCY", safety_flags=["chest_pain"]
         )
-        self.assertIn(["safety", "ml"], graph["edges"])
-        self.assertIn(["ml", "rag"], graph["edges"])
+        self.assertIn(["safety", "rag"], graph["edges"])
+        self.assertNotIn("ml", {node["id"] for node in graph["nodes"]})
         self.assertEqual("emergency_referral", graph["nodes"][-1]["id"])
+
+    def test_confirmed_emergency_bypasses_external_model_and_advisory_rankers(self):
+        from unittest.mock import patch
+
+        from app.modules.symptom_checker import service
+        from app.schemas.triage import TriageLevel, TriageRequest
+
+        with (
+            patch.object(service, "llm_is_enabled", return_value=True),
+            patch.object(service, "extract_with_llm", side_effect=AssertionError("provider called")),
+            patch.object(service, "differential_with_provenance", side_effect=AssertionError("ranker called")),
+            patch.object(service, "discovery_tier", side_effect=AssertionError("discovery called")),
+        ):
+            result = service.triage_symptoms(TriageRequest(symptoms="chest pain and difficulty breathing"))
+
+        self.assertEqual(TriageLevel.EMERGENCY, result.triage_level)
+        self.assertFalse(result.understanding["llm_used"])
+        self.assertEqual("who_basic_emergency_care", result.evidence_sources[0]["id"])
 
 
 if __name__ == "__main__":
