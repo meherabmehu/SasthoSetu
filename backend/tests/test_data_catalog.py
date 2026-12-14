@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import sys
 import unittest
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -59,3 +60,10 @@ class DataCatalogTests(unittest.TestCase):
                     response = self.client.get("/docs/data-catalog", params={"format": format_name})
                     self.assertEqual(404, response.status_code)
                     self.assertEqual("no-store", response.headers["cache-control"])
+
+    def test_other_formats_work_without_the_optional_parquet_dependency(self):
+        state = SimpleNamespace(public_enabled=True, starts_at=None, ends_at=None)
+        with patch.object(routes, "_publication", return_value=state):
+            with patch.dict(sys.modules, {"pyarrow": None}):
+                self.assertEqual(503, self.client.get("/docs/data-catalog?format=parquet").status_code)
+                self.assertEqual(200, self.client.get("/docs/data-catalog?format=csv").status_code)
