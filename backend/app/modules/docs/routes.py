@@ -1,4 +1,6 @@
 """Live documentation API with server-enforced publication controls."""
+import csv
+import io
 import json
 from datetime import datetime, timezone
 
@@ -13,6 +15,7 @@ from app.models.doctor import Doctor
 from app.models.docs_publication import DocsPublication, DocsPublicationVersion
 from app.models.hospital import Hospital
 from app.models.user import User
+from .data_catalog import data_catalog
 from .evidence import CASES, case_trace, evaluation_card, interview_report
 
 router = APIRouter()
@@ -166,6 +169,7 @@ def public_docs(response: Response, db: Session = Depends(get_db)):
         "features": FEATURES,
         "evaluation": evaluation_card(),
         "interview_evaluation": interview_report(),
+        "data_catalog_url": "/api/v1/docs/data-catalog",
         "cases": {key: value["title"] for key, value in CASES.items()},
     }
 
@@ -177,6 +181,37 @@ def judge_case(case_id: str, response: Response, db: Session = Depends(get_db)):
                             headers={"Cache-Control": "no-store"})
     response.headers["Cache-Control"] = "no-store"
     return case_trace(case_id)
+
+
+@router.get("/docs/data-catalog")
+def public_data_catalog(
+    format: str = Query("json", pattern="^(json|csv|jsonl|parquet)$"),
+    db: Session = Depends(get_db),
+):
+    if not _is_public(_publication(db)):
+        raise HTTPException(status_code=404, detail="Documentation is not available at this time.",
+                            headers={"Cache-Control": "no-store"})
+    rows = data_catalog()
+    headers = {"Cache-Control": "no-store"}
+    if format == "json":
+        return Response(json.dumps({"datasets": rows}), media_type="application/json", headers=headers)
+    headers["Content-Disposition"] = f'attachment; filename="sasthosetu-data-catalog.{format}"'
+    if format == "jsonl":
+        return Response("".join(json.dumps(row) + "\n" for row in rows),
+                        media_type="application/x-ndjson", headers=headers)
+    if format == "parquet":
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        buffer = pa.BufferOutputStream()
+        pq.write_table(pa.Table.from_pylist(list(rows)), buffer)
+        return Response(buffer.getvalue().to_pybytes(), media_type="application/vnd.apache.parquet",
+                        headers=headers)
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=list(rows[0]))
+    writer.writeheader()
+    writer.writerows(rows)
+    return Response(output.getvalue(), media_type="text/csv", headers=headers)
 
 
 @router.get("/docs/export")
@@ -193,6 +228,7 @@ def export_docs(
     payload = {
         **_payload(row, db), "features": FEATURES,
         "evaluation": evaluation_card(), "interview_evaluation": interview_report(),
+        "data_catalog_url": "/api/v1/docs/data-catalog",
     }
     if format == "json":
         return payload
@@ -204,6 +240,7 @@ def export_docs(
     lines.extend(["## Product features", *(f"* {name} ({status})" for name, status, _ in FEATURES), ""])
     lines.extend(["## Offline evaluation", json.dumps(evaluation_card(), indent=2), ""])
     lines.extend(["## Synthetic interview regression", json.dumps(interview_report(), indent=2), ""])
+    lines.extend(["## Data provenance", "[Public data catalog](/api/v1/docs/data-catalog)", ""])
     lines.extend(["## Live system summary", json.dumps(payload["live"], indent=2)])
     return {"format": "markdown", "content": "\n".join(lines)}
 

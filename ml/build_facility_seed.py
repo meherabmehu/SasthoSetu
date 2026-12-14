@@ -197,21 +197,24 @@ def main() -> None:
         default=30,
         help="cap facilities kept per district per type (default: 30)",
     )
+    parser.add_argument("--input", type=Path, help="Public facility CSV or XLSX to review")
+    parser.add_argument("--output-dir", type=Path, help="Directory for generated JSON candidates")
     args = parser.parse_args()
 
-    if not REAL.exists():
-        print(f"{REAL.relative_to(ROOT)} is missing — "
-              "run ml/fetch_real_data.py first")
-        raise SystemExit(1)
+    input_path = args.input or REAL
+    output_dir = args.output_dir or SEED
+    if args.input and (args.output_dir is None or output_dir.resolve() == SEED.resolve()):
+        parser.error("custom data requires an output directory separate from the application seeds")
+    try:
+        rows = _read_facility_rows(input_path)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
 
     buckets: dict[str, list[dict]] = {
         "hospital": [], "pharmacy": [], "laboratory": [],
     }
     per_district: dict[tuple[str, str], int] = {}
     taken_in_district: dict[tuple[str, str], list] = {}
-
-    with REAL.open(encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
 
     # When the per-district cap bites, keep the facilities a patient is most
     # likely to be sent to: teaching and district hospitals first, then named
@@ -255,7 +258,7 @@ def main() -> None:
         if not (20.0 <= lat <= 27.0 and 88.0 <= lon <= 93.0):
             continue
 
-        name = _clean_name(row["name"])
+        name = _clean_name(row["name"] or "")
         if len(name) < 4:
             continue
 
@@ -288,11 +291,13 @@ def main() -> None:
             "district": district,
             "lat": round(lat, 6),
             "lng": round(lon, 6),
-            "raw_beds": row.get("beds", ""),
-            "raw_emergency": row.get("emergency", ""),
+            "raw_beds": row.get("beds") or "",
+            "raw_emergency": row.get("emergency") or "",
         })
 
-    SEED.mkdir(parents=True, exist_ok=True)
+    if args.input and not any(buckets.values()):
+        parser.error("no valid facility records found")
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     hospitals = []
     for index, item in enumerate(buckets["hospital"], start=1):
@@ -314,7 +319,7 @@ def main() -> None:
             "general_beds": general,
         })
 
-    (SEED / "hospitals.json").write_text(
+    (output_dir / "hospitals.json").write_text(
         json.dumps(hospitals, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
@@ -334,11 +339,42 @@ def main() -> None:
             }
             for index, item in enumerate(buckets[kind], start=1)
         ]
-        (SEED / filename).write_text(
+        (output_dir / filename).write_text(
             json.dumps(records, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
         print(f"{kind:13}: {len(records):,}")
+
+
+def _read_facility_rows(path: Path) -> list[dict]:
+    if path.suffix.lower() == ".csv":
+        with path.open(encoding="utf-8-sig", newline="") as source:
+            reader = csv.DictReader(source)
+            _validate_facility_headers(reader.fieldnames or [])
+            return list(reader)
+    if path.suffix.lower() == ".xlsx":
+        from openpyxl import load_workbook
+
+        with path.open("rb") as source:
+            workbook = load_workbook(source, read_only=True, data_only=True, keep_links=False)
+            try:
+                values = workbook.worksheets[0].values
+                headers = next(values, ())
+                _validate_facility_headers(headers)
+                return [
+                    {key: str(value) if value is not None else "" for key, value in
+                     zip(headers, row, strict=False) if key}
+                    for row in values
+                ]
+            finally:
+                workbook.close()
+    raise ValueError("Expected a CSV or XLSX facility file")
+
+
+def _validate_facility_headers(headers):
+    required = {"name", "kind", "latitude", "longitude"}
+    if not required.issubset(headers) or any(headers.count(key) != 1 for key in required):
+        raise ValueError("Facility input requires unique name, kind, latitude and longitude columns")
 
 
 if __name__ == "__main__":
