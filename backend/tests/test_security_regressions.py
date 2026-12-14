@@ -7,12 +7,14 @@ from unittest.mock import patch
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.dependencies import get_db
+from app.core.middleware import RateLimitMiddleware
 from app.core.security import create_access_token, hash_password
 from app.main import app
 from app.models.account_token import AccountToken
@@ -23,6 +25,27 @@ from app.models.file_record import FileRecord
 from app.models.patient import Patient
 from app.models.user import User
 from app.modules.auth import tokens
+
+
+class RateLimitRegressionTests(unittest.TestCase):
+    def test_static_reads_do_not_spend_the_api_request_budget(self):
+        test_app = FastAPI()
+        test_app.add_middleware(RateLimitMiddleware, limit_per_minute=2)
+
+        @test_app.api_route("/assets/app.js", methods=["GET", "HEAD", "POST"])
+        @test_app.get("/api/v1/example")
+        def sample_response():
+            return {"ok": True}
+
+        with patch.dict(os.environ, {"RATE_LIMIT_BACKEND": "memory"}):
+            with TestClient(test_app) as client:
+                for _ in range(3):
+                    self.assertEqual(200, client.get("/assets/app.js").status_code)
+                    self.assertEqual(200, client.head("/assets/app.js").status_code)
+                self.assertEqual(200, client.get("/api/v1/example").status_code)
+                self.assertEqual(200, client.post("/assets/app.js").status_code)
+                self.assertEqual(429, client.get("/api/v1/example").status_code)
+                self.assertEqual(200, client.get("/assets/app.js").status_code)
 
 
 class SecurityRegressionTests(unittest.TestCase):

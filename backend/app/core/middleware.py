@@ -179,7 +179,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return request.client.host if request.client else "unknown"
 
     async def dispatch(self, request: Request, call_next):
-        if request.url.path in RATE_LIMIT_EXEMPT:
+        path = request.url.path
+        if path in RATE_LIMIT_EXEMPT or (
+            request.method in {"GET", "HEAD"}
+            and (path.startswith("/assets/") or path in {"/manifest.webmanifest", "/service-worker.js"})
+        ):
+            # A single page can request many static assets. Keep those reads
+            # separate from the budget for API calls and page requests.
             return await call_next(request)
 
         key = self._client_key(request)

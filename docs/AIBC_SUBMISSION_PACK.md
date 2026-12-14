@@ -108,11 +108,12 @@ features. The deployed evaluation card reads the versioned metric artifact.
 ML supports the assessment with bounded severity or ranking information.
 Deterministic safety rules govern emergency escalation.
 
-### 4. RAG for evidence, not treatment generation
+### 4. Evidence retrieval
 
-Retrieval returns curated WHO primary-source cards that support clinician
-review and explain the pathway. The product does not generate individualised
-treatment instructions from retrieved documents.
+The system selects reference cards from a curated clinical source catalog using
+symptom and safety triggers. The cards link to WHO and other primary guidance
+for clinician review. The current showcase runs the local symptom engine,
+safety rules, ML and source selection, with the optional LLM disabled.
 
 ### 5. Human oversight and monitoring
 
@@ -188,6 +189,38 @@ verified clinicians. It will measure:
 This approach prioritises learning safely over claiming impact before evidence
 exists.
 
+### Pilot evidence to collect
+
+Use simulated cases without patient identifiers. Have two clinicians independently
+choose the expected urgency and next step before either sees the system output.
+Record disagreement and how it was resolved. Keep these cases out of training
+and use them across Bangla, Banglish and English, with actual microphone trials
+and image intake scored separately from text transcripts.
+
+Record the following with the release revision, sample sizes and trial conditions.
+
+| Measure | Report |
+| --- | --- |
+| Emergency cases missed | Missed emergencies out of all clinician-labelled emergencies |
+| Unnecessary escalation | Emergency dispositions out of all clinician-labelled non-emergencies |
+| Follow-up burden | Median number of questions and any repeated questions |
+| Comprehension | Participants who can state the next step without help out of all participants |
+| Time to act | Median time from first input to the participant identifying the next action |
+
+Run the first buyer conversations with outpatient clinic managers. Ask who
+handles incoming symptom calls, where referrals get delayed, who approves a
+pilot, and what measurable outcome would justify paying. Record the buyer role,
+workflow, objections and next step. Treat pricing and adoption as hypotheses
+until a buyer provides evidence. For an overseas pilot, identify who would
+verify the local emergency routes, language and clinician directory before use.
+
+Use this record for each review case. Keep the reviewer inputs hidden from the
+system and store the completed records in the study workspace.
+
+| Case ID and channel | Expected next step, reviewer 1 | Expected next step, reviewer 2 | Agreed next step | System next step | Questions asked | Issue or suggested change |
+| --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | |
+
 ## Feasibility and scale
 
 The prototype is deployed as a containerised web service on Render in
@@ -207,7 +240,8 @@ connectivity, distance, and trust shape the first care decision.
 1. Open **Try a judging case** at https://sasthosetu.onrender.com/docs once
    the release is deployed and the showcase window is open.
 2. Run the routine Bangla example. Show the single follow-up question, answer
-   and result. Compare the urgency before and after the answer.
+   and result. Open the follow-up escalation example to compare the same
+   starting symptoms when the answer about breathing difficulty is yes.
 3. Run the urgent example. Show the skipped interview, the safety flag,
    WHO reference cards and the handoff.
 4. Run the image intake example. Show how an X-ray category and a separate
@@ -215,6 +249,23 @@ connectivity, distance, and trust shape the first care decision.
    Use the signed-in image flow and an approved sample to demonstrate inference.
 5. Open the evaluation card and the feature inventory. Explain the offline
    benchmark, sandbox integrations and the planned clinician review.
+
+### Three minute judging rehearsal
+
+| Time | What to show |
+| --- | --- |
+| 0:00 to 0:30 | A person unsure whom to contact after symptoms start. Introduce the first care decision. |
+| 0:30 to 1:30 | Run one Bangla judging case from input to follow-up to a care handoff. Use the urgent case as a brief second branch. |
+| 1:30 to 2:15 | Trace the case through symptom normalisation, safety rules, ML ranking and curated evidence. Show the versioned offline result and its scope. |
+| 2:15 to 3:00 | Name the first clinic buyer, the pilot outcome to measure and the ask for a clinical partner. |
+
+Rehearse with the links and existing judge accounts from the actual submission.
+From a fresh browser and a mobile connection, check public documentation,
+the synthetic trial, the listed clinician handoff and the submitted video link.
+Use several browsers in a controlled staging rehearsal to record response times
+and any 429 or 5xx responses. Keep a recording of the same tested revision for a
+slow connection. Record the official track, group and reporting time separately
+once the organizer confirms them.
 
 ## Short spoken closing
 

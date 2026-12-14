@@ -177,6 +177,11 @@ function directoryDoctorCard(doctor) {
   const phone = telephoneLink(doctor.hospital_phone);
   const sector = facilitySectorLabel(doctor.facility_sector);
   const publisher = doctor.directory_publisher;
+  const sourceTimestamp = Date.parse(`${doctor.source_checked_on}T00:00:00Z`);
+  const sourceDate = Number.isFinite(sourceTimestamp)
+    ? new Intl.DateTimeFormat(BN ? 'bn-BD' : 'en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
+      .format(sourceTimestamp)
+    : '';
   const listing = publisher
     ? (BN ? `${publisher} ডিরেক্টরির তথ্য` : `Listed by ${publisher}`)
     : (BN ? 'হাসপাতালের প্রকাশিত তালিকা' : 'Listed by the hospital');
@@ -184,6 +189,8 @@ function directoryDoctorCard(doctor) {
     <div class="flex-1">
       <h2 class="heading-sm mb-0">${escapeHtml(doctor.name)}</h2>
       <p class="list-meta">${escapeHtml(doctor.specialization)} · ${escapeHtml(doctor.hospital_name)}${sector ? ` · ${sector}` : ''}${escapeHtml(rangeLabel(doctor.distance_km))}</p>
+      ${doctor.area ? `<p class="list-meta">${escapeHtml(doctor.area)}</p>` : ''}
+      ${sourceDate ? `<p class="hint">${BN ? 'উৎস থেকে তথ্য সংগ্রহের তারিখ' : 'Source retrieved on'} ${escapeHtml(sourceDate)}</p>` : ''}
       <p class="hint">${escapeHtml(listing)}. ${BN ? 'চেম্বারের সময় ও ফি হাসপাতাল থেকে নিশ্চিত করুন।'
         : 'Confirm consultation hours and fees with the hospital.'}</p>
     </div>
