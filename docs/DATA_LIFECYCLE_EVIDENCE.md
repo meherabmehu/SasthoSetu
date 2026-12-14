@@ -34,6 +34,26 @@ same catalog builder and has no application database connection. Its execution
 requires a local checkout and filesystem access. The deployed public showcase
 remains subject to its own publication settings.
 
+### Release checks through MCP
+
+With the MCP SDK and application Python dependencies installed, run
+`python -m tools.mcp_release_audit` from the repository root. The Python MCP
+client starts local stdio servers, discovers their tools and checks the
+returned release evidence.
+
+| MCP server used | Tool called | Purpose in the release check |
+| --- | --- | --- |
+| SasthoSetu Data Catalog | `dataset_provenance` | Reads the synthetic interview catalog entry for its expected case count. |
+| SasthoSetu Evaluation Evidence | `interview_regression_summary` | Reads the aggregate synthetic results and verifies that every case passed and that the total matches the catalog. |
+| SasthoSetu FHIR Interoperability | `deployed_fhir_capabilities` | Reads the live public FHIR CapabilityStatement, checks the R4 version and lists the advertised resource types. |
+| SasthoSetu Reference Catalog | `search_medical_reference`, `get_source_provenance` | Searches approved public reference metadata using a topic and verifies the publisher URL for the returned source. |
+
+The four-server audit ran on 14 December 2026. It matched all 112 synthetic
+cases, resolved the leading dengue reference to its WHO source, and read FHIR
+version 4.0.1 from Render with seven advertised resource types. All four
+servers use local stdio. The FHIR server reads the fixed public HTTPS metadata
+URL and requests no patient resources.
+
 ## Local analytics snapshot
 
 In a separate Python environment install `duckdb==1.5.0`. From the repository
@@ -51,6 +71,20 @@ name and duplicate filters produce candidate hospital, pharmacy and
 laboratory JSON. Review the generated data and the source's reuse terms before
 publication. Custom inputs require a separate output directory. Capacity
 values inferred by the seed builder are demo estimates.
+
+## Format and direction
+
+| Format | Intake or processing | Output |
+| --- | --- | --- |
+| JSON | API request validation and offline seed snapshots | REST, FHIR R4 and published catalog |
+| CSV and XLSX | Offline facility review import | Candidate facility JSON from either format and public catalog CSV |
+| JSONL and Parquet | Public catalog batches for downstream analytics | Publication-gated catalog exports |
+| PDF | Supported document paths handle embedded text through pypdf | The browser can print the published showcase to PDF |
+| HTML | Reviewed hospital directory pages can be parsed by the roster importer | Public pages and the showcase |
+| Markdown | Repository documentation | Publication-gated showcase export |
+| Images and audio | Category-specific image screening and the authenticated recording transcription API | Structured screening output or a transcript for review |
+
+See the [source register](../data/real/SOURCES.md) and [batch facility importer](../ml/build_facility_seed.py).
 
 ## Claims that need separate proof
 

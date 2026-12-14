@@ -10,7 +10,11 @@ from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pyarrow import parquet
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
+from app.models.docs_publication import DocsPublication, DocsPublicationVersion
 from app.modules.docs import routes
 
 
@@ -67,3 +71,73 @@ class DataCatalogTests(unittest.TestCase):
             with patch.dict(sys.modules, {"pyarrow": None}):
                 self.assertEqual(503, self.client.get("/docs/data-catalog?format=parquet").status_code)
                 self.assertEqual(200, self.client.get("/docs/data-catalog?format=csv").status_code)
+
+
+class DocsPublicationWorkflowTests(unittest.TestCase):
+    def test_production_first_publication_uses_next_dhaka_judging_window(self):
+        engine = create_engine("sqlite://")
+        DocsPublication.__table__.create(engine)
+        self.addCleanup(engine.dispose)
+        now = datetime(2026, 12, 14, tzinfo=timezone.utc)
+        with (
+            Session(engine) as db,
+            patch.object(routes, "settings", SimpleNamespace(app_env="production")),
+            patch.object(routes, "_now", return_value=now),
+        ):
+            row = routes._publication(db)
+            self.assertEqual("2027-06-09T18:00:00+00:00", routes._timestamp(row.starts_at))
+            self.assertEqual("2027-06-14T17:59:59.999999+00:00", routes._timestamp(row.ends_at))
+            self.assertFalse(routes._is_public(row))
+
+    def test_private_draft_publication_and_history_are_separate(self):
+        engine = create_engine(
+            "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool,
+        )
+        DocsPublication.__table__.create(engine)
+        DocsPublicationVersion.__table__.create(engine)
+        self.addCleanup(engine.dispose)
+
+        def test_db():
+            with Session(engine) as db:
+                yield db
+
+        app = FastAPI()
+        app.include_router(routes.router)
+        app.dependency_overrides[routes.get_db] = test_db
+        app.dependency_overrides[routes.require_admin] = lambda: {"user_id": "admin-fixture"}
+        client = TestClient(app)
+        content = {
+            "team_name": "Review fixture",
+            "team": [{"name": "QA reviewer", "role": "Quality review"}],
+            "sections": {"vision": "New content", "architecture_steps": "Input\nReviewed output"},
+            "section_order": ["engineering", "judge"],
+        }
+
+        with patch.object(routes, "_live_state", return_value={}):
+            draft = client.put("/admin/docs/draft", json={"expected_version": 1, "content": content})
+            self.assertEqual(200, draft.status_code)
+            public = client.get("/docs/public").json()
+            self.assertEqual(1, public["version"])
+            self.assertNotIn("draft", public)
+            self.assertNotEqual(content["team_name"], public["content"]["team_name"])
+            self.assertNotIn("QA reviewer", client.get("/docs/export").json()["content"])
+            self.assertEqual(content["team_name"], client.get("/admin/docs/config").json()["draft"]["team_name"])
+
+            publish = {"public_enabled": True, "content": content, "expected_version": 1}
+            self.assertEqual(200, client.put("/admin/docs/config", json=publish).status_code)
+            self.assertEqual(409, client.put("/admin/docs/config", json=publish).status_code)
+            self.assertEqual(409, client.put("/admin/docs/draft", json={"expected_version": 1, "content": content}).status_code)
+            self.assertEqual(content["team_name"], client.get("/docs/public").json()["content"]["team_name"])
+            self.assertIsNone(client.get("/admin/docs/config").json()["draft"])
+            self.assertEqual(content["team_name"], client.get("/admin/docs/versions/2").json()["content"]["team_name"])
+            self.assertEqual(content["section_order"], client.get("/docs/public").json()["content"]["section_order"])
+            self.assertNotEqual(content["team_name"], client.get("/admin/docs/versions/1").json()["content"]["team_name"])
+            exported = client.get("/docs/export?format=json").json()
+            self.assertEqual(client.get("/docs/public").json(), exported)
+            self.assertIn("QA reviewer", client.get("/docs/export").json()["content"])
+
+            disabled = {**publish, "expected_version": 2, "public_enabled": False}
+            self.assertEqual(200, client.put("/admin/docs/config", json=disabled).status_code)
+            unavailable = client.get("/docs/export")
+            self.assertEqual(404, unavailable.status_code)
+            self.assertEqual("no-store", unavailable.headers["cache-control"])

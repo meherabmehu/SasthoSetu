@@ -157,6 +157,9 @@ jobs:
           python ml/evaluate_interview.py --summary .tmp/interview-evaluation.json
           diff -u backend/app/modules/docs/interview_evaluation.json .tmp/interview-evaluation.json
 
+      - name: Evaluate multilingual guidance search fixtures
+        run: python ml/evaluate_guidance_search.py --output .tmp/guidance-search-evaluation.json
+
       - name: Upload model metrics
         if: always()
         uses: actions/upload-artifact@v4
@@ -167,6 +170,7 @@ jobs:
             backend/app/ai/artifacts/*.csv
             .tmp/synthetic-interview-evaluation.csv
             .tmp/interview-evaluation.json
+            .tmp/guidance-search-evaluation.json
           if-no-files-found: ignore
 
   smoke:

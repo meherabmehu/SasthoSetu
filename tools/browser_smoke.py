@@ -82,6 +82,13 @@ def run():
         microphone.click()
         voice_page.wait_for_function("document.querySelector('#symptoms').value === 'fever and cough'")
         assert len(recordings) == 1 and "multipart/form-data" in recordings[0]
+        voice_page.locator("#submitBtn").click()
+        voice_page.locator("#symptomError").wait_for()
+        assert voice_page.locator("#voiceConfirmed").evaluate("(element) => document.activeElement === element")
+        voice_page.locator("#voiceConfirmed").check()
+        with voice_page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as confirmed:
+            voice_page.locator("#submitBtn").click()
+        assert confirmed.value.request.post_data_json["modality"] == "voice"
         voice.close()
 
         page.goto(BASE + "/triage.html")
@@ -203,6 +210,16 @@ def run():
         page.locator('#memberFields [data-key="role"]').fill("Demo reviewer")
         page.locator("#previewContent").click()
         page.locator("#preview").get_by_text("QA Member · Demo reviewer", exact=True).wait_for()
+        page.locator('[data-key="architecture_steps"]').fill("Fixture input\nFixture verification")
+        page.get_by_role("button", name="Move up (product)", exact=True).click()
+        page.get_by_role("button", name="Save private draft").click()
+        page.locator("#publicationStatus").get_by_text("Private draft saved.", exact=False).wait_for()
+        unpublished = context.request.get(BASE + "/api/v1/docs/public").json()
+        assert "draft" not in unpublished
+        assert unpublished["content"]["sections"].get("architecture_steps") != "Fixture input\nFixture verification"
+        page.reload()
+        page.locator("#publicationForm").wait_for()
+        assert page.locator('[data-key="architecture_steps"]').input_value() == "Fixture input\nFixture verification"
         form.locator('[name="year"]').fill("2099")
         page.locator("#applyJudgingWindow").click()
         form.get_by_role("button", name="Save and publish").click()
@@ -217,6 +234,11 @@ def run():
         page.locator("#publicationStatus").get_by_text("Public now.", exact=False).wait_for()
         page.goto(BASE + "/docs")
         page.locator("#teamGrid").get_by_text("QA Member", exact=True).wait_for()
+        page.locator("#architecture svg[role='img']").wait_for()
+        assert page.locator("main > section").first.get_attribute("id") == "product"
+        page.get_by_role("searchbox", name="Topic in Bangla, Banglish or English").fill("pet betha")
+        page.get_by_role("button", name="Find sources").click()
+        page.locator("#referenceResults").get_by_role("link", name="NHS guidance on abdominal pain").wait_for()
         sign_in("patient")
 
         page.goto(BASE + "/account.html")

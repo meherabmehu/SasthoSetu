@@ -67,10 +67,14 @@ ALLOWED_KEYS = {"symptoms", "duration_days", "age", "qualifier", "negated"}
 QUALIFIERS = {"severe", "mild", "intermittent"}
 
 PII_REDACTION_PATTERNS = (
-    (re.compile(r"\b(?:\+88)?01[3-9]\d{8}\b"), "[PHONE]"),
+    (re.compile(r"(?<!\d)(?:\+?(?:88|৮৮)[ -]?)?[0০][1১][3-9৩-৯](?:[ -]?\d){8}(?!\d)"), "[PHONE]"),
     (re.compile(r"\b\d{11,17}\b"), "[IDENTIFIER]"),
     (re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.IGNORECASE),
      "[EMAIL]"),
+    (re.compile(r"^[ \t]*(?:patient name|full name|name|রোগীর নাম|নাম)[ \t]*[:：][^\r\n,;।]+",
+                re.IGNORECASE | re.MULTILINE), "[NAME]"),
+    (re.compile(r"^[ \t]*(?:street address|address|ঠিকানা)[ \t]*[:：][^\r\n;।]+",
+                re.IGNORECASE | re.MULTILINE), "[ADDRESS]"),
 )
 
 

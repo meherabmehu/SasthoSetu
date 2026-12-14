@@ -123,6 +123,22 @@ class AiEndpointContractTests(unittest.TestCase):
         self.assertEqual(422, response.status_code)
         self.assertIn("No speech was detected", response.text)
 
+    def test_recorded_voice_passes_the_selected_language_to_transcription(self):
+        with patch(
+            "app.ai.voice.transcribe",
+            return_value=("I have a cough", {"language_hint": "en", "engine": "fixture"}),
+        ) as transcribe:
+            response = self.client.post(
+                "/api/v1/ai/voice/transcribe",
+                data={"language": "en"},
+                files={"audio": ("recording.wav", silent_wav(), "audio/wav")},
+                headers=self._account(),
+            )
+        self.assertEqual(200, response.status_code)
+        self.assertEqual("en", response.json()["language"])
+        self.assertTrue(response.json()["needs_confirmation"])
+        self.assertEqual("en", transcribe.call_args.kwargs["language"])
+
     def test_the_voice_endpoint_requires_authentication(self):
         response = self.client.post(
             "/api/v1/ai/voice/transcribe",

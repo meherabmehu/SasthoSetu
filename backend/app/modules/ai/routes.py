@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from fastapi import UploadFile
 from fastapi import Request
 import time
+from typing import Literal
 
 from sqlalchemy.orm import Session
 
@@ -128,6 +129,7 @@ async def transcribe_voice(
     request: Request,
     audio: UploadFile = File(...),
     age_years: int | None = Form(default=None),
+    language: Literal["bn", "en", "auto"] | None = Form(default=None),
     current_user=Depends(get_current_user),
 ):
     """Turn a recorded symptom description into a transcript.
@@ -149,7 +151,7 @@ async def transcribe_voice(
 
     payload = await audio.read(MAX_AUDIO_BYTES + 1)
     try:
-        transcript, provenance = transcribe(payload)
+        transcript, provenance = transcribe(payload, language=language)
     except AudioRejected as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     except TranscriptionUnavailable as error:
@@ -165,7 +167,7 @@ async def transcribe_voice(
     return {
         "transcript": transcript,
         "needs_confirmation": True,
-        "language": "bn",
+        "language": provenance["language_hint"],
         "entities": entities.to_dict(),
         "symptoms_detected": interview["symptoms_detected"],
         "safety_flags": interview["safety_flags"],

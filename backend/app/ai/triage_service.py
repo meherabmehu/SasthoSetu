@@ -6,8 +6,8 @@ End-to-end pipeline implementing POST /v1/triage from the platform document
 
     raw note (bn/en/banglish/mixed)
       -> entity extraction (symptoms, duration, qualifier, age)
+      -> deterministic emergency gate
       -> ML severity classification with calibrated confidence
-      -> hard-coded red-flag safety override (never downgraded)
       -> care pathway + specialty recommendation + bilingual disclaimer
 
 The model file is loaded once at import and reused across requests.
@@ -25,7 +25,6 @@ import pandas as pd
 
 from .extraction import extract
 from .lexicon import CARE_PATHWAYS, SYMPTOMS, TRIAGE_LABELS
-from .safety import apply_safety_override
 
 _ART = Path(__file__).resolve().parent / "artifacts"
 
@@ -81,6 +80,28 @@ def triage(notes: str, age: Optional[int] = None,
     answers = answers or {}
     apply_interview_answers(ents, answers)
     eff_age = age if age is not None else ents.age
+    flags = interview_safety_flags(ents, answers, eff_age, temperature_c)
+    if flags:
+        return {
+            "severity_level": 5,
+            "severity_label": TRIAGE_LABELS[5],
+            "ml_predicted_level": None,
+            "safety_override_applied": True,
+            "recommended_pathway": CARE_PATHWAYS[5],
+            "matched_specialties": ["Emergency"],
+            "confidence_score": 0.0,
+            "confidence": 0,
+            "confidence_band": "low",
+            "low_confidence": False,
+            "insufficient_information": False,
+            "uncertainty_note": "A safety rule identified an emergency signal. The classifier was skipped.",
+            "uncertainty_note_bn": "নিরাপত্তা যাচাইয়ে জরুরি সংকেত পাওয়া গেছে। মডেলের স্কোর ব্যবহার করা হয়নি।",
+            "safety_flags": flags,
+            "entities": ents.to_dict(),
+            "level_probabilities": {},
+            "disclaimer": DISCLAIMER,
+            "model_version": MODEL_VERSION,
+        }
 
     model = _model()
     frame = pd.DataFrame([{"text": notes or "", "age": eff_age, "interview_entities": ents}])
@@ -101,11 +122,8 @@ def triage(notes: str, age: Optional[int] = None,
     ml_level = int(classes[int(proba.argmax())])
     confidence = float(proba.max())
 
-    flags = interview_safety_flags(ents, answers, eff_age, temperature_c)
-    level = apply_safety_override(ml_level, flags)
-    if flags:                      # rule override is deterministic, not probabilistic
-        confidence = max(confidence, 0.98)
-    elif not ents.symptoms:
+    level = ml_level
+    if not ents.symptoms:
         level = max(level, 2)
         confidence = 0.0
 
@@ -122,14 +140,14 @@ def triage(notes: str, age: Optional[int] = None,
         "severity_level": level,
         "severity_label": TRIAGE_LABELS[level],
         "ml_predicted_level": ml_level,
-        "safety_override_applied": bool(flags) and level != ml_level,
+        "safety_override_applied": False,
         "recommended_pathway": CARE_PATHWAYS[level],
         "matched_specialties": _specialties(ents.symptoms, flags),
         "confidence_score": round(confidence, 3),
         "confidence": confidence_percent,
         "confidence_band": confidence_band,
         "low_confidence": low_confidence,
-        "insufficient_information": not ents.symptoms and not flags,
+        "insufficient_information": not ents.symptoms,
         "uncertainty_note": (
             "The ML score is suggestive and is not a diagnosis. "
             "Safety red flags and clinician review remain authoritative."

@@ -9,11 +9,18 @@ const form = document.getElementById('publicationForm');
 const field = (name) => form.elements.namedItem(name);
 const status = document.getElementById('publicationStatus');
 const sectionFields = document.getElementById('sectionFields');
+const sectionOrder = document.getElementById('sectionOrder');
 const memberFields = document.getElementById('memberFields');
 const preview = document.getElementById('preview');
 const sections = {
   problem: 'Problem', solution: 'Solution', vision: 'Vision',
   audience: 'First users', pilot: 'Partner pilot', business: 'Business model',
+  why_now: 'Why now', market: 'Market opportunity', traction: 'Traction and evidence',
+  competition: 'Alternatives', advantage: 'Unique advantage', go_to_market: 'Go to market',
+  stack: 'Technology stack', data_layer: 'Data layer', ai_layer: 'AI layer',
+  security: 'Security', analytics: 'Analytics', performance: 'Performance',
+  architecture_steps: 'Architecture diagram, one short step per line',
+  data_flow_steps: 'AI data flow diagram, one short step per line',
 };
 const dhakaOffsetHours = 6;
 const hour = 3_600_000;
@@ -74,47 +81,116 @@ function readContent() {
   return {
     team_name: field('team_name').value.trim(),
     team,
-    sections: { ...current.content.sections, ...edits },
+    sections: { ...(current.draft || current.content).sections, ...edits },
+    section_order: [...sectionOrder.children].map((item) => item.dataset.sectionId),
   };
+}
+
+function renderOrder(order) {
+  sectionOrder.replaceChildren(...order.map((id, index) => {
+    const item = document.createElement('li');
+    item.dataset.sectionId = id;
+    const name = id.replaceAll('-', ' ');
+    item.textContent = name + ' ';
+    for (const [offset, direction] of [[-1, 'up'], [1, 'down']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-secondary';
+      button.textContent = `Move ${direction}`;
+      button.setAttribute('aria-label', `Move ${direction} (${name})`);
+      const target = index + offset;
+      button.disabled = target < 0 || target >= order.length;
+      button.addEventListener('click', () => {
+        const next = [...order];
+        [next[index], next[target]] = [next[target], next[index]];
+        renderOrder(next);
+        sectionOrder.children[target].querySelector('button:not([disabled])')?.focus();
+      });
+      item.append(button, ' ');
+    }
+    return item;
+  }));
 }
 
 function render(config) {
   current = config;
+  const content = config.draft || config.content;
   field('public_enabled').checked = config.public_enabled;
   field('starts_at').value = toDhakaInput(config.starts_at);
   field('ends_at').value = toDhakaInput(config.ends_at);
-  field('team_name').value = config.content.team_name || '';
+  field('team_name').value = content.team_name || '';
   const today = toDhakaInput(new Date()).slice(0, 10);
   const upcomingJudgingYear = Number(today.slice(0, 4)) + Number(today.slice(5) > '06-14');
   field('year').value = /^\d{4}/.exec(field('starts_at').value)?.[0] ?? upcomingJudgingYear;
   sectionFields.replaceChildren(...Object.entries(sections).map(([key, label]) =>
-    makeField(label, key, { value: config.content.sections?.[key], maxLength: 5000, multiline: true })));
+    makeField(label, key, { value: content.sections?.[key], maxLength: 5000, multiline: true })));
+  const options = config.section_order_options || [];
+  const ordered = (content.section_order || []).filter((id) => options.includes(id));
+  renderOrder([...ordered, ...options.filter((id) => !ordered.includes(id))]);
   memberFields.replaceChildren();
-  (config.content.team || []).forEach(addMember);
+  (content.team || []).forEach(addMember);
   status.textContent = `Version ${config.version}. ${config.is_available ? 'Public now.' : 'Public access is closed.'}`;
+  if (config.draft) status.textContent += ' Editing private draft.';
   form.hidden = false;
 }
 
 async function loadHistory() {
   const history = document.getElementById('history');
   history.replaceChildren();
-  const addEntry = (text) => {
-    const item = document.createElement('li');
-    item.textContent = text;
-    history.append(item);
-  };
   try {
     const versions = await api.get('/admin/docs/versions');
     for (const version of versions) {
-      addEntry(`Version ${version.version}, ${dhakaDate.format(new Date(version.created_at))} Dhaka`);
+      const item = document.createElement('li');
+      item.textContent = `Version ${version.version}, ${dhakaDate.format(new Date(version.created_at))} Dhaka`;
+      const restore = document.createElement('button');
+      restore.type = 'button';
+      restore.className = 'btn btn-secondary';
+      restore.textContent = 'Load for editing';
+      restore.setAttribute('aria-label', `Load for editing (version ${version.version})`);
+      restore.addEventListener('click', async () => {
+        restore.disabled = true;
+        try {
+          const snapshot = await api.get(`/admin/docs/versions/${version.version}`);
+          render({ ...current, draft: snapshot.content });
+          preview.hidden = true;
+          status.textContent = `Version ${version.version} loaded into the editor. Review and save your changes.`;
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          restore.disabled = false;
+        }
+      });
+      item.append(' ', restore);
+      history.append(item);
     }
-    if (!versions.length) addEntry('No changes have been published yet.');
+    if (!versions.length) {
+      const item = document.createElement('li');
+      item.textContent = 'No changes have been published yet.';
+      history.append(item);
+    }
   } catch {
-    addEntry('Publication history is temporarily unavailable.');
+    const item = document.createElement('li');
+    item.textContent = 'Publication history is temporarily unavailable.';
+    history.append(item);
   }
 }
 
 document.getElementById('addMember').addEventListener('click', () => addMember());
+document.getElementById('saveDraft').addEventListener('click', async (event) => {
+  if (!form.reportValidity()) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const content = readContent();
+    await api.put('/admin/docs/draft', { expected_version: current.version, content });
+    current.draft = content;
+    status.textContent = 'Private draft saved. The published page is unchanged.';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 document.getElementById('applyDuration').addEventListener('click', () => {
   const duration = field('duration');
   if (!duration.value || !duration.reportValidity()) {
@@ -165,6 +241,7 @@ form.addEventListener('submit', async (event) => {
       starts_at: fromDhakaInput(field('starts_at').value),
       ends_at: fromDhakaInput(field('ends_at').value),
       content: readContent(),
+      expected_version: current.version,
     });
     render(updated);
     preview.hidden = true;

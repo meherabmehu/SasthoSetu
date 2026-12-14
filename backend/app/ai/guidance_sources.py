@@ -5,7 +5,12 @@ that paraphrases treatment guidance. It returns source cards for clinician
 review after the deterministic triage decision has already been made.
 """
 from __future__ import annotations
+from collections import Counter
+from functools import lru_cache
+from math import log1p
+
 from .differential import has_dengue_pattern
+from .extraction import normalize
 
 
 _SOURCES = {
@@ -66,7 +71,74 @@ _SOURCES = {
         "scope": "Dehydration signs and when to seek medical assessment for diarrhoea.",
         "scope_bn": "পানিশূন্যতার লক্ষণ ও পাতলা পায়খানায় কখন চিকিৎসা নিতে হয়।",
     },
+    "nhs_nosebleed": {
+        "id": "nhs_nosebleed",
+        "title": "NHS guidance on nosebleeds",
+        "title_bn": "নাক দিয়ে রক্ত পড়া নিয়ে এনএইচএস নির্দেশিকা",
+        "publisher": "NHS",
+        "url": "https://www.nhs.uk/conditions/nosebleed/",
+        "scope": "Signs that a nosebleed needs medical assessment, including excessive bleeding.",
+    },
 }
+
+_SEARCH_TOPICS = {
+    "who_basic_emergency_care": "emergency first aid resuscitation জরুরি প্রাথমিক চিকিৎসা joruri",
+    "who_emergency_care_toolkit": "emergency transfer referral toolkit জরুরি রেফারাল joruri hospital referral",
+    "who_dengue_primary_care": "dengue dengue fever ডেঙ্গু ডেঙ্গুজ্বর dengu dengoo",
+    "who_arboviral_guideline": "arboviral chikungunya zika yellow fever চিকুনগুনিয়া জিকা চিকুনগুনিয়া",
+    "nice_acute_respiratory_assessment": "cough respiratory infection কাশি গলা ব্যথা kashi kash cough",
+    "nhs_abdominal_pain": "abdominal stomach ache পেটব্যথা পেট ব্যথা pet betha pet byatha",
+    "niddk_diarrhea": "diarrhoea diarrhea dehydration পাতলা পায়খানা পানিশূন্যতা patla paykhana pani shunnota",
+    "nhs_nosebleed": "nosebleed nose bleeding epistaxis নাক দিয়ে রক্ত পড়ছে nak diye rokto",
+}
+
+_SEARCH_STOP_WORDS = {"a", "and", "in", "is", "of", "the", "what", "with", "ও", "এবং", "কি", "কী", ","}
+
+
+@lru_cache(maxsize=1)
+def _reference_index():
+    from sklearn.feature_extraction.text import TfidfVectorizer
+
+    texts = [
+        normalize(" ".join((source["title"], source["scope"], _SEARCH_TOPICS[source_id])))
+        for source_id, source in _SOURCES.items()
+    ]
+    vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), lowercase=False)
+    matrix = vectorizer.fit_transform(texts)
+    documents = [Counter(text.split()) for text in texts]
+    frequencies = Counter(term for terms in documents for term in terms)
+    lengths = [sum(document.values()) for document in documents]
+    return vectorizer, matrix, documents, frequencies, lengths
+
+
+def search_guidance_catalog(query: str, limit: int = 3) -> list[dict]:
+    """Search approved source titles and scopes, with no generated medical advice."""
+    terms = set(normalize(query).split()) - _SEARCH_STOP_WORDS
+    if not terms:
+        return []
+    vectorizer, matrix, documents, frequencies, lengths = _reference_index()
+    mean_length = sum(lengths) / len(lengths)
+    similarity = (matrix @ vectorizer.transform([" ".join(sorted(terms))]).T).toarray().ravel()
+    scores = []
+    for index, document in enumerate(documents):
+        # Combine exact-term BM25 with character similarity for spelling variants.
+        normalizer = 1.5 * (0.25 + 0.75 * lengths[index] / mean_length)
+        lexical = sum(
+            log1p((len(documents) - frequencies[term] + 0.5) / (frequencies[term] + 0.5))
+            * (2.5 * document[term]) / (document[term] + normalizer)
+            for term in terms & document.keys()
+        )
+        if lexical or similarity[index] >= 0.35:
+            scores.append((lexical + similarity[index], index))
+    ranked = sorted(scores, key=lambda row: (-row[0], row[1]))[:limit]
+    sources = list(_SOURCES.values())
+    return [dict(sources[index]) for _, index in ranked]
+
+
+def guidance_source(source_id: str) -> dict | None:
+    """Get the published metadata for a known reference identifier."""
+    source = _SOURCES.get(source_id)
+    return dict(source) if source else None
 
 
 def retrieve_guidance_sources(
