@@ -71,6 +71,14 @@ def interview_report():
         return None
 
 
+@lru_cache(maxsize=1)
+def synthetic_readiness_report():
+    try:
+        return json.loads(Path(__file__).with_name("synthetic_readiness_report.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 @lru_cache(maxsize=len(CASES))
 def case_trace(case_id):
     case = CASES[case_id]

@@ -1,0 +1,152 @@
+{
+  "scope": "Synthetic engineering benchmark. Clinical validation and production recovery results are outside this benchmark.",
+  "ranker": {
+    "scope": "synthetic workflow sandbox",
+    "model": "LogisticRegression passage reranker",
+    "sklearn_version": "1.5.2",
+    "features": [
+      "word_similarity",
+      "character_similarity",
+      "query_token_coverage",
+      "contains_routing_field"
+    ],
+    "held_out_site": "DEMO-RIVER",
+    "training_sites": [
+      "DEMO-DELTA",
+      "DEMO-HARBOR",
+      "DEMO-MEADOW"
+    ],
+    "training_pool_queries": 231,
+    "training_queries_used": 213,
+    "training_pairs": 5325,
+    "training_positive_pairs": 198,
+    "input_sha256": {
+      "documents.jsonl": "327a9058e732054d09a5a1ff3f83fd725aec5fb27ccb713fc2876d073d4f5af0",
+      "rag-cases.jsonl": "6c45d5856432661e8b9c9e358b3710f027b6f581c446275f8f9250f895c98102"
+    },
+    "baseline_holdout": {
+      "q": 78,
+      "answer_matches": 78,
+      "citation_and_digest_matches": 66,
+      "expected_citations": 66,
+      "expected_abstentions": 12,
+      "abstention_matches": 12,
+      "recall_at_1": 1,
+      "recall_at_5": 1,
+      "mrr_at_5": 1.0,
+      "by_language": {
+        "en": {
+          "cases": 24,
+          "matches": 24
+        },
+        "bn": {
+          "cases": 24,
+          "matches": 24
+        },
+        "bl": {
+          "cases": 24,
+          "matches": 24
+        },
+        "mixed": {
+          "cases": 6,
+          "matches": 6
+        }
+      }
+    },
+    "trained_holdout": {
+      "q": 78,
+      "answer_matches": 78,
+      "citation_and_digest_matches": 66,
+      "expected_citations": 66,
+      "expected_abstentions": 12,
+      "abstention_matches": 12,
+      "recall_at_1": 1,
+      "recall_at_5": 1,
+      "mrr_at_5": 1.0,
+      "by_language": {
+        "en": {
+          "cases": 24,
+          "matches": 24
+        },
+        "bn": {
+          "cases": 24,
+          "matches": 24
+        },
+        "bl": {
+          "cases": 24,
+          "matches": 24
+        },
+        "mixed": {
+          "cases": 6,
+          "matches": 6
+        }
+      }
+    },
+    "trained_holdout_wording_variants": {
+      "q": 78,
+      "answer_matches": 78,
+      "citation_and_digest_matches": 66,
+      "expected_citations": 66,
+      "expected_abstentions": 12,
+      "abstention_matches": 12,
+      "recall_at_1": 1,
+      "recall_at_5": 1,
+      "mrr_at_5": 1.0,
+      "by_language": {
+        "en": {
+          "cases": 24,
+          "matches": 24
+        },
+        "bn": {
+          "cases": 24,
+          "matches": 24
+        },
+        "bl": {
+          "cases": 24,
+          "matches": 24
+        },
+        "mixed": {
+          "cases": 6,
+          "matches": 6
+        }
+      }
+    },
+    "wording_scope": "New query wrappers around the same synthetic workflow vocabulary",
+    "artifact_sha256": "9d81ac525e62213d2f48da055796a0cdcfc751ffbb0c8c540fcf710a50162c87"
+  },
+  "partner_intake": {
+    "partners": 4,
+    "facilities": 12000,
+    "updates_delivered": 24000,
+    "replays_checked": 96,
+    "unknown_availability": 1092,
+    "adversarial_checks": {
+      "tampered_body": true,
+      "cross_partner": true,
+      "cross_partner_signer": true,
+      "impossible_capacity": true,
+      "negative_revision": true,
+      "duplicate_in_batch": true,
+      "out_of_order_batch": true,
+      "changed_batch_replay": true,
+      "changed_same_revision": true,
+      "rejected_batches_left_snapshot_unchanged": true
+    }
+  },
+  "recovery": {
+    "scope": "synthetic isolated localhost logical recovery",
+    "facility_rows": 12000,
+    "event_rows": 1000000,
+    "allocated_event_bytes": 321142784,
+    "archive_bytes": 74266786,
+    "seed_seconds": 33.045,
+    "archive_sha256": "f4c5178630af4f416c0b3bda54b9e1b72b6c2f491223fd90e36184380208553e",
+    "dump_seconds": 9.635,
+    "restore_seconds": 10.711,
+    "checkpoint_digest_matches": true,
+    "corrupt_archive_rolled_back": true,
+    "post_checkpoint_rows_lost": 1,
+    "restored_event_indexes": 3,
+    "identity_resumed_at_expected_id": true
+  }
+}

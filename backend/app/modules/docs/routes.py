@@ -23,7 +23,7 @@ from app.models.user import User
 from app.operations.release import release_status
 from app.modules.docs.project_evidence import find_project_evidence
 from .data_catalog import data_catalog
-from .evidence import CASES, case_trace, evaluation_card, interview_report
+from .evidence import CASES, case_trace, evaluation_card, interview_report, synthetic_readiness_report
 
 router = APIRouter()
 
@@ -209,6 +209,7 @@ def _public_payload(response: Response, db: Session) -> dict:
         "release": {"app_version": release["app_version"], "git_commit": release["git_commit"]},
         "evaluation": evaluation_card(),
         "interview_evaluation": interview_report(),
+        "synthetic_readiness": synthetic_readiness_report(),
         "data_catalog_url": "/api/v1/docs/data-catalog",
         "cases": {key: value["title"] for key, value in CASES.items()},
     }
@@ -307,6 +308,7 @@ def export_docs(
     lines.extend(["## Release", json.dumps(payload["release"], indent=2), ""])
     lines.extend(["## Offline evaluation", json.dumps(payload["evaluation"], indent=2), ""])
     lines.extend(["## Synthetic interview regression", json.dumps(payload["interview_evaluation"], indent=2), ""])
+    lines.extend(["## Synthetic engineering benchmarks", json.dumps(payload["synthetic_readiness"], indent=2), ""])
     lines.extend(["## Data provenance", "[Public data catalog](/api/v1/docs/data-catalog)", ""])
     lines.extend(["## Live system summary", json.dumps(payload["live"], indent=2)])
     return {"format": "markdown", "content": "\n".join(lines)}

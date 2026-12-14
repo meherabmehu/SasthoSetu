@@ -167,6 +167,25 @@ async function runCase(id) {
   }
 }
 
+function renderSyntheticReadiness(report) {
+  const card = byId('syntheticReadiness');
+  const ranker = report?.ranker;
+  const holdout = ranker?.trained_holdout;
+  const partner = report?.partner_intake;
+  const recovery = report?.recovery;
+  if (!holdout || !partner || !recovery) return;
+  const number = new Intl.NumberFormat('en');
+  const checks = Object.values(partner.adversarial_checks);
+  const summaries = [
+    `Passage reranker · ${holdout.answer_matches}/${holdout.q} held-out cases passed. Baseline and trained recall at one both reached ${Math.round(holdout.recall_at_1 * 100)}%.`,
+    `Synthetic partner intake · ${number.format(partner.updates_delivered)} updates, ${partner.replays_checked} replays and ${checks.filter(Boolean).length}/${checks.length} adverse cases passed.`,
+    `Local PostgreSQL restore · ${number.format(recovery.event_rows)} events, verified checkpoint, ${recovery.restore_seconds} seconds to restore the archive.`,
+  ];
+  byId('syntheticReadinessResults').replaceChildren(...summaries.map(line => element('li', line)));
+  byId('syntheticReadinessScope').textContent = report.scope;
+  card.hidden = false;
+}
+
 function renderDiagram(selector, source) {
   if (!source) return;
   const container = document.querySelector(selector);
@@ -225,6 +244,7 @@ async function load() {
     renderFeatures(data.features);
     renderEvaluation(data.evaluation);
     renderInterviewReport(data.interview_evaluation);
+    renderSyntheticReadiness(data.synthetic_readiness);
     for (const [id, title] of Object.entries(data.cases)) {
       const button = element('button', title, 'button secondary');
       button.type = 'button';
