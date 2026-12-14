@@ -34,6 +34,25 @@ same catalog builder and has no application database connection. Its execution
 requires a local checkout and filesystem access. The deployed public showcase
 remains subject to its own publication settings.
 
+### Release checks through MCP
+
+With the same SDK environment, run `python -m tools.mcp_release_audit` from
+the repository root. The Python MCP client starts three local stdio servers,
+discovers their tools and checks the returned release evidence.
+
+| MCP server used | Tool called | Purpose in the release check |
+| --- | --- | --- |
+| SasthoSetu Data Catalog | `dataset_provenance` | Reads the synthetic interview catalog entry for its expected case count. |
+| SasthoSetu Evaluation Evidence | `interview_regression_summary` | Reads the aggregate synthetic results and verifies that every case passed and that the total matches the catalog. |
+| SasthoSetu FHIR Interoperability | `deployed_fhir_capabilities` | Reads the live public FHIR CapabilityStatement, checks the R4 version and lists the advertised resource types. |
+
+The audit was exercised on 14 December 2026. It matched all 112 synthetic
+cases and read FHIR version 4.0.1 from the Render deployment with seven
+advertised resource types. The FHIR server uses the fixed public metadata URL
+and does not request patient resources. Both new servers use local stdio. The
+FHIR server uses HTTPS to fetch upstream metadata; that upstream HTTP request
+is separate from the MCP transport.
+
 ## Local analytics snapshot
 
 In a separate Python environment install `duckdb==1.5.0`. From the repository
