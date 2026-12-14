@@ -152,6 +152,26 @@ class AudioQualityRecordTests(unittest.TestCase):
 
 
 class SpeechConfigurationTests(unittest.TestCase):
+    def test_groq_sends_audio_as_a_multipart_file(self):
+        from unittest.mock import patch
+
+        from app.ai.voice import _transcribe_via_provider
+
+        with (
+            patch.dict(os.environ, {
+                "SPEECH_API_URL": "https://api.groq.com/openai/v1/audio/transcriptions",
+                "SPEECH_API_KEY": "fixture-token",
+                "SPEECH_MODEL": "whisper-large-v3",
+            }),
+            patch("httpx2.post") as post,
+        ):
+            post.return_value.json.return_value = {"text": "fever"}
+            self.assertEqual("fever", _transcribe_via_provider(b"wave fixture", "bn"))
+            options = post.call_args.kwargs
+        self.assertEqual({"model": "whisper-large-v3", "language": "bn"}, options["data"])
+        self.assertEqual(("recording.wav", b"wave fixture", "audio/wav"), options["files"]["file"])
+        self.assertFalse(options["follow_redirects"])
+
     def test_speech_is_off_until_a_provider_is_configured(self):
         previous = {
             key: os.environ.pop(key, None)

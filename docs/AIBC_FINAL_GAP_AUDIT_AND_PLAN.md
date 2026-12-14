@@ -162,10 +162,12 @@ zero violations across 148 local page configurations.
 | S01 | Restored bounded reads, the four-route oversized-input test and separate image size messages. |
 | S02 | The symptom and ML paths short circuit on recognized emergency flags. Tests make external extraction, advisory ranking or classifier loading fail if a clear emergency reaches them. Added explicit heavy nosebleed phrases in three languages and tests for mild or denied bleeding. [NHS reference](https://www.nhs.uk/conditions/nosebleed/). |
 | S03 | Structured observations preserve explicit denials in text, voice and image interviews. The regression verifies that a confirmed emergency combination still escalates across all three paths. End-to-end parity with real audio and independent review remains open. |
+| S03 / R17 | The browser offers an explicit wording review action. Only symptoms selected by the user enter the reviewed interview. The review checks recognized emergencies before calling the LLM, preserves multiline identifier masking, and leaves clinical decisions to the deterministic workflow. |
 | S05 | The recording API accepts a language hint, and the browser requires transcript review before analysis. Two local candidates each transcribed 31 of 33 synthetic clips. Neither candidate's transcripts escalated any of the 15 labelled emergency cases. After the heavy nosebleed phrase fix, all 15 original reference transcripts escalated. Repeat evaluation with verified human speech and realistic noise is still open. |
 | S06 | Restored accessibility coverage for public docs, admin docs and image-category redirects, plus keyboard focus on docs table regions. Fixed an accessible-name issue on the docs reorder controls and reran the admin check across the four language and theme combinations. Full localized usability evidence still requires participants. |
 | R01–R10, R16 | Added searchable public reference metadata, a deterministic multilingual benchmark (18/18 fixtures), and a bounded optional LangGraph review workflow. Full document ingestion, embeddings/vector storage, graph traversal over a clinical knowledge corpus and independent grounding evaluation remain open. |
 | R06 | Public reference search follows an explicit one-hop graph of related WHO publications and displays the relationship with the official links. Clinical relationships and passage grounding remain separate work. |
+| R01 / R04 / R08 | The public showcase now indexes four project-authored documents and returns bounded excerpts with stable identifiers and source line links. This establishes reproducible passage retrieval for project evidence. Clinical document permissions, an independent multilingual holdout and clinical answer grounding remain open. |
 | R17 | Extended obvious identifier masking to Bangla numbers and labeled name/address fields. Broader privacy and consent validation still requires dedicated review. |
 | M01 | The evaluation and FHIR tools, audit client and Catalog server are on the main branch. Their use has been verified through stdio. |
 | M02 | The local Reference Catalog MCP has two read-only tools for searching approved public references and resolving provenance. The four-server stdio audit exercised both tools, matched 112 synthetic cases and read the live FHIR R4 metadata. Evidence for the other claimed hosts, transports and tools remains open. |
@@ -173,6 +175,12 @@ zero violations across 148 local page configurations.
 | D03 | The data lifecycle evidence now maps demonstrated formats to their intake, processing and output paths. Generic XML and OCR still require working evidence. |
 | J01–J03 | Added private draft persistence, stale publication protection, history loading, section ordering and editable SVG diagrams. Added pitch, engineering and reference content. The public page and exports use the same publication check and public metadata. New production installations initialize the Dhaka judging window. Existing publication records stay intact. Approved team details and full field-level live metrics remain open. |
 | J08 | Ran six PostgreSQL concurrency and migration tests, a backup and restore drill using a generated sentinel, and 40 local fixture requests at concurrency eight. All passed. The HTTP smoke reached a median of 120.7 ms and a maximum of 263.0 ms on the local FHIR metadata route. Production-scale tests, recovery timing and operations signoff remain open. |
+
+The Groq Whisper Large V3 synthetic benchmark attempted 33 clips after adding
+multipart transport. It transcribed 10, rejected two in the local quality gate
+and hit the provider request limit on 21. All 10 returned emergency transcripts
+missed the emergency decision. The verified reference text escalated all 15
+emergency cases. No speech provider was enabled from this run. [Groq speech API](https://console.groq.com/docs/speech-to-text)
 
 ## Governing references
 

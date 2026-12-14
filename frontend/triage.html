@@ -71,6 +71,14 @@
               আপনার সমস্যা বাংলায় লিখুন বা বলুন
             </p>
             <p id="symptomError" class="error-text hidden" role="alert"></p>
+            <button type="button" id="reviewWording" class="btn btn-secondary"
+              aria-describedby="wordingPrivacy" data-i18n="triage.wordingReview">AI দিয়ে উপসর্গের লেখা মিলিয়ে দেখুন</button>
+            <p class="hint" id="wordingPrivacy" data-i18n="triage.wordingPrivacy">এই বাটনে চাপলে উপসর্গের লেখা AI সেবায় পাঠানো হবে। নাম, ফোন বা ঠিকানা লিখবেন না।</p>
+            <p class="hint" id="wordingStatus" role="status"></p>
+            <fieldset id="wordingSuggestions" hidden>
+              <legend data-i18n="triage.wordingConfirm">শুধু যে উপসর্গগুলো সত্যিই আছে, সেগুলো বেছে নিন</legend>
+              <div id="wordingOptions"></div>
+            </fieldset>
           </div>
 
           <fieldset style="border:none;padding:0;margin:0 0 1rem">
@@ -348,14 +356,31 @@ chipsEl.addEventListener('click', (event) => {
 
 const voiceConfirmation = document.getElementById('voiceConfirmation');
 const voiceConfirmed = document.getElementById('voiceConfirmed');
+const wordingButton = document.getElementById('reviewWording');
+const wordingStatus = document.getElementById('wordingStatus');
+const wordingSuggestions = document.getElementById('wordingSuggestions');
+const wordingOptions = document.getElementById('wordingOptions');
+let wordingRevision = 0;
+
+function resetWordingReview() {
+  wordingRevision += 1;
+  wordingOptions.replaceChildren();
+  wordingSuggestions.hidden = true;
+  wordingStatus.textContent = '';
+}
+
 symptomsEl.addEventListener('input', () => {
+  resetWordingReview();
   voiceConfirmed.checked = false;
   if (!symptomsEl.value.trim()) {
     voiceConfirmation.hidden = true;
     if (!hasImageContext) inputModality = 'text';
   }
 });
-chipsEl.addEventListener('click', () => { voiceConfirmed.checked = false; });
+chipsEl.addEventListener('click', () => {
+  voiceConfirmed.checked = false;
+  resetWordingReview();
+});
 voiceConfirmed.addEventListener('change', () => {
   if (voiceConfirmed.checked) errorEl.classList.add('hidden');
 });
@@ -365,12 +390,69 @@ setupVoiceInput({
     const note = [symptomsEl.value.trim(), transcript.trim()].filter(Boolean).join(', ');
     if (note.length > symptomsEl.maxLength) return false;
     symptomsEl.value = note;
+    resetWordingReview();
     voiceConfirmation.hidden = false;
     voiceConfirmed.checked = false;
     if (!hasImageContext) inputModality = 'voice';
     symptomsEl.focus();
     return true;
   },
+});
+
+function symptomInput() {
+  const body = { symptoms: symptomsEl.value.trim(), language: i18n.lang === 'bn' ? 'bn' : 'en' };
+  const age = document.getElementById('age').value;
+  const temperature = document.getElementById('temp').value;
+  if (age !== '') body.age_years = Number(age);
+  if (temperature !== '') body.temperature_c = Number(temperature);
+  return body;
+}
+
+wordingButton.addEventListener('click', async () => {
+  resetWordingReview();
+  if (!voiceConfirmation.hidden && !voiceConfirmed.checked) {
+    wordingStatus.textContent = i18n.t('triage.voiceConfirmNeeded');
+    voiceConfirmed.focus();
+    return;
+  }
+  const body = symptomInput();
+  if (body.symptoms.length < 3) {
+    wordingStatus.textContent = i18n.t('triage.emptyInput');
+    symptomsEl.focus();
+    return;
+  }
+  const revision = wordingRevision;
+  wordingButton.disabled = true;
+  wordingStatus.textContent = i18n.t('triage.wordingPending');
+  try {
+    const { status, suggestions } = await api.post('/triage/wording-review', {
+      ...body, allow_external_review: true,
+    });
+    if (revision !== wordingRevision) return;
+    if (status === 'emergency') {
+      wordingStatus.textContent = i18n.t('triage.wordingEmergency');
+      return;
+    }
+    if (status !== 'reviewed') {
+      wordingStatus.textContent = i18n.t('triage.wordingUnavailable');
+      return;
+    }
+    for (const suggestion of suggestions) {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.value = suggestion.id;
+      label.className = 'chip';
+      label.append(input, ' ', i18n.pick(suggestion.label_en, suggestion.label_bn));
+      wordingOptions.append(label);
+    }
+    wordingSuggestions.hidden = !suggestions.length;
+    wordingStatus.textContent = suggestions.length ? '' : i18n.t('triage.wordingNoSuggestions');
+  } catch {
+    if (revision === wordingRevision) wordingStatus.textContent = i18n.t('triage.wordingUnavailable');
+  } finally {
+    wordingButton.disabled = false;
+  }
 });
 
 function showNearbyDoctor(section, specialty, urgent) {
@@ -785,12 +867,12 @@ form.addEventListener('submit', (event) => {
     }
   }
 
-  const body = { symptoms: text, language: i18n.lang === 'bn' ? 'bn' : 'en' };
+  const body = symptomInput();
   const age = document.getElementById('age').value;
-  const temp = document.getElementById('temp').value;
-  if (age !== '') body.age_years = Number(age);
-  if (temp !== '') body.temperature_c = Number(temp);
-  body.answers = {};
+  body.answers = Object.fromEntries(
+    [...wordingOptions.querySelectorAll('input:checked')].map(input => [`symptom:${input.value}`, 'yes'])
+  );
+  resetWordingReview();
   activeInterview = { body, text, file, age, kind: imageKind, modality: inputModality };
   submitInterview();
 });

@@ -24,6 +24,14 @@ application initializes it only when that setting is present and configures
 `send_default_pii=False`. Start with `SENTRY_TRACES_SAMPLE_RATE=0.0`; increase
 it only after reviewing data governance and cost implications.
 
+## Backup and restore drill
+
+The PostgreSQL drill in `tools/postgres_backup_drill.py` exercises a backup and
+restore with a generated sentinel in a disposable database. It checks that the
+restored sentinel matches the original value. This evidence describes the
+fixture recovery path. Production recovery timing and operator signoff require
+a staged restore with the production backup process.
+
 ## Aggregate alert webhook (optional)
 
 The admin Operations tab previews threshold breaches. To enable delivery, put

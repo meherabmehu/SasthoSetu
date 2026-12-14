@@ -82,6 +82,7 @@ COPY --chown=sasthosetu:sasthosetu ml ./ml
 COPY --chown=sasthosetu:sasthosetu scripts ./scripts
 COPY --chown=sasthosetu:sasthosetu frontend ./frontend
 COPY --chown=sasthosetu:sasthosetu tools ./tools
+COPY --chown=sasthosetu:sasthosetu docs/AI_NATIVE_ARCHITECTURE.md docs/CLINICAL_PILOT_PROTOCOL.md docs/DATA_LIFECYCLE_EVIDENCE.md docs/UPTIME_MONITORING.md ./docs/
 
 # Trained models and the seed data they were derived from, seeding included.
 COPY --from=models --chown=sasthosetu:sasthosetu \

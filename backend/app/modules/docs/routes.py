@@ -21,6 +21,7 @@ from app.models.docs_publication import DocsPublication, DocsPublicationVersion
 from app.models.hospital import Hospital
 from app.models.user import User
 from app.operations.release import release_status
+from app.modules.docs.project_evidence import find_project_evidence
 from .data_catalog import data_catalog
 from .evidence import CASES, case_trace, evaluation_card, interview_report
 
@@ -276,6 +277,7 @@ def search_public_references(payload: ReferenceSearch, response: Response, db: S
     return {
         "sources": sources,
         "related_publications": related_guidance_sources({source["id"] for source in sources}),
+        "project_evidence": find_project_evidence(payload.query),
         "scope": "Curated public reference metadata",
     }
 
