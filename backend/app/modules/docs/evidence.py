@@ -10,13 +10,21 @@ from app.modules.symptom_checker.service import triage_symptoms
 from app.schemas.triage import TriageRequest
 
 ARTIFACTS = Path(__file__).resolve().parents[2] / "ai" / "artifacts"
+FEVER_AND_COUGH = "জ্বর ও কাশি"
 
 CASES = {
     "routine": {
         "title": "An interview that stops when it has enough context",
-        "note": "জ্বর ও কাশি",
+        "note": FEVER_AND_COUGH,
         "language": "bn",
         "answers": {"symptom:shortness_of_breath": "no", "duration": "২ দিন"},
+        "link": "/triage.html",
+    },
+    "follow-up-escalation": {
+        "title": "Same symptoms, breathing difficulty reported in a follow-up",
+        "note": FEVER_AND_COUGH,
+        "language": "bn",
+        "answers": {"symptom:shortness_of_breath": "yes"},
         "link": "/triage.html",
     },
     "urgent": {
