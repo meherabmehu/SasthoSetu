@@ -43,7 +43,7 @@
         <article class="card"><h3>Independent review</h3><p>Next, clinicians review unseen Bangla cases and a supervised study measures task completion, time to reach care guidance and missed urgent cases.</p></article>
       </div>
       <p><a href="/api/v1/docs/data-catalog">Data catalog</a> · <a href="/api/v1/docs/data-catalog?format=csv">Catalog CSV</a> · <a href="/api/v1/docs/data-catalog?format=parquet">Catalog Parquet</a> · <a href="https://github.com/meherabmehu/SasthoSetu/tree/main/data/real">Dataset provenance</a> · <a href="https://github.com/meherabmehu/SasthoSetu/actions">Test runs</a> · <a href="https://github.com/meherabmehu/SasthoSetu/blob/main/docs/CLINICAL_PILOT_PROTOCOL.md">Pilot protocol</a></p>
-      <h3>Find a clinical reference</h3>
+      <h3>Find a clinical reference or project document</h3>
       <form id="referenceSearch" method="post" class="actions">
         <label>Topic in Bangla, Banglish or English
           <input type="search" class="search" name="query" minlength="2" maxlength="160" required>
@@ -52,6 +52,10 @@
       </form>
       <p id="referenceStatus" role="status"></p>
       <ul id="referenceResults" class="evidence-list"></ul>
+      <section id="projectEvidence" hidden>
+        <h3>Passages from project documentation</h3>
+        <ul id="projectEvidenceResults" class="evidence-list"></ul>
+      </section>
     </div></section>
     <section id="pitch-details"><div class="wrap">
       <h2>Opportunity and evidence</h2>

@@ -13,6 +13,7 @@ import json
 import os
 import threading
 import unittest
+from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 os.environ["APP_ENV"] = "test"
@@ -95,6 +96,32 @@ class MergeSafetyTests(unittest.TestCase):
 
 
 class PrivacyAndEndpointGuardTests(unittest.TestCase):
+    def test_multiline_api_notes_preserve_fields_for_redaction(self):
+        from app.ai.llm_extraction import redact_pii
+        from app.schemas.triage import TriageRequest
+
+        request = TriageRequest(symptoms="fever for two days\nName: Example Person\nAddress: Example house")
+        self.assertEqual("fever for two days\n[NAME]\n[ADDRESS]", redact_pii(request.symptoms))
+
+    def test_wording_review_sends_only_opted_in_non_emergency_notes(self):
+        from app.modules.symptom_checker.routes import WordingReviewRequest, review_wording
+
+        suggestions = {"llm_used": True, "llm_added_symptoms": ["cough", "rash", "invented"]}
+        note = "fever but no cough"
+        with patch("app.modules.symptom_checker.routes.extract_with_llm", return_value=(None, suggestions)) as model:
+            declined = review_wording(WordingReviewRequest(symptoms=note), current_user={})
+            urgent = review_wording(WordingReviewRequest(
+                symptoms="chest pain and shortness of breath", allow_external_review=True,
+            ), current_user={})
+            self.assertEqual("consent_required", declined["status"])
+            self.assertEqual("emergency", urgent["status"])
+            model.assert_not_called()
+            result = review_wording(WordingReviewRequest(
+                symptoms=note, allow_external_review=True,
+            ), current_user={})
+        model.assert_called_once_with(note)
+        self.assertEqual(["rash"], [suggestion["id"] for suggestion in result["suggestions"]])
+
     def test_obvious_pii_is_redacted_before_provider_transport(self):
         from app.ai.llm_extraction import redact_pii
 

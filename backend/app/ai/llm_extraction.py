@@ -171,7 +171,7 @@ def _provider_config() -> dict:
             "LLM_API_URL", "https://api.groq.com/openai/v1/chat/completions"
         ),
         "key": os.environ.get("LLM_API_KEY", ""),
-        "model": os.environ.get("LLM_MODEL", "llama-3.1-8b-instant"),
+        "model": os.environ.get("LLM_MODEL", "qwen/qwen3.8-27b"),
     }
 
 
@@ -182,18 +182,10 @@ def _explain(error: urllib.error.HTTPError) -> str:
     CDN and a 401 from the API look equally like "bad key" but need completely
     different fixes.
     """
-    try:
-        detail = error.read().decode("utf-8", errors="replace")[:200]
-    except Exception:  # noqa: BLE001 - diagnostics must not raise
-        detail = ""
-
     hints = {
         401: "the API key is wrong, incomplete, or not yet active",
-        403: (
-            "the provider refused the request. If the body mentions error 1010 "
-            "the request was blocked before reaching the API, usually by a CDN"
-        ),
-        404: "LLM_API_URL is wrong - it must end in /chat/completions",
+        403: "the provider refused the request",
+        404: "check the configured model and chat completions endpoint",
         429: "free quota or rate limit reached - it resets on the provider's schedule",
     }
     hint = hints.get(error.code, "")
@@ -201,8 +193,6 @@ def _explain(error: urllib.error.HTTPError) -> str:
     parts = [f"HTTP {error.code}"]
     if hint:
         parts.append(hint)
-    if detail.strip():
-        parts.append(f"provider said: {detail.strip()}")
     return " | ".join(parts)
 
 
@@ -222,6 +212,14 @@ def _is_llm_host_allowed(host: str) -> bool:
         if item.strip()
     }
     return host in default_hosts | extra_hosts
+
+
+class _NoProviderRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_provider_opener = urllib.request.build_opener(_NoProviderRedirect())
 
 
 def _post(url: str, key: str, payload: dict) -> dict:
@@ -251,7 +249,7 @@ def _post(url: str, key: str, payload: dict) -> dict:
         },
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+    with _provider_opener.open(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
         return json.loads(response.read().decode("utf-8"))
 
 
@@ -308,8 +306,10 @@ def _call_model(text: str) -> Optional[dict]:
     return None
 
 
-def _parse_json(content: str) -> Optional[dict]:
+def _parse_json(content: str | None) -> Optional[dict]:
     """Parse the model's reply, tolerating a stray markdown fence."""
+    if not isinstance(content, str):
+        return None
     content = content.strip()
     if content.startswith("```"):
         content = re.sub(r"^```[a-z]*\n?|\n?```$", "", content).strip()

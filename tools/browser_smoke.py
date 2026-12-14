@@ -85,10 +85,26 @@ def run():
         voice_page.locator("#submitBtn").click()
         voice_page.locator("#symptomError").wait_for()
         assert voice_page.locator("#voiceConfirmed").evaluate("(element) => document.activeElement === element")
+        wording_requests = []
+
+        def review_wording_fixture(route):
+            wording_requests.append(route.request.post_data_json)
+            route.fulfill(json={"status": "reviewed", "suggestions": [
+                {"id": "rash", "label_en": "Rash", "label_bn": "র‍্যাশ"},
+                {"id": "headache", "label_en": "Headache", "label_bn": "মাথাব্যথা"},
+            ]})
+
+        voice.route("**/triage/wording-review", review_wording_fixture)
+        voice_page.locator("#reviewWording").click()
+        assert not wording_requests
         voice_page.locator("#voiceConfirmed").check()
+        voice_page.locator("#reviewWording").click()
+        voice_page.locator('#wordingOptions input[value="rash"]').check()
+        assert wording_requests[0]["allow_external_review"] is True
         with voice_page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as confirmed:
             voice_page.locator("#submitBtn").click()
         assert confirmed.value.request.post_data_json["modality"] == "voice"
+        assert confirmed.value.request.post_data_json["answers"] == {"symptom:rash": "yes"}
         voice.close()
 
         page.goto(BASE + "/triage.html")

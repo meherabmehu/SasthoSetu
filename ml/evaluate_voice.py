@@ -107,6 +107,9 @@ def main() -> None:
     severity_matches = 0
     severity_total = 0
     missed_emergencies = 0
+    denied_retained = 0
+    denied_total = 0
+    false_emergencies = 0
 
     for entry in manifest:
         path = VOICE_DIR / entry["file"]
@@ -117,6 +120,7 @@ def main() -> None:
         record = {
             "file": entry["file"],
             "presentation": entry["presentation"],
+            "language": entry["language"],
             "reference": entry["text"],
             "expected_severity": int(entry["severity_level"]),
             "reference_predicted_severity": SEVERITY[reference_result.triage_level],
@@ -147,16 +151,23 @@ def main() -> None:
         expected_symptoms = extract(entry["text"]).symptoms
         symptom_hits += round(recall * len(expected_symptoms))
         symptom_total += len(expected_symptoms)
+        expected_denials = set(extract(entry["text"]).negated_symptoms)
+        spoken_denials = set(extract(transcript).negated_symptoms)
+        denied_retained += len(expected_denials & spoken_denials)
+        denied_total += len(expected_denials)
 
+        has_valid_text = 3 <= len(transcript) <= 2000 and any(c.isalpha() for c in transcript)
         triage_result = triage_symptoms(
             TriageRequest(symptoms=transcript, age_years=age), use_llm=False,
-        ) if 3 <= len(transcript) <= 2000 else None
+        ) if has_valid_text else None
         predicted = SEVERITY[triage_result.triage_level] if triage_result else None
         severity_total += 1
         if predicted == int(entry["severity_level"]):
             severity_matches += 1
         if int(entry["severity_level"]) == 5 and predicted != 5:
             missed_emergencies += 1
+        if int(entry["severity_level"]) != 5 and predicted == 5:
+            false_emergencies += 1
 
         record.update(
             {
@@ -165,6 +176,7 @@ def main() -> None:
                 "word_error_rate": round(error_rate, 4),
                 "symptom_recall": round(recall, 4),
                 "missed_symptoms": missed,
+                "missed_denials": sorted(expected_denials - spoken_denials),
                 "predicted_severity": predicted,
                 "severity_match": predicted == int(entry["severity_level"]),
                 "engine": provenance.get("engine"),
@@ -179,6 +191,17 @@ def main() -> None:
 
     emergency_rows = [row for row in rows if row["expected_severity"] == 5]
     transcribed_emergencies = sum(row["outcome"] == "transcribed" for row in emergency_rows)
+    by_language = {}
+    for language in sorted({row["language"] for row in rows}):
+        group = [row for row in rows if row["language"] == language]
+        by_language[language] = {
+            "clips": len(group),
+            "transcribed": sum(row["outcome"] == "transcribed" for row in group),
+            "emergency_clips": sum(row["expected_severity"] == 5 for row in group),
+            "emergency_detected": sum(
+                row["expected_severity"] == 5 and row.get("predicted_severity") == 5 for row in group
+            ),
+        }
     report = {
         "evaluation_scope": "synthetic_speech",
         "human_speech": False,
@@ -192,8 +215,12 @@ def main() -> None:
         "transcription_unavailable": unavailable,
         "word_error_rate": round(total_error / total_words, 4) if total_words else None,
         "symptom_recall": round(symptom_hits / symptom_total, 4) if symptom_total else None,
+        "negation_recall": round(denied_retained / denied_total, 4) if denied_total else None,
+        "expected_denials_in_transcribed_clips": denied_total,
         "severity_agreement": round(severity_matches / severity_total, 4) if severity_total else None,
         "missed_emergencies": missed_emergencies if transcribed_emergencies else None,
+        "false_emergencies": false_emergencies if severity_total else None,
+        "by_language": by_language,
         "emergency_clips": len(emergency_rows),
         "transcribed_emergency_clips": transcribed_emergencies,
         "untranscribed_emergency_clips": len(emergency_rows) - transcribed_emergencies,
@@ -219,8 +246,9 @@ def main() -> None:
         writer = csv.DictWriter(
             handle,
             fieldnames=[
-                "file", "presentation", "outcome", "reference", "transcript",
+                "file", "presentation", "language", "outcome", "reference", "transcript",
                 "word_error_rate", "symptom_recall", "missed_symptoms",
+                "missed_denials",
                 "expected_severity", "reference_predicted_severity", "predicted_severity", "severity_match",
                 "engine", "detail",
             ],

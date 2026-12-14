@@ -9,6 +9,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 class GuidanceSourceTests(unittest.TestCase):
+    def test_project_evidence_has_stable_line_citations_and_abstains(self):
+        from app.modules.docs.project_evidence import find_project_evidence
+
+        for query in ("backup restore", "ব্যাকআপ", "dataset provenance"):
+            with self.subTest(query=query):
+                results = find_project_evidence(query)
+                self.assertTrue(results)
+                self.assertEqual(results, find_project_evidence(query))
+                self.assertRegex(results[0]["url"], r"^https://github\.com/.*#L\d+-L\d+$")
+                self.assertLessEqual(len(results[0]["excerpt"]), 900)
+        self.assertEqual([], find_project_evidence("random quantum mechanics quarks"))
+
     def test_reference_graph_only_returns_edges_incident_to_a_match(self):
         from app.ai.guidance_sources import related_guidance_sources
 

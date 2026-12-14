@@ -381,37 +381,39 @@ def _transcribe_via_provider(wav_bytes: bytes, language: str) -> Optional[str]:
         return None
 
     import base64
-    import json
-    import urllib.error
-    import urllib.request
+    from urllib.parse import urlsplit
 
-    body = {
-        "audio": base64.b64encode(wav_bytes).decode("ascii"),
-        "model": os.environ.get("SPEECH_MODEL", "whisper-1"),
-    }
+    import httpx2
+
+    fields = {"model": os.environ.get("SPEECH_MODEL", "whisper-1")}
     if language != "auto":
-        body["language"] = language
+        fields["language"] = language
 
-    request = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {key}",
-            "User-Agent": "SasthoSetu/1.0 (+https://sasthosetu.gov.bd)",
-        },
-        method="POST",
-    )
+    endpoint = urlsplit(url)
+    if endpoint.hostname in {"api.groq.com", "api.openai.com"} and endpoint.path.endswith("/audio/transcriptions"):
+        transport = {"data": fields, "files": {"file": ("recording.wav", wav_bytes, "audio/wav")}}
+    else:
+        transport = {"json": {**fields, "audio": base64.b64encode(wav_bytes).decode("ascii")}}
+
     try:
-        with urllib.request.urlopen(
-            request, timeout=float(os.environ.get("SPEECH_TIMEOUT", "20"))
-        ) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
-        logger.warning("Speech provider request failed: %s", error)
+        response = httpx2.post(
+            url,
+            headers={
+                "Authorization": f"Bearer {key}",
+                "User-Agent": "SasthoSetu/1.0 (+https://sasthosetu.gov.bd)",
+            },
+            timeout=float(os.environ.get("SPEECH_TIMEOUT", "20")),
+            follow_redirects=False,
+            **transport,
+        )
+        if not response.is_success:
+            logger.warning("Speech provider returned HTTP %s", response.status_code)
+            return None
+        payload = response.json()
+    except (httpx2.HTTPError, ValueError) as error:
+        logger.warning("Speech provider request failed: %s", type(error).__name__)
         return None
-    except urllib.error.HTTPError as error:
-        logger.warning("Speech provider returned HTTP %s", error.code)
+    if not isinstance(payload, dict):
         return None
 
     text = payload.get("text") or payload.get("transcript")

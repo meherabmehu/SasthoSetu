@@ -242,17 +242,23 @@ byId('referenceSearch').addEventListener('submit', async (event) => {
   const form = event.currentTarget;
   const button = form.querySelector('button');
   const results = byId('referenceResults');
+  const evidence = byId('projectEvidence');
+  const evidenceResults = byId('projectEvidenceResults');
   const status = byId('referenceStatus');
   const query = form.elements.query.value.trim();
   results.replaceChildren();
+  evidence.hidden = true;
+  evidenceResults.replaceChildren();
   if (query.length < 2) {
     status.textContent = 'Enter a topic with at least two characters.';
     return;
   }
   button.disabled = true;
-  status.textContent = 'Searching the reference catalog…';
+  status.textContent = 'Searching references and project documentation…';
   try {
-    const { sources, related_publications = [] } = await api.post('/docs/references/search', { query }, { auth: false });
+    const { sources, related_publications = [], project_evidence = [] } = await api.post(
+      '/docs/references/search', { query }, { auth: false }
+    );
     for (const source of sources) {
       const url = httpsLink(source.url);
       if (!url) continue;
@@ -270,9 +276,17 @@ byId('referenceSearch').addEventListener('submit', async (event) => {
       }
       results.append(item);
     }
-    status.textContent = results.childElementCount
-      ? 'Matched public references.'
-      : 'No matching references in this catalog.';
+    for (const passage of project_evidence) {
+      const url = httpsLink(passage.url);
+      if (!url) continue;
+      const item = element('li');
+      item.append(link(`${passage.document} · ${passage.heading}`, url), element('p', passage.excerpt));
+      evidenceResults.append(item);
+    }
+    evidence.hidden = !evidenceResults.childElementCount;
+    status.textContent = results.childElementCount || !evidence.hidden
+      ? 'Search results are available.'
+      : 'No matching references or project passages.';
   } catch {
     status.textContent = 'The reference catalog could not be searched.';
   } finally {
@@ -286,7 +300,7 @@ byId('searchBtn').addEventListener('click', () => {
 });
 search.addEventListener('input', () => {
   const query = search.value.trim().toLowerCase();
-  document.querySelectorAll('main section').forEach((section) => {
+  document.querySelectorAll('main > section').forEach((section) => {
     section.hidden = query !== '' && !section.textContent.toLowerCase().includes(query);
   });
 });

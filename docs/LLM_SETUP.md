@@ -1,12 +1,12 @@
-# Enabling the language model layer (free)
+# Enabling the language model layer
 
 The platform works fully without this. The model only helps it understand
 colloquial phrasings the phrase table misses — "বুকটা যেন কেউ চেপে ধরছে"
 instead of "বুকে ব্যথা". Every clinical decision still comes from the
 deterministic rules.
 
-**Recommended: Groq.** Free, no credit card, and fast enough that triage does
-not feel delayed.
+The project has verified symptom normalization with Qwen 3.8 27B on Groq.
+Availability and rate limits depend on the provider account.
 
 ---
 
@@ -20,10 +20,8 @@ not feel delayed.
 The key begins with `gsk_`. Copy it immediately — the console will not show it
 again.
 
-Free limits are per model and reset daily. On `llama-3.1-8b-instant` that is
-roughly 30 requests per minute and hundreds of thousands of tokens per day,
-which is far more than a demo or a pilot needs. Check the current figures at
-https://console.groq.com/docs/rate-limits.
+Check your current [Groq rate limits](https://console.groq.com/docs/rate-limits)
+before running a benchmark.
 
 ---
 
@@ -73,7 +71,7 @@ Open `backend/.env` and set these three lines. Note it is `.env`, not
 ```
 LLM_API_KEY=gsk_your_actual_key_here
 LLM_API_URL=https://api.groq.com/openai/v1/chat/completions
-LLM_MODEL=llama-3.1-8b-instant
+LLM_MODEL=qwen/qwen3.8-27b
 ```
 
 No quotes around the key and no spaces around the `=`.
@@ -122,9 +120,10 @@ cd backend
 uvicorn app.main:app --reload
 ```
 
-Now run a symptom check with a colloquial phrase. Under the recognised symptoms
-you should see **"আপনার লেখা থেকে অতিরিক্ত যা বোঝা গেছে"** listing what the
-model contributed.
+In the browser, enter a synthetic colloquial note and select **Review symptom
+wording with AI**. This explicitly sends the description to the configured
+provider after masking known identifiers. Only selected suggestions enter the
+reviewed interview. A recognized emergency bypasses the wording provider.
 
 ---
 
@@ -134,16 +133,17 @@ Any OpenAI-compatible endpoint works. Only the three settings change.
 
 | Provider | `LLM_API_URL` | A free model | Notes |
 |---|---|---|---|
-| **Groq** | `https://api.groq.com/openai/v1/chat/completions` | `llama-3.1-8b-instant` | Fastest. Recommended |
+| **Groq** | `https://api.groq.com/openai/v1/chat/completions` | `qwen/qwen3.8-27b` | Verified in the symptom normalization path |
 | **OpenRouter** | `https://openrouter.ai/api/v1/chat/completions` | `meta-llama/llama-3.3-70b-instruct:free` | Many models behind one key |
 | **Google Gemini** | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` | `gemini-2.0-flash` | Key from aistudio.google.com |
 | **Ollama** (your own machine) | `http://localhost:11434/v1/chat/completions` | `llama3.1:8b` | No key needed, nothing leaves your laptop |
 
 ### Ollama, for privacy
 
-Sending symptom descriptions to a third-party API has real data-protection
-implications under the forthcoming Bangladesh Personal Data Protection Act. A
-local model avoids that entirely — nothing leaves the machine.
+An external inference provider receives the symptom description after
+identifier masking. Review its data controls before handling real patient
+notes. A model served on the same machine can keep inference local.
+[Groq data controls](https://console.groq.com/docs/your-data)
 
 ```bash
 # install from https://ollama.com, then
@@ -170,15 +170,15 @@ The file was not saved, or you edited `.env.example` instead of `.env`. Confirm
 `backend/.env` exists and contains your key.
 
 **Every request fails**
-Start the API with `APP_DEBUG=true` to see the provider's own error in the log.
+Check API logs for the provider's status code.
 
 - `401` — the key is wrong or was not copied whole
-- `404` — `LLM_API_URL` is wrong, most often missing `/chat/completions`
+- `404` — verify both the model available to your account and the chat completions URL
 - `400` with a model name — `LLM_MODEL` is not served by this provider
-- `429` — free quota exhausted; it resets daily
+- `429` — check provider quota and rate limits
 
 **Some requests fail**
-Rate limiting. The free tier allows about 30 requests a minute. Wait a minute.
+Check the account's limit and wait for its reset window.
 
 **Triage results look unchanged**
 The API was not restarted after editing `.env`, or the phrase you tried was

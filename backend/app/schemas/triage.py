@@ -68,7 +68,7 @@ class TriageRequest(BaseModel):
     @field_validator("symptoms")
     @classmethod
     def symptoms_must_contain_text(cls, value: str) -> str:
-        cleaned = " ".join(value.split())
+        cleaned = "\n".join(" ".join(line.split()) for line in value.splitlines()).strip()
         if not any(character.isalpha() for character in cleaned):
             raise ValueError("symptoms must contain descriptive text")
         return cleaned
