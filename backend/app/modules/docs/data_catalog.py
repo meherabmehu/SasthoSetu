@@ -38,6 +38,35 @@ DATASETS = {
     ),
 }
 
+# These describe the published artifacts. A public source link alone does not
+# establish data reuse rights or that its snapshot is still current.
+PROVENANCE = {
+    "facility-registry": {
+        "source_owner": "Bangladesh Directorate General of Health Services",
+        "reuse_status": "Review source terms before redistribution or secondary use",
+        "freshness": "Directory snapshot. Confirm current details with the facility.",
+        "record_unit": "Facility registry entry",
+    },
+    "hospital-rosters": {
+        "source_owner": "Hospitals listed in the source register",
+        "reuse_status": "Review each publisher's terms before secondary use",
+        "freshness": "Published roster snapshot. Confirm current affiliation and hours with the hospital.",
+        "record_unit": "Hospital branch roster",
+    },
+    "historical-dengue": {
+        "source_owner": "Dataset authors listed on Mendeley Data",
+        "reuse_status": "CC BY 4.0 as recorded in the source provenance",
+        "freshness": "Historical estimates covering 2022 to 2024",
+        "record_unit": "Daily estimate record",
+    },
+    "synthetic-interview": {
+        "source_owner": "SasthoSetu",
+        "reuse_status": "Project-generated synthetic fixtures for engineering evaluation",
+        "freshness": "Release-specific regression result",
+        "record_unit": "Synthetic interview case",
+    },
+}
+
 
 @lru_cache(maxsize=1)
 def data_catalog() -> tuple[dict, ...]:
@@ -57,5 +86,6 @@ def data_catalog() -> tuple[dict, ...]:
             "artifact": path,
             "records": count,
             "sha256": hashlib.sha256(raw).hexdigest(),
+            **PROVENANCE[dataset_id],
         })
     return tuple(entries)

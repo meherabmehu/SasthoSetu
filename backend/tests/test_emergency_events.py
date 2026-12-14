@@ -76,6 +76,20 @@ def _flags(result) -> list[str]:
 
 
 class EmergencyEventTests(unittest.TestCase):
+    def test_observations_do_not_reinstate_a_denied_symptom(self):
+        for modality, image_kind in (("text", None), ("voice", None), ("image", "xray")):
+            with self.subTest(modality=modality):
+                denied = next_questions(
+                    "chest pain", answers={"symptom:shortness_of_breath": "no"},
+                    observed_symptoms=["shortness_of_breath"], modality=modality, image_kind=image_kind,
+                )
+                self.assertNotIn("shortness_of_breath", denied["symptoms_detected"])
+                confirmed = next_questions(
+                    "chest pain", answers={"symptom:shortness_of_breath": "yes"},
+                    observed_symptoms=["shortness_of_breath"], modality=modality, image_kind=image_kind,
+                )
+                self.assertEqual("emergency", confirmed["status"])
+
     def test_ml_triage_returns_emergency_without_loading_model(self):
         with patch("app.ai.triage_service._model", side_effect=AssertionError("unexpected model load")):
             result = triage("my son drank pesticide 20 minutes ago", age=16)
