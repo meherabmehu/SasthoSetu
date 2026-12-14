@@ -16,12 +16,14 @@ def build_snapshot(destination: Path) -> list[tuple]:
             CREATE OR REPLACE TABLE dataset_catalog (
                 id VARCHAR PRIMARY KEY, title VARCHAR, category VARCHAR,
                 source_url VARCHAR, scope VARCHAR, artifact VARCHAR,
-                records BIGINT, sha256 VARCHAR
+                records BIGINT, sha256 VARCHAR, source_owner VARCHAR,
+                reuse_status VARCHAR, freshness VARCHAR, record_unit VARCHAR
             )
         """)
         database.executemany(
             """INSERT INTO dataset_catalog VALUES
-            ($id, $title, $category, $source_url, $scope, $artifact, $records, $sha256)""",
+            ($id, $title, $category, $source_url, $scope, $artifact, $records, $sha256,
+             $source_owner, $reuse_status, $freshness, $record_unit)""",
             list(rows),
         )
         database.execute("""

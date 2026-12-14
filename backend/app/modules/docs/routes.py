@@ -10,7 +10,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.ai.guidance_sources import search_guidance_catalog
+from app.ai.guidance_sources import related_guidance_sources, search_guidance_catalog
 from app.ai.voice import asr_enabled
 from app.core.config import settings
 from app.core.dependencies import get_db
@@ -272,7 +272,12 @@ def search_public_references(payload: ReferenceSearch, response: Response, db: S
     if not _is_public(_publication(db)):
         raise HTTPException(status_code=404, detail="Documentation is not available at this time.",
                             headers={"Cache-Control": "no-store"})
-    return {"sources": search_guidance_catalog(payload.query), "scope": "Curated public reference metadata"}
+    sources = search_guidance_catalog(payload.query)
+    return {
+        "sources": sources,
+        "related_publications": related_guidance_sources({source["id"] for source in sources}),
+        "scope": "Curated public reference metadata",
+    }
 
 
 @router.get("/docs/export")

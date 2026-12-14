@@ -9,6 +9,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 class GuidanceSourceTests(unittest.TestCase):
+    def test_reference_graph_only_returns_edges_incident_to_a_match(self):
+        from app.ai.guidance_sources import related_guidance_sources
+
+        links = related_guidance_sources({"who_dengue_primary_care"})
+        self.assertEqual(1, len(links))
+        self.assertEqual("who_arboviral_guideline", links[0]["to"]["id"])
+        self.assertTrue(links[0]["to"]["url"].startswith("https://www.who.int/"))
+        self.assertEqual([], related_guidance_sources({"unknown"}))
+
     def test_reference_search_ranks_allowlisted_sources_across_languages(self):
         from app.ai.guidance_sources import search_guidance_catalog
 

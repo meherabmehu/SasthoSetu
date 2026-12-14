@@ -454,8 +454,9 @@ def next_questions(
     )
     apply_interview_answers(extracted, answers)
     symptoms = set(extracted.symptoms)
+    denied = set(extracted.negated_symptoms)
     for item in observed_symptoms or []:
-        if item in SYMPTOMS:
+        if item in SYMPTOMS and item not in denied:
             symptoms.add(item)
 
     extracted.symptoms = sorted(symptoms)

@@ -252,12 +252,22 @@ byId('referenceSearch').addEventListener('submit', async (event) => {
   button.disabled = true;
   status.textContent = 'Searching the reference catalog…';
   try {
-    const { sources } = await api.post('/docs/references/search', { query }, { auth: false });
+    const { sources, related_publications = [] } = await api.post('/docs/references/search', { query }, { auth: false });
     for (const source of sources) {
       const url = httpsLink(source.url);
       if (!url) continue;
       const item = element('li');
       item.append(link(source.title, url), element('p', source.scope));
+      for (const relation of related_publications) {
+        const other = relation.from.id === source.id ? relation.to
+          : relation.to.id === source.id ? relation.from : null;
+        const otherUrl = httpsLink(other?.url);
+        if (otherUrl) {
+          const related = element('p', relation.relationship + ' · ');
+          related.append(link(other.title, otherUrl));
+          item.append(related);
+        }
+      }
       results.append(item);
     }
     status.textContent = results.childElementCount

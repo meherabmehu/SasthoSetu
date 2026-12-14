@@ -141,6 +141,25 @@ def guidance_source(source_id: str) -> dict | None:
     return dict(source) if source else None
 
 
+_RELATED_PUBLICATIONS = (
+    ("who_basic_emergency_care", "who_emergency_care_toolkit", "WHO emergency care and referral resources"),
+    ("who_dengue_primary_care", "who_arboviral_guideline", "WHO dengue and arboviral disease guidance"),
+)
+
+
+def related_guidance_sources(source_ids: set[str]) -> list[dict]:
+    """Return one-hop editorial links between catalog publications."""
+    results = []
+    for left, right, label in _RELATED_PUBLICATIONS:
+        if left in source_ids or right in source_ids:
+            results.append({
+                "from": guidance_source(left),
+                "to": guidance_source(right),
+                "relationship": label,
+            })
+    return results
+
+
 def retrieve_guidance_sources(
     *, symptoms: list[str], safety_flags: list[str], possible_condition: str = "",
 ) -> list[dict]:

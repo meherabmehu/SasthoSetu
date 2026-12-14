@@ -41,7 +41,8 @@ class DataCatalogTests(unittest.TestCase):
         )
         for entry in expected:
             self.assertEqual(
-                {"id", "title", "category", "source_url", "scope", "artifact", "records", "sha256"},
+                {"id", "title", "category", "source_url", "scope", "artifact", "records", "sha256",
+                 "source_owner", "reuse_status", "freshness", "record_unit"},
                 set(entry),
             )
             self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")

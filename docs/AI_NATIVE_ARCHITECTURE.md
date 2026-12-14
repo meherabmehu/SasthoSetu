@@ -25,6 +25,9 @@ flowchart LR
 - **References:** triage selects curated WHO and other primary-source cards
   using symptom and safety triggers. The docs topic search combines exact
   keyword ranking with character similarity over approved source metadata.
+  It also follows explicit links between related publications, such as the
+  WHO dengue and arboviral references. These links support browsing and
+  leave triage decisions to the existing safety path.
 
 Every production claim must preserve this distinction: AI assists navigation
 and screening; it does not autonomously diagnose or replace a clinician.

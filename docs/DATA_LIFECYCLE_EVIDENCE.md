@@ -5,7 +5,9 @@
 Open `/docs` while the showcase is published. The Data catalog links to
 `/api/v1/docs/data-catalog`, with JSON, CSV, JSONL and Parquet representations
 of the same metadata. Each entry identifies the source, the repository
-artifact, its scope, record count and SHA256 digest. The endpoint reads four
+artifact, its scope, record count and SHA256 digest. The exports also state
+the source owner, reuse status, freshness and what one record represents.
+The endpoint reads four
 allowlisted release files and returns metadata only. The showcase publication
 window applies to all four formats. Parquet requires PyArrow, which the Render
 image includes. Smaller deployments can serve the other three formats.
