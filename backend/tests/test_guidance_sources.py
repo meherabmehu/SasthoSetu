@@ -1,7 +1,10 @@
 """Source retrieval must be deterministic, primary-source-only and non-advisory."""
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -9,6 +12,35 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 class GuidanceSourceTests(unittest.TestCase):
+    def test_approved_corpus_requires_current_matching_source_files(self):
+        from app.modules.docs.approved_corpus import ApprovedCorpus
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            document = root / "protocol.md"
+            document.write_text("# Referral routing\n\nSend the referral to the review queue.", encoding="utf-8")
+            digest = hashlib.sha256(document.read_bytes()).hexdigest()
+            source = {
+                "id": "fixture", "status": "approved", "title": "Fictional referral protocol",
+                "owner": "Fixture", "approval": "fixture-only", "revision": "2",
+                "language": "en", "path": document.name, "sha256": digest,
+            }
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({"sources": [source]}), encoding="utf-8")
+            corpus = ApprovedCorpus(manifest)
+            result = corpus.search("referral routing")["citations"][0]
+            self.assertEqual("2", result["revision"])
+            self.assertEqual(digest, result["source_sha256"])
+            self.assertEqual(3, result["first_line"])
+            self.assertEqual("no_evidence", corpus.search("quantum gluons")["status"])
+            document.write_text("Changed source", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Digest mismatch"):
+                ApprovedCorpus(manifest)
+            source["status"] = "draft"
+            manifest.write_text(json.dumps({"sources": [source]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "approved"):
+                ApprovedCorpus(manifest)
+
     def test_project_evidence_has_stable_line_citations_and_abstains(self):
         from app.modules.docs.project_evidence import find_project_evidence
 

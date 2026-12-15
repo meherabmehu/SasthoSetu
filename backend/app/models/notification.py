@@ -1,5 +1,6 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from threading import Lock
 
 from sqlalchemy import Column
 from sqlalchemy import String
@@ -10,6 +11,18 @@ from sqlalchemy import false
 from sqlalchemy import func
 
 from app.models.base import Base
+
+_timestamp_lock = Lock()
+_last_created_at = datetime.min.replace(tzinfo=timezone.utc)
+
+
+def _created_at():
+    """Preserve insertion order when two writes share a clock tick."""
+    global _last_created_at
+    with _timestamp_lock:
+        now = datetime.now(timezone.utc)
+        _last_created_at = max(now, _last_created_at + timedelta(microseconds=1))
+        return _last_created_at
 
 
 class Notification(Base):
@@ -50,6 +63,6 @@ class Notification(Base):
     created_at = Column(
         DateTime(timezone=True),
         nullable=False,
-        default=lambda: datetime.now(timezone.utc),
+        default=_created_at,
         server_default=func.now(),
     )

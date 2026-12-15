@@ -1,7 +1,7 @@
 ﻿import { API_BASE, api, session } from './api.js';
 import { i18n } from './i18n.js';
 
-export function setupVoiceInput({ onTranscript }) {
+export function setupVoiceInput({ onTranscript, onPendingChange }) {
   const bn = i18n.lang === 'bn';
   const mic = document.getElementById('micBtn');
   const status = document.getElementById('voiceStatus');
@@ -39,6 +39,7 @@ export function setupVoiceInput({ onTranscript }) {
 
   async function record() {
     mic.disabled = true;
+    onPendingChange(true);
     const chunks = [];
     let stream;
     try {
@@ -62,8 +63,10 @@ export function setupVoiceInput({ onTranscript }) {
           form.append('language', i18n.lang === 'bn' ? 'bn' : 'en');
           const response = await fetch(`${API_BASE}/ai/voice/transcribe`, {
             method: 'POST', body: form, headers: { Authorization: `Bearer ${session.token}` },
+            signal: AbortSignal.timeout(25_000),
           });
           const data = await response.json();
+          if (!pageActive) return;
           if (!response.ok || typeof data.transcript !== 'string') throw new Error('transcription failed');
           fillTranscript(data.transcript);
         } catch {
@@ -72,6 +75,7 @@ export function setupVoiceInput({ onTranscript }) {
         } finally {
           recorder = null;
           mic.disabled = false;
+          onPendingChange(false);
         }
       }, { once: true });
       recorder.start();
@@ -85,6 +89,7 @@ export function setupVoiceInput({ onTranscript }) {
       stream?.getTracks().forEach((track) => track.stop());
       recorder = null;
       setListening(false);
+      onPendingChange(false);
       status.textContent = i18n.t(error.name === 'NotAllowedError'
         ? 'triage.voiceMicDenied' : 'triage.voiceNoMic');
     } finally {
@@ -99,9 +104,13 @@ export function setupVoiceInput({ onTranscript }) {
     recognition.addEventListener('result', (event) => {
       fillTranscript(Array.from(event.results).map((result) => result[0].transcript).join(' '));
     });
-    recognition.addEventListener('end', () => setListening(false));
+    recognition.addEventListener('end', () => {
+      setListening(false);
+      onPendingChange(false);
+    });
     recognition.addEventListener('error', async ({ error }) => {
       setListening(false);
+      onPendingChange(false);
       const errors = {
         'not-allowed': 'triage.voiceMicDenied', 'service-not-allowed': 'triage.voiceMicDenied',
         'no-speech': 'triage.voiceNoSpeech', 'audio-capture': 'triage.voiceNoMic',
@@ -144,6 +153,7 @@ export function setupVoiceInput({ onTranscript }) {
       recognition.lang = i18n.lang === 'bn' ? 'bn-BD' : 'en-US';
       recognition.start();
       setListening(true);
+      onPendingChange(true);
       status.textContent = i18n.t('triage.listening');
     } catch {
       status.textContent = i18n.t('status.error');
@@ -152,6 +162,7 @@ export function setupVoiceInput({ onTranscript }) {
 
   window.addEventListener('pagehide', () => {
     pageActive = false;
+    onPendingChange(false);
     clearTimeout(recordingTimer);
     recognition?.abort();
     if (recorder) {

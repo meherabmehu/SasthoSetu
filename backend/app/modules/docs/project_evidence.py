@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from textwrap import wrap
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 
@@ -60,8 +61,8 @@ def _passages(path: str, document: str, markdown: str):
         if not stripped or fence or heading_match or len(pending) >= 10:
             if pending:
                 first, last = pending[0][0], pending[-1][0]
-                snippet = " ".join(fragment for _, fragment in pending)[:900]
-                yield Passage(path, document, heading, first, last, snippet)
+                for snippet in wrap(" ".join(fragment for _, fragment in pending), width=900):
+                    yield Passage(path, document, heading, first, last, snippet)
                 pending.clear()
         if fence:
             inside_code = not inside_code
@@ -85,20 +86,20 @@ def _index():
                 passages.append(passage)
     if not passages:
         return (), None, None
+    return passages, *_vectors(passages)
+
+
+def _vectors(passages):
     vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), lowercase=False)
     vectors = vectorizer.fit_transform([
         normalize(f"{row.heading} {row.heading} {row.text}") for row in passages
     ])
-    return passages, vectorizer, vectors
+    return vectorizer, vectors
 
 
-def find_project_evidence(query: str) -> list[dict]:
-    """Return extractive evidence with revision and line citations."""
-    rows, vectorizer, vectors = _index()
-    topic = normalize(query)
-    if not topic or not rows:
+def _search(rows, vectorizer, vectors, topic):
+    if not topic:
         return []
-    topic = _TOPICS.get(topic, topic)
     similarity = (vectors @ vectorizer.transform([topic]).T).toarray().ravel()
     terms = set(re.findall(r"[a-z0-9]+", topic)) - _STOP_WORDS
     qualified = []
@@ -109,11 +110,20 @@ def find_project_evidence(query: str) -> list[dict]:
             exact = matched / max(len(terms), 1)
             heading_matches = len(terms & set(re.findall(r"[a-z0-9]+", row.heading.lower())))
             qualified.append((similarity[index] + 0.4 * exact + 0.09 * heading_matches, index))
+    return [index for _, index in sorted(qualified, key=lambda pair: (-pair[0], pair[1]))[:3]]
+
+
+def find_project_evidence(query: str) -> list[dict]:
+    """Return extractive evidence with revision and line citations."""
+    rows, vectorizer, vectors = _index()
+    if not rows:
+        return []
+    topic = normalize(query)
     revision = os.environ.get("RENDER_GIT_COMMIT", "")
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         revision = "main"
     results = []
-    for _, index in sorted(qualified, key=lambda pair: (-pair[0], pair[1]))[:3]:
+    for index in _search(rows, vectorizer, vectors, _TOPICS.get(topic, topic)):
         row = rows[index]
         results.append({
             "id": row.citation_id,

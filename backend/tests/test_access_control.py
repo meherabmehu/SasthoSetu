@@ -425,6 +425,7 @@ class NoUnguardedRouteTests(AccessTestCase):
         # administrator has published it, and exposes aggregate counts only.
         "/docs.html",
         "/api/v1/docs/public",
+        "/api/v1/docs/status",
         "/api/v1/docs/export",
         "/api/v1/docs/cases/{case_id}",
         "/api/v1/docs/data-catalog",

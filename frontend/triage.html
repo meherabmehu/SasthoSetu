@@ -65,7 +65,7 @@
             <p id="voiceStatus" class="hint" role="status"></p>
             <label id="voiceConfirmation" hidden>
               <input type="checkbox" id="voiceConfirmed">
-              <span data-i18n="triage.voiceConfirmed">আমি লেখাটি মিলিয়েছি এবং আমার উপসর্গ ঠিক আছে।</span>
+              <span data-i18n="triage.voiceConfirmed">কোন উপসর্গ আছে আর কোনটি নেই, দুটোই আমি লেখার সঙ্গে মিলিয়েছি।</span>
             </label>
             <p id="symptomHint" class="hint" data-i18n="triage.subtitle">
               আপনার সমস্যা বাংলায় লিখুন বা বলুন
@@ -385,7 +385,12 @@ voiceConfirmed.addEventListener('change', () => {
   if (voiceConfirmed.checked) errorEl.classList.add('hidden');
 });
 
+let voicePending = false;
 setupVoiceInput({
+  onPendingChange(pending) {
+    voicePending = pending;
+    if (pending) resetWordingReview();
+  },
   onTranscript(transcript) {
     const note = [symptomsEl.value.trim(), transcript.trim()].filter(Boolean).join(', ');
     if (note.length > symptomsEl.maxLength) return false;
@@ -410,6 +415,10 @@ function symptomInput() {
 
 wordingButton.addEventListener('click', async () => {
   resetWordingReview();
+  if (voicePending) {
+    wordingStatus.textContent = i18n.t('triage.voicePending');
+    return;
+  }
   if (!voiceConfirmation.hidden && !voiceConfirmed.checked) {
     wordingStatus.textContent = i18n.t('triage.voiceConfirmNeeded');
     voiceConfirmed.focus();
@@ -834,6 +843,13 @@ form.addEventListener('submit', (event) => {
 
   errorEl.classList.add('hidden');
   symptomsEl.removeAttribute('aria-invalid');
+
+  if (voicePending) {
+    errorEl.textContent = i18n.t('triage.voicePending');
+    errorEl.classList.remove('hidden');
+    document.getElementById('micBtn').focus();
+    return;
+  }
 
   if (!voiceConfirmation.hidden && !voiceConfirmed.checked) {
     errorEl.textContent = i18n.t('triage.voiceConfirmNeeded');
