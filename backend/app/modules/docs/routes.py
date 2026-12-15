@@ -4,7 +4,7 @@ import io
 import json
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
@@ -58,6 +58,28 @@ SHOWCASE_SECTION_ORDER = (
     "problem", "product", "architecture", "ai", "roadmap", "team",
     "judge", "evaluation", "pitch-details", "adoption", "engineering",
 )
+
+SHOWCASE_APIS = (
+    ("Symptom interview", "POST", "/api/v1/triage/follow-up"),
+    ("Doctor matching", "GET", "/api/v1/recommendations/doctors"),
+    ("Hospital directory", "GET", "/api/v1/hospitals"),
+    ("FHIR capability", "GET", "/api/v1/fhir/metadata"),
+    ("Data catalog", "GET", "/api/v1/docs/data-catalog"),
+    ("Voice transcription", "POST", "/api/v1/ai/voice/transcribe"),
+)
+
+
+def _api_inventory(request: Request) -> list[dict]:
+    paths = request.app.openapi().get("paths", {})
+    inventory = []
+    for name, method, path in SHOWCASE_APIS:
+        status = "Registered"
+        if method.lower() not in paths.get(path, {}):
+            status = "Not registered"
+        elif name == "Voice transcription" and not asr_enabled():
+            status = "Disabled"
+        inventory.append({"name": name, "method": method, "path": path, "status": status})
+    return inventory
 
 
 class TeamMember(BaseModel):
@@ -195,17 +217,23 @@ def _payload(row: DocsPublication, db: Session, *, include_live: bool = True) ->
     }
 
 
-def _public_payload(response: Response, db: Session) -> dict:
+def _require_publication(response: Response, db: Session) -> DocsPublication:
     response.headers["Cache-Control"] = "no-store"
     row = _publication(db)
     if not _is_public(row):
         raise HTTPException(status_code=404, detail="Documentation is not available at this time.",
                             headers={"Cache-Control": "no-store"})
+    return row
+
+
+def _public_payload(request: Request, response: Response, db: Session) -> dict:
+    row = _require_publication(response, db)
     release = release_status(db)
     voice_status = "Server transcription configured" if asr_enabled() else "Browser speech when supported"
     return {
         **_payload(row, db),
         "features": (*FEATURES, ("Voice symptom input", voice_status, "/triage.html")),
+        "api_inventory": _api_inventory(request),
         "release": {"app_version": release["app_version"], "git_commit": release["git_commit"]},
         "evaluation": evaluation_card(),
         "interview_evaluation": interview_report(),
@@ -216,8 +244,14 @@ def _public_payload(response: Response, db: Session) -> dict:
 
 
 @router.get("/docs/public")
-def public_docs(response: Response, db: Session = Depends(get_db)):
-    return _public_payload(response, db)
+def public_docs(request: Request, response: Response, db: Session = Depends(get_db)):
+    return _public_payload(request, response, db)
+
+
+@router.get("/docs/status")
+def public_docs_status(request: Request, response: Response, db: Session = Depends(get_db)):
+    _require_publication(response, db)
+    return {"live": _live_state(db), "api_inventory": _api_inventory(request)}
 
 
 @router.get("/docs/cases/{case_id}")
@@ -285,11 +319,12 @@ def search_public_references(payload: ReferenceSearch, response: Response, db: S
 
 @router.get("/docs/export")
 def export_docs(
+    request: Request,
     response: Response,
     format: str = Query("markdown", pattern="^(markdown|json)$"),
     db: Session = Depends(get_db),
 ):
-    payload = _public_payload(response, db)
+    payload = _public_payload(request, response, db)
     if format == "json":
         return payload
     content = payload["content"]
@@ -305,6 +340,9 @@ def export_docs(
                 lines.append(f"  Contact {member['email']}")
         lines.append("")
     lines.extend(["## Product features", *(f"* {name} ({status})" for name, status, _ in payload["features"]), ""])
+    lines.extend(["## API availability", *(
+        f"* {api['method']} {api['path']} ({api['status']})" for api in payload["api_inventory"]
+    ), ""])
     lines.extend(["## Release", json.dumps(payload["release"], indent=2), ""])
     lines.extend(["## Offline evaluation", json.dumps(payload["evaluation"], indent=2), ""])
     lines.extend(["## Synthetic interview regression", json.dumps(payload["interview_evaluation"], indent=2), ""])

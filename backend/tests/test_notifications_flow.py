@@ -17,8 +17,9 @@ import os
 import tempfile
 import unittest
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 _TMP = tempfile.mkdtemp()
 os.environ["APP_ENV"] = "test"
@@ -152,8 +153,10 @@ class NotificationFlowTests(unittest.TestCase):
 
         session = SessionLocal()
         try:
-            create_notification(user_id, "Old", "first", db=session)
-            create_notification(user_id, "New", "second", db=session)
+            with patch("app.models.notification.datetime") as clock:
+                clock.now.return_value = datetime.now(timezone.utc)
+                create_notification(user_id, "Old", "first", db=session)
+                create_notification(user_id, "New", "second", db=session)
         finally:
             session.close()
 

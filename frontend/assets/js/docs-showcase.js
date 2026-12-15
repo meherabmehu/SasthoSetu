@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { renderDocsText } from './docs-text.js';
 
 const byId = (id) => document.getElementById(id);
 const element = (tag, text, className) => {
@@ -64,6 +65,30 @@ function renderFeatures(features) {
     row.insertCell().append(link(status === 'Planned' ? 'Roadmap' : 'Open feature', href));
     row.insertCell().append(element('span', status, 'status'));
   }
+}
+
+function renderApiInventory(apis) {
+  if (!Array.isArray(apis) || !apis.length) return;
+  const container = byId('apiInventory') || element('div');
+  const snapshot = JSON.stringify(apis);
+  if (container.dataset.snapshot === snapshot) return;
+  container.dataset.snapshot = snapshot;
+  if (!container.id) {
+    container.id = 'apiInventory';
+    document.querySelector('#product .table-wrap').after(container);
+  }
+  const list = element('ul');
+  for (const api of apis) {
+    const item = element('li');
+    item.append(element('code', `${api.method} ${api.path}`), ` · ${api.status}`);
+    list.append(item);
+  }
+  container.replaceChildren(
+    element('h3', 'API availability'),
+    element('p', 'Registration and configuration reflect the current release. See the readiness check for service health.'),
+    list,
+    link('Service readiness', '/ready'),
+  );
 }
 
 function renderEvaluation(metrics) {
@@ -216,12 +241,36 @@ function renderDiagram(selector, source) {
   container.replaceChildren(diagram);
 }
 
+function renderMetrics(live) {
+  const metrics = { users: 'users', hospitals: 'hospitals', doctors: 'doctors', events: 'ai_events' };
+  for (const [id, key] of Object.entries(metrics)) byId(id).textContent = live[key];
+  byId('updated').textContent = new Date(live.updated_at).toLocaleString('en', { timeZone: 'Asia/Dhaka' }) + ' Dhaka';
+}
+
+function watchStatus() {
+  let refreshing = false;
+  const timer = setInterval(async () => {
+    if (document.hidden || refreshing) return;
+    refreshing = true;
+    try {
+      const data = await api.get('/docs/status', { auth: false });
+      renderMetrics(data.live);
+      renderApiInventory(data.api_inventory);
+    } catch (error) {
+      if (error.status === 404) {
+        clearInterval(timer);
+        location.reload();
+      }
+    } finally {
+      refreshing = false;
+    }
+  }, 60_000);
+}
+
 async function load() {
   try {
     const data = await api.get('/docs/public', { auth: false });
-    const metrics = { users: 'users', hospitals: 'hospitals', doctors: 'doctors', events: 'ai_events' };
-    for (const [id, key] of Object.entries(metrics)) byId(id).textContent = data.live[key];
-    byId('updated').textContent = new Date(data.live.updated_at).toLocaleString('en', { timeZone: 'Asia/Dhaka' }) + ' Dhaka';
+    renderMetrics(data.live);
     const revision = data.release?.git_commit;
     if (/^[a-f0-9]{40}$/i.test(revision || '')) {
       byId('showcaseRelease').replaceChildren(' · Deployed revision ',
@@ -229,7 +278,7 @@ async function load() {
     }
     document.querySelectorAll('[data-content]').forEach((node) => {
       const value = data.content.sections?.[node.dataset.content];
-      if (value) node.textContent = value;
+      if (value) renderDocsText(node, value);
     });
     renderDiagram('#architecture .flow', data.content.sections?.architecture_steps);
     renderDiagram('#ai .flow', data.content.sections?.data_flow_steps);
@@ -242,6 +291,7 @@ async function load() {
     }
     renderTeam(data.content);
     renderFeatures(data.features);
+    renderApiInventory(data.api_inventory);
     renderEvaluation(data.evaluation);
     renderInterviewReport(data.interview_evaluation);
     renderSyntheticReadiness(data.synthetic_readiness);
@@ -251,6 +301,7 @@ async function load() {
       button.addEventListener('click', () => runCase(id));
       byId('caseButtons').append(button);
     }
+    watchStatus();
   } catch {
     document.querySelector('main').replaceChildren(element('p', 'Documentation is currently unavailable.', 'wrap'));
   }

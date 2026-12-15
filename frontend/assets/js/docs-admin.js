@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { renderDocsText } from './docs-text.js';
 import { renderChrome, renderFooter, requireAuth } from './ui.js';
 
 renderChrome();
@@ -45,6 +46,40 @@ function makeField(labelText, name, options) {
   return label;
 }
 
+function makeSection(key, label, value) {
+  const field = makeField(label, key, { value, maxLength: 5000, multiline: true });
+  if (key.endsWith('_steps')) return field;
+  const editor = document.createElement('div');
+  const input = field.querySelector('textarea');
+  const toolbar = document.createElement('div');
+  const formatted = document.createElement('p');
+  toolbar.className = 'row';
+  formatted.className = 'hint';
+  const refresh = () => renderDocsText(formatted, input.value);
+  for (const [action, marker] of [['Bold', '**'], ['Italic', '_']]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-secondary';
+    button.textContent = action;
+    button.setAttribute('aria-label', `${action} for ${label}`);
+    button.addEventListener('click', () => {
+      const { selectionStart, selectionEnd } = input;
+      if (input.value.length + marker.length * 2 > input.maxLength) return;
+      const selected = input.value.slice(selectionStart, selectionEnd);
+      if (selected.includes('\n') || selected.includes(marker)) return;
+      input.setRangeText(marker + selected + marker, selectionStart, selectionEnd, 'select');
+      input.setSelectionRange(selectionStart + marker.length, selectionEnd + marker.length);
+      input.focus();
+      refresh();
+    });
+    toolbar.append(button);
+  }
+  input.addEventListener('input', refresh);
+  editor.append(field, toolbar, formatted);
+  refresh();
+  return editor;
+}
+
 function addMember(profile = {}) {
   if (memberFields.childElementCount >= 20) {
     status.textContent = 'The showcase supports up to 20 team profiles.';
@@ -86,12 +121,41 @@ function readContent() {
   };
 }
 
+let draggedSection;
+
+function moveSection(order, from, to) {
+  const next = [...order];
+  next.splice(to, 0, ...next.splice(from, 1));
+  renderOrder(next);
+  sectionOrder.children[to].querySelector('button:not([disabled])')?.focus();
+}
+
 function renderOrder(order) {
   sectionOrder.replaceChildren(...order.map((id, index) => {
     const item = document.createElement('li');
     item.dataset.sectionId = id;
     const name = id.replaceAll('-', ' ');
-    item.textContent = name + ' ';
+    const handle = document.createElement('span');
+    handle.textContent = name + ' ';
+    handle.draggable = true;
+    handle.style.cursor = 'grab';
+    handle.addEventListener('dragstart', (event) => {
+      draggedSection = id;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', id);
+    });
+    handle.addEventListener('dragend', () => { draggedSection = undefined; });
+    item.addEventListener('dragover', (event) => {
+      if (draggedSection && draggedSection !== id) event.preventDefault();
+    });
+    item.addEventListener('drop', (event) => {
+      const from = order.indexOf(draggedSection);
+      if (from < 0 || from === index) return;
+      event.preventDefault();
+      draggedSection = undefined;
+      moveSection(order, from, index);
+    });
+    item.append(handle);
     for (const [offset, direction] of [[-1, 'up'], [1, 'down']]) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -100,12 +164,7 @@ function renderOrder(order) {
       button.setAttribute('aria-label', `Move ${direction} (${name})`);
       const target = index + offset;
       button.disabled = target < 0 || target >= order.length;
-      button.addEventListener('click', () => {
-        const next = [...order];
-        [next[index], next[target]] = [next[target], next[index]];
-        renderOrder(next);
-        sectionOrder.children[target].querySelector('button:not([disabled])')?.focus();
-      });
+      button.addEventListener('click', () => moveSection(order, index, target));
       item.append(button, ' ');
     }
     return item;
@@ -123,7 +182,7 @@ function render(config) {
   const upcomingJudgingYear = Number(today.slice(0, 4)) + Number(today.slice(5) > '06-14');
   field('year').value = /^\d{4}/.exec(field('starts_at').value)?.[0] ?? upcomingJudgingYear;
   sectionFields.replaceChildren(...Object.entries(sections).map(([key, label]) =>
-    makeField(label, key, { value: content.sections?.[key], maxLength: 5000, multiline: true })));
+    makeSection(key, label, content.sections?.[key])));
   const options = config.section_order_options || [];
   const ordered = (content.section_order || []).filter((id) => options.includes(id));
   renderOrder([...ordered, ...options.filter((id) => !ordered.includes(id))]);
@@ -219,7 +278,8 @@ document.getElementById('previewContent').addEventListener('click', () => {
     const heading = document.createElement('h3');
     heading.textContent = label;
     const paragraph = document.createElement('p');
-    paragraph.textContent = content.sections[key];
+    if (key.endsWith('_steps')) paragraph.textContent = content.sections[key];
+    else renderDocsText(paragraph, content.sections[key]);
     preview.append(heading, paragraph);
   }
   for (const profile of content.team) {

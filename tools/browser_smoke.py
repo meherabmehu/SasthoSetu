@@ -44,6 +44,9 @@ def run():
         assert page.locator("#evaluationCard table").count()
         assert page.locator("#interviewReport tbody tr").count() >= 12
         assert page.locator("#product tbody tr").count() >= 12
+        page.get_by_role("heading", name="API availability").wait_for()
+        assert "Registered" in page.locator("#product li").filter(has_text="/api/v1/fhir/metadata").inner_text()
+        assert context.request.get(BASE + "/api/v1/docs/status").json()["live"]["users"] > 0
 
         # Voice input: a microphone recording sent for server transcription
         # fills the note. It runs in its own context so that browser speech
@@ -79,6 +82,9 @@ def run():
         microphone.wait_for()
         microphone.click()
         voice_page.locator('#micBtn[aria-pressed="true"]').wait_for()
+        voice_page.locator("#submitBtn").click()
+        voice_page.locator("#symptomError").wait_for()
+        assert microphone.evaluate("(element) => document.activeElement === element")
         microphone.click()
         voice_page.wait_for_function("document.querySelector('#symptoms').value === 'fever and cough'")
         assert len(recordings) == 1 and "multipart/form-data" in recordings[0]
@@ -227,7 +233,15 @@ def run():
         page.locator("#previewContent").click()
         page.locator("#preview").get_by_text("QA Member · Demo reviewer", exact=True).wait_for()
         page.locator('[data-key="architecture_steps"]').fill("Fixture input\nFixture verification")
-        page.get_by_role("button", name="Move up (product)", exact=True).click()
+        problem = page.locator('[data-key="problem"]')
+        problem.fill("Fixture proof")
+        problem.select_text()
+        page.get_by_role("button", name="Bold for Problem", exact=True).click()
+        assert problem.input_value() == "**Fixture proof**"
+        page.locator('[data-section-id="product"] [draggable]').drag_to(
+            page.locator('[data-section-id="problem"] [draggable]')
+        )
+        assert page.locator("#sectionOrder > li").first.get_attribute("data-section-id") == "product"
         page.get_by_role("button", name="Save private draft").click()
         page.locator("#publicationStatus").get_by_text("Private draft saved.", exact=False).wait_for()
         unpublished = context.request.get(BASE + "/api/v1/docs/public").json()
@@ -240,7 +254,8 @@ def run():
         page.locator("#applyJudgingWindow").click()
         form.get_by_role("button", name="Save and publish").click()
         page.locator("#publicationStatus").get_by_text("Public access is closed.", exact=False).wait_for()
-        for path in ("/docs", "/docs.html", "/api/v1/docs/public", "/api/v1/docs/export", "/api/v1/docs/cases/routine"):
+        for path in ("/docs", "/docs.html", "/api/v1/docs/public", "/api/v1/docs/status",
+                     "/api/v1/docs/export", "/api/v1/docs/cases/routine"):
             response = context.request.get(BASE + path)
             assert response.status == 404, path
             assert response.headers["cache-control"] == "no-store", path
@@ -251,6 +266,7 @@ def run():
         page.goto(BASE + "/docs")
         page.locator("#teamGrid").get_by_text("QA Member", exact=True).wait_for()
         page.locator("#architecture svg[role='img']").wait_for()
+        assert page.locator('#problem [data-content="problem"] strong').inner_text() == "Fixture proof"
         assert page.locator("main > section").first.get_attribute("id") == "product"
         page.get_by_role("searchbox", name="Topic in Bangla, Banglish or English").fill("pet betha")
         page.get_by_role("button", name="Find sources").click()

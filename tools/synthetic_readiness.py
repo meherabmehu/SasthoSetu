@@ -236,6 +236,8 @@ def intake(database, partner, key, body, signature):
         return "rejected_scope"
     digest = hashlib.sha256(body).hexdigest()
     with database:
+        # Acquire the writer reservation before checking revisions or replay.
+        database.execute("BEGIN IMMEDIATE")
         previous = database.execute("SELECT digest FROM batches WHERE partner=? AND id=?",
                                     (partner, batch.id)).fetchone()
         if previous:
@@ -254,16 +256,29 @@ def intake(database, partner, key, body, signature):
             [(partner, row.facility, row.revision, row.total, row.available) for row in batch.updates],
         )
         database.execute("INSERT INTO batches VALUES (?,?,?)", (partner, batch.id, digest))
+        database.execute(
+            "INSERT INTO receipts VALUES (?, CURRENT_TIMESTAMP) "
+            "ON CONFLICT(partner) DO UPDATE SET received_at=excluded.received_at",
+            (partner,),
+        )
     return "applied"
+
+
+def initialize_partner_store(database):
+    database.executescript("""
+        CREATE TABLE IF NOT EXISTS capacity(
+            partner TEXT, facility TEXT, revision INT, total INT, available INT, PRIMARY KEY(partner,facility)
+        );
+        CREATE TABLE IF NOT EXISTS batches(
+            partner TEXT, id TEXT, digest TEXT, PRIMARY KEY(partner,id)
+        );
+        CREATE TABLE IF NOT EXISTS receipts(partner TEXT PRIMARY KEY, received_at TEXT NOT NULL);
+    """)
 
 
 def evaluate_partner():
     database = sqlite3.connect(":memory:")
-    database.executescript("""
-        CREATE TABLE capacity(partner TEXT, facility TEXT, revision INT, total INT, available INT,
-                              PRIMARY KEY(partner,facility));
-        CREATE TABLE batches(partner TEXT, id TEXT, digest TEXT, PRIMARY KEY(partner,id));
-    """)
+    initialize_partner_store(database)
     keys = {site: hashlib.sha256(f"synthetic-fixture:{site}".encode()).digest() for site in SITES}
     checks = {}
     for batch in partner_batches():
