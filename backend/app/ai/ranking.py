@@ -182,8 +182,18 @@ def discovery_candidates(text: str, limit: int = 3) -> list[dict]:
     if classifier is None or not hasattr(classifier, "predict_proba"):
         return []
 
+    # The bundle carries a temperature fitted on validation data. predict_proba
+    # ignores it, which served the uncalibrated probabilities the temperature
+    # exists to correct, so the logits are scaled here instead.
+    temperature = float(bundle.get("temperature") or 1.0)
     try:
-        probabilities = classifier.predict_proba([text])[0]
+        if hasattr(classifier, "decision_function"):
+            import numpy as np
+
+            logits = np.atleast_2d(classifier.decision_function([text]))
+            probabilities = _softmax(logits / temperature)[0]
+        else:
+            probabilities = classifier.predict_proba([text])[0]
     except (ValueError, KeyError):
         return []
 
@@ -306,7 +316,9 @@ def discovery_tier(text: str) -> dict:
     candidates = discovery_candidates(text)
     return {
         "enabled": bool(candidates),
-        "model_version": "sasthosetu-global-ranker-v1.0",
+        "model_version": (_global_ranker() or {}).get(
+            "model_version", "sasthosetu-global-ranker-v1.0"
+        ),
         "clinically_validated": False,
         "data_basis": "synthetic_global_disease_corpus",
         "candidates": candidates,

@@ -32,7 +32,7 @@ import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score
-from sklearn.pipeline import Pipeline
+from sklearn.pipeline import FeatureUnion, Pipeline
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data/triage/global_disease_augmented.csv"
@@ -111,12 +111,20 @@ def main() -> None:
             [
                 (
                     "tfidf",
-                    TfidfVectorizer(
-                        analyzer="char_wb",
-                        ngram_range=(2, 5),
-                        min_df=2,
-                        max_features=60000,
-                    ),
+                    # Word features carry whole symptom words across the
+                    # three scripts; character features absorb typos and
+                    # spelling variants. The corpus now holds Bangla,
+                    # Banglish and English, so the earlier 60,000-feature
+                    # cap on characters alone is lifted.
+                    FeatureUnion([
+                        ("word", TfidfVectorizer(
+                            ngram_range=(1, 2), min_df=2, sublinear_tf=True,
+                        )),
+                        ("char", TfidfVectorizer(
+                            analyzer="char_wb", ngram_range=(2, 5), min_df=2,
+                            sublinear_tf=True, max_features=200000,
+                        )),
+                    ]),
                 ),
                 (
                     "clf",
@@ -172,7 +180,7 @@ def main() -> None:
             "binarizer": None,
             "temperature": temperature,
             "classes": classes.tolist(),
-            "model_version": "sasthosetu-global-ranker-v1.0",
+            "model_version": "sasthosetu-global-ranker-v2.0",
         },
         ART / "global_disease_ranker.joblib",
     )

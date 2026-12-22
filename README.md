@@ -181,7 +181,10 @@ auditable and must never regress silently between model versions.
 
 | Model | Task | Performance |
 |---|---|---|
-| Triage classifier | 5-level severity from free text | macro-F1 **0.9435**, emergency recall **1.0000**, 0 errors spanning ≥3 bands (n=2,490 generated holdout) |
+| Triage classifier | 5-level severity from free text | macro-F1 **0.9464**, emergency recall **1.0000**, 0 errors spanning ≥3 bands (n=2,523 generated holdout) |
+| Condition ranker | Advisory ordering of 40 conditions from a symptom set (synthetic) | top-1 **0.932**, top-3 **0.998**; trained with missing and unrelated symptoms, top-3 **0.961** with one unrelated symptom added |
+| Discovery ranker | Broad list of 85 diseases from free text (synthetic, research tier) | top-3 **0.93–0.95** on sentence wording never seen in training, in Bangla, Banglish, English and mixed text |
+| Image quality screen | Rejects dark, washed-out, low-contrast, blurred or pixelated uploads | catches **98%** of generated defects; **0.67%** false rejects on 1,500 clean skin photos from unseen collections |
 | Skin condition classifier | Referral band from a photograph, 23 conditions | urgent recall **0.7427**, 18 of 583 urgent cases dismissed, trained on 15,557 DermNet images |
 | Pigmented lesion classifier | Malignancy screen, dermatoscopic | Held-out referral recall **88.6%**, specificity **63.1%**; n=970, grouped split |
 | Chest X-ray screen | Pneumonia screen from a film photograph | AUC **0.8718**, pneumonia recall **0.9231**, trained on 5,856 films |

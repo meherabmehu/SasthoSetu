@@ -159,8 +159,8 @@ No fabricated local patient outcomes are claimed.
 Use this wording carefully:
 
 - The [versioned triage artifact](../backend/app/ai/artifacts/triage_metrics.json)
-  reports macro F1 **0.9435**, emergency recall **1.0000**, and **112**
-  predictions below the reference urgency in **2,490** held-out offline
+  reports macro F1 **0.9464**, emergency recall **1.0000**, and **100**
+  predictions below the reference urgency in **2,523** held-out offline
   examples. The urgency labels are rule-derived and the text is primarily
   synthetic. The results measure agreement with the benchmark.
 - The system has automated unit, API, browser, SQLite, and PostgreSQL checks.

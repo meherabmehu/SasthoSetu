@@ -34,11 +34,11 @@ answers for the same presentation. A level-5 row always carries a red flag:
 level 5 means one thing, and that the safety layer escalated it. Both
 properties are asserted in `backend/tests/test_ai_models.py`.
 
-**Metrics (held-out test, n=2,490)**
+**Metrics (held-out test, n=2,523)**
 | metric | value |
 |---|---|
-| macro-F1 | 0.9435 |
-| accuracy | 0.9301 |
+| macro-F1 | 0.9464 |
+| accuracy | 0.9354 |
 | L5 recall (model alone) | 1.0000 |
 | L5 recall (with safety rules) | ~1.0 on rule-covered presentations |
 | errors spanning ≥3 severity bands | 0 |

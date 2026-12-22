@@ -156,3 +156,46 @@ class DiscoveryTierTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DiscoveryCalibrationTests(unittest.TestCase):
+    def test_the_fitted_temperature_is_applied_to_discovery_likelihoods(self):
+        """predict_proba ignores the temperature fitted on validation data."""
+        from unittest.mock import patch
+
+        import numpy as np
+
+        from app.ai import ranking
+
+        class Classifier:
+            classes_ = np.array(["a", "b"])
+
+            def decision_function(self, _texts):
+                return np.array([[2.0, 0.0]])
+
+            def predict_proba(self, _texts):
+                raise AssertionError("served uncalibrated probabilities")
+
+        bundle = {"classifier": Classifier(), "temperature": 2.0, "classes": ["a", "b"]}
+        with patch.object(ranking, "_global_ranker", return_value=bundle):
+            top = ranking.discovery_candidates("fever", limit=1)[0]
+        self.assertEqual("a", top["label"])
+        self.assertAlmostEqual(1 / (1 + np.exp(-1.0)), top["likelihood"], places=4)
+
+    def test_the_discovery_tier_reports_the_served_model_version(self):
+        from unittest.mock import patch
+
+        from app.ai import ranking
+
+        bundle = {"classifier": None, "model_version": "test-version"}
+        with patch.object(ranking, "_global_ranker", return_value=bundle):
+            self.assertEqual("test-version", ranking.discovery_tier("")["model_version"])
+
+    def test_banglish_and_english_wording_reach_the_discovery_tier(self):
+        """The corpus once held almost no Banglish or English."""
+        if not ranker_status()["global_disease_ranker"]["available"]:
+            self.skipTest("the discovery ranker is not built in this checkout")
+        for note in ("amar jor ar shorir betha, chokher pichone betha",
+                     "fever with body ache and pain behind the eyes"):
+            labels = [item["label"] for item in discovery_tier(note)["candidates"]]
+            self.assertIn("ডেঙ্গু", labels, note)

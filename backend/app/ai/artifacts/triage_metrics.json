@@ -1,16 +1,16 @@
 {
   "selected_model": "logreg",
   "validation_macro_f1": {
-    "logreg": 0.9465,
-    "linearsvc": 0.9045,
-    "random_forest": 0.7102
+    "logreg": 0.9539,
+    "linearsvc": 0.9144,
+    "random_forest": 0.7075
   },
-  "test_macro_f1": 0.9435,
-  "test_accuracy": 0.9301,
+  "test_macro_f1": 0.9464,
+  "test_accuracy": 0.9354,
   "level5_recall": 1.0,
   "severe_band_errors": 0,
-  "under_triage_count": 112,
-  "test_size": 2490,
+  "under_triage_count": 100,
+  "test_size": 2523,
   "labels": [
     1,
     2,

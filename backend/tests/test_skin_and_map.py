@@ -37,6 +37,13 @@ def _photo(colour=(180, 140, 120), size=(200, 200), blob=True):
             for y in range(size[1]):
                 if (x - cx) ** 2 + (y - cy) ** 2 < radius ** 2:
                     pixels[x, y] = (60, 40, 35)
+    # A camera never returns perfectly flat colour. Without its sensor
+    # noise the picture has no texture at all, which is what an upscaled
+    # thumbnail looks like, and the quality screen rightly turns it away.
+    import numpy as np
+
+    noise = np.random.default_rng(29).normal(0, 6, (size[1], size[0], 3))
+    image = Image.fromarray(np.clip(np.asarray(image, dtype=np.float32) + noise, 0, 255).astype("uint8"))
     buffer = io.BytesIO()
     image.save(buffer, format="JPEG")
     return buffer.getvalue()

@@ -48,6 +48,22 @@ def normalize(text: str) -> str:
     return text
 
 
+# A stutter or a speech recogniser repeating itself, as in "শ্বাস নিতে পারছে
+# নিতে পারছে না", splits a phrase the lexicon knows. Immediately repeated runs
+# of up to four words are collapsed before symptoms are matched. The lexicon
+# forms pass through the same step, so reduplicated wording such as "ঘন ঘন"
+# still matches its own entry.
+_REPEAT_RE = re.compile(r"(?<!\S)((?:\S+ ){0,3}\S+)(?: \1)+(?!\S)")
+
+
+def _collapse_repeats(norm: str) -> str:
+    previous = None
+    while previous != norm:
+        previous = norm
+        norm = _REPEAT_RE.sub(r"\1", norm)
+    return norm
+
+
 # --------------------------------------------------------------------------
 # Surface-form index (built once at import)
 # --------------------------------------------------------------------------
@@ -57,7 +73,7 @@ def _build_surface_index() -> list[tuple[str, str, int]]:
         level = entry.get("level", 0)
         for lang in ("bn", "bl", "en"):
             for form in entry[lang]:
-                pairs.append((normalize(form), canonical, level))
+                pairs.append((_collapse_repeats(normalize(form)), canonical, level))
     # longest first so "তীব্র জ্বর" wins over "জ্বর"
     pairs.sort(key=lambda p: len(p[0]), reverse=True)
     return pairs
@@ -84,6 +100,7 @@ _NASAL_BREATHING = re.compile("|".join([
 _NEG_AFTER = ["নেই", "নাই", "হয়নি", "হয় নি", "nei", "nai",
               "না", "হচ্ছে না", "হচ্ছেনা", "হয় না", "hocche na", "hoy na"]
 _NEG_BEFORE = ["no", "not", "without", "denies", "na"]
+_NEG_AFTER_WORDS = {word for phrase in _NEG_AFTER for word in phrase.split()[-1:]}
 
 # A negation belongs to the clause it sits in. Without this boundary,
 # "paresthesia and energy nai" negates the numbness as well, and the stroke
@@ -194,6 +211,24 @@ def _is_negated(norm: str, start: int, end: int) -> bool:
     return False
 
 
+def _mask_other_spans(norm: str, chosen, start: int, end: int) -> str:
+    """Blank out the other matched symptoms, keeping every offset in place.
+
+    Only spans whose own wording ends in a negation word are hidden. A plain
+    symptom between the current one and a negation, as in "জ্বর কাশি নেই",
+    leaves the negation reaching both.
+    """
+    chars = list(norm)
+    for other_start, other_end, _canonical in chosen:
+        if (other_start, other_end) == (start, end):
+            continue
+        words = norm[other_start:other_end].split()
+        if words and words[-1] in _NEG_AFTER_WORDS:
+            for index in range(other_start, other_end):
+                chars[index] = " "
+    return "".join(chars)
+
+
 def _find_symptoms(norm: str) -> tuple[list[str], list[str]]:
     """Match symptom surface forms, resolving overlaps in favour of acuity.
 
@@ -216,8 +251,7 @@ def _find_symptoms(norm: str) -> tuple[list[str], list[str]]:
     nasal = [(m.start(), m.end()) for m in _NASAL_BREATHING.finditer(norm)]
 
     taken: list[tuple[int, int]] = []
-    found: list[str] = []
-    negated: list[str] = []
+    chosen: list[tuple[int, int, str]] = []
     for start, end, canonical, _level in spans:
         if any(start < t_end and end > t_start for t_start, t_end in taken):
             continue
@@ -226,7 +260,18 @@ def _find_symptoms(norm: str) -> tuple[list[str], list[str]]:
         ):
             continue
         taken.append((start, end))
-        target = negated if _is_negated(norm, start, end) else found
+        chosen.append((start, end, canonical))
+
+    found: list[str] = []
+    negated: list[str] = []
+    for start, end, canonical in chosen:
+        # Several surface forms carry their own negation word: constipation
+        # is "পায়খানা হয় না". That word describes the constipation, so it is
+        # hidden before a neighbouring symptom's negation is decided.
+        # Otherwise "cant see clearly also পায়খানা হয় না", typed without a
+        # comma, loses the blurred vision.
+        masked = _mask_other_spans(norm, chosen, start, end)
+        target = negated if _is_negated(masked, start, end) else found
         if canonical not in target:
             target.append(canonical)
 
@@ -274,7 +319,7 @@ def _find_age(norm: str) -> Optional[int]:
 def extract(text: str) -> ExtractionResult:
     """Extract all clinical entities from a raw symptom note."""
     norm = normalize(text)
-    symptoms, negated = _find_symptoms(norm)
+    symptoms, negated = _find_symptoms(_collapse_repeats(norm))
     return ExtractionResult(
         symptoms=symptoms,
         negated_symptoms=negated,

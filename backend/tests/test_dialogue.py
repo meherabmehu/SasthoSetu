@@ -40,3 +40,18 @@ def test_trained_question_model_only_scores_requested_candidates():
     result = scores("question", presentation, {"symptom:shortness_of_breath", "duration"})
     assert set(result) == {"symptom:shortness_of_breath", "duration"}
     assert max(result, key=result.get) == "symptom:shortness_of_breath"
+
+
+def load_tests(loader, tests, pattern):
+    """Run the plain test functions too.
+
+    CI runs `python -m unittest discover`, which only collects TestCase
+    classes, so these functions were never executed there.
+    """
+    import inspect
+    import unittest
+
+    for name, function in sorted(globals().items()):
+        if name.startswith("test_") and inspect.isfunction(function):
+            tests.addTest(unittest.FunctionTestCase(function))
+    return tests

@@ -30,6 +30,7 @@ possibilities, but it can never remove one and can never raise a severity.
 from __future__ import annotations
 
 import hashlib
+import random
 import json
 import warnings
 from pathlib import Path
@@ -47,6 +48,14 @@ ART = ROOT / "backend" / "app" / "ai" / "artifacts"
 
 SEED = 42
 AUGMENTED_WEIGHT = 0.12
+# Patients rarely report a textbook symptom set. They leave one out, or add a
+# complaint that has nothing to do with the illness. A ranker fitted only on
+# complete sets scored 0.93 top-1 on them but fell to 0.81 when one unrelated
+# symptom was added. Each training row therefore also appears once with a
+# symptom dropped and once with an unrelated symptom added, at a lower weight
+# so the clean presentation still dominates. Only the training partition is
+# varied; validation and test keep their original rows.
+NOISE_WEIGHT = 0.5
 
 # How far the temperature may scale the logits. The upper bound is generous
 # because an over-confident model needs a large temperature before its
@@ -60,6 +69,41 @@ def symptom_bucket(symptoms: str) -> int:
     """Deterministic partition for a symptom combination."""
     key = "|".join(sorted(set(symptoms.split("|"))))
     return int(hashlib.sha256(key.encode()).hexdigest(), 16) % 10
+
+
+def noisy_variants(sets: list[list[str]], labels, weights, vocabulary, frequency, seed=SEED):
+    """Copies of the training sets with one symptom missing or one added."""
+    rng = random.Random(seed)
+    out_sets, out_labels, out_weights = [], [], []
+    for symptoms, label, weight in zip(sets, labels, weights, strict=True):
+        if len(symptoms) >= 3:
+            out_sets.append(rng.sample(symptoms, len(symptoms) - 1))
+            out_labels.append(label)
+            out_weights.append(weight * NOISE_WEIGHT)
+        extra = rng.choices(vocabulary, weights=frequency, k=1)[0]
+        if extra not in symptoms:
+            out_sets.append([*symptoms, extra])
+            out_labels.append(label)
+            out_weights.append(weight * NOISE_WEIGHT)
+    return out_sets, out_labels, out_weights
+
+
+def robustness(classifier, binarizer, sets, truth, classes, vocabulary, seed=SEED + 1):
+    """Top-1 and top-3 accuracy on complete, incomplete and noisy sets."""
+    rng = random.Random(seed)
+    variants = {
+        "complete": sets,
+        "one_missing": [s if len(s) < 3 else rng.sample(s, len(s) - 1) for s in sets],
+        "one_unrelated_added": [[*s, rng.choice(vocabulary)] for s in sets],
+    }
+    result = {}
+    for name, variant in variants.items():
+        logits = classifier.decision_function(binarizer.transform(variant))
+        order = np.argsort(-logits, axis=1)
+        top1 = float((classes[order[:, 0]] == truth).mean())
+        top3 = float(np.mean([truth[i] in classes[order[i, :3]] for i in range(len(truth))]))
+        result[name] = {"top1": round(top1, 4), "top3": round(top3, 4)}
+    return result
 
 
 def _softmax(logits: np.ndarray) -> np.ndarray:
@@ -147,8 +191,17 @@ def main() -> None:
     def vectorize(part: pd.DataFrame) -> np.ndarray:
         return binarizer.transform([str(value).split("|") for value in part.symptoms])
 
-    x_train = vectorize(train)
-    weights = np.where(train.source.eq("augmented"), AUGMENTED_WEIGHT, 1.0) if "source" in train else None
+    train_sets = [str(value).split("|") for value in train.symptoms]
+    weights = np.where(train.source.eq("augmented"), AUGMENTED_WEIGHT, 1.0) if "source" in train else np.ones(len(train))
+    vocabulary = list(binarizer.classes_)
+    counts = pd.Series([s for row in train_sets for s in row]).value_counts()
+    frequency = [float(counts.get(symptom, 1)) for symptom in vocabulary]
+    extra_sets, extra_labels, extra_weights = noisy_variants(
+        train_sets, train.condition.tolist(), weights.tolist(), vocabulary, frequency
+    )
+    x_train = binarizer.transform(train_sets + extra_sets)
+    y_train = np.concatenate([train.condition.to_numpy(), np.asarray(extra_labels)])
+    weights = np.concatenate([weights, np.asarray(extra_weights)])
 
     with warnings.catch_warnings():
         # scikit-learn 1.5 passes a solver option that newer SciPy no longer
@@ -158,7 +211,7 @@ def main() -> None:
         classifier = LogisticRegression(
             max_iter=1200, class_weight="balanced", random_state=SEED
         )
-        classifier.fit(x_train, train.condition.to_numpy(), sample_weight=weights)
+        classifier.fit(x_train, y_train, sample_weight=weights)
     classes = np.asarray(classifier.classes_)
 
     # A condition that never appears in the training partition cannot be
@@ -207,6 +260,15 @@ def main() -> None:
         "test_log_loss_calibrated": round(
             float(log_loss(truth, calibrated, labels=classes)), 4
         ),
+        "noise_augmentation": {
+            "weight": NOISE_WEIGHT,
+            "rows_added": len(extra_sets),
+            "partition": "train only",
+        },
+        "test_robustness": robustness(
+            classifier, binarizer, [str(v).split("|") for v in test.symptoms],
+            truth, classes, vocabulary,
+        ),
         "per_condition": per_condition_calibration(truth, calibrated, classes),
     }
 
@@ -217,7 +279,7 @@ def main() -> None:
             "binarizer": binarizer,
             "temperature": temperature,
             "classes": classes.tolist(),
-            "model_version": "sasthosetu-condition-ranker-v2.0",
+            "model_version": "sasthosetu-condition-ranker-v2.1",
         },
         ART / "condition_ranker.joblib",
     )

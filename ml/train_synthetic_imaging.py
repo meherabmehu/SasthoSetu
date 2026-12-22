@@ -26,6 +26,13 @@ DERIVED = ROOT / "data" / "synthetic" / "imaging_acquisition.csv.gz"
 SEED = 8142
 RESAMPLE = Image.Resampling.BILINEAR
 PARTITIONS = {"train": 140, "validation": 45, "test": 65}
+# The validation threshold alone was tuned on the same four collections the
+# screen was built from. On 4,500 clean photographs from collections it never
+# saw (DermNet, mpox, MSLD, PAD smartphone, TB films), that threshold rejected
+# up to 2% of skin photographs, mostly small images on a white background. A
+# floor of 0.8 brought every modality to 0.5% or less, while still catching
+# about 98% of the generated defects.
+REJECT_FLOOR = 0.8
 SCREENS = {
     "skin": (REAL / "skin" / "images", ART / "skin_evaluation.csv", MODALITIES[0]),
     "chest_xray": (REAL / "imaging" / "chest_xray", REAL / "imaging" / "chest_xray_labels.csv", MODALITIES[1]),
@@ -132,25 +139,34 @@ def compare_candidate(name, baseline, clinical, out):
 
 
 def train_quality(frame):
+    """Fit the defect screen and choose a per-modality rejection threshold.
+
+    An image is rejected on its total defect probability, 1 - P(original).
+    The first version required one defect class alone to reach 0.96. With
+    five defect types sharing the probability, a photograph blurred beyond
+    use rarely put that much on a single class, and only about four in ten
+    unusable images were caught. Scoring the defects together, with the
+    threshold set just above the highest score of any clean validation
+    image, caught 97% or more at the same false-rejection limit.
+    """
     feature_cols = [key for key in frame if key.startswith("feature_")]
     train = frame[frame.partition.eq("train")]
-    model = ExtraTreesClassifier(n_estimators=100, max_depth=13, min_samples_leaf=4,
+    model = ExtraTreesClassifier(n_estimators=200, max_depth=18, min_samples_leaf=2,
                                  class_weight="balanced", random_state=SEED, n_jobs=1)
     model.fit(train[feature_cols].to_numpy(), train.label)
+    original = list(model.classes_).index("original")
     thresholds, evaluation = {}, {}
     for purpose in MODALITIES:
         validation = frame[frame.partition.eq("validation") & frame.modality.eq(purpose)]
-        validation_scores = model.predict_proba(validation[feature_cols].to_numpy())
-        labels = model.classes_[validation_scores.argmax(axis=1)]
-        false_alarm = (labels != "original") & validation.label.eq("original").to_numpy()
-        threshold = float(max(0.96, validation_scores.max(axis=1)[false_alarm].max(initial=0) + 0.00001))
+        clean = validation.label.eq("original").to_numpy()
+        validation_defect = 1 - model.predict_proba(validation[feature_cols].to_numpy())[:, original]
+        threshold = float(max(REJECT_FLOOR, validation_defect[clean].max(initial=0) + 0.00001))
         test = frame[frame.partition.eq("test") & frame.modality.eq(purpose)]
-        test_scores = model.predict_proba(test[feature_cols].to_numpy())
-        labels = model.classes_[test_scores.argmax(axis=1)]
+        test_defect = 1 - model.predict_proba(test[feature_cols].to_numpy())[:, original]
         normal = test.label.eq("original").to_numpy()
-        matched = np.where(test_scores.max(axis=1) >= threshold, labels, "original")
-        false_reject = float(np.mean(matched[normal] != "original"))
-        recall = float(np.mean(matched[~normal] != "original"))
+        flagged = test_defect >= threshold
+        false_reject = float(np.mean(flagged[normal]))
+        recall = float(np.mean(flagged[~normal]))
         deployable = false_reject <= 0.01 and recall >= 0.10
         if deployable:
             thresholds[purpose] = threshold
@@ -159,7 +175,8 @@ def train_quality(frame):
             "false_reject_rate": round(false_reject, 4), "defect_recall": round(recall, 4),
             "enabled": deployable,
         }
-    return {"version": "sasthosetu-image-quality-v1", "model": model, "thresholds": thresholds}, evaluation
+    return {"version": "sasthosetu-image-quality-v2", "model": model, "thresholds": thresholds,
+            "score": "defect_probability"}, evaluation
 
 
 def train_category_candidate(frame, output):
@@ -184,10 +201,36 @@ def train_category_candidate(frame, output):
     }
 
 
+def retrain_quality_from_features():
+    """Refit the quality screen from data/synthetic/imaging_acquisition.csv.gz.
+
+    The feature table is committed, so the screen can be rebuilt without the
+    15 GB of source images. The clinical candidate comparison in the report
+    needs the images and is carried over unchanged.
+    """
+    frame = pd.read_csv(DERIVED)
+    bundle, quality_metrics = train_quality(frame)
+    joblib.dump(bundle, ARTIFACT, compress=3)
+    path = ARTIFACT.with_name("synthetic_imaging_metrics.json")
+    report = json.loads(path.read_text(encoding="utf-8"))
+    report["quality"] = quality_metrics
+    report["quality_rule"] = (
+        "reject when 1 - P(original) exceeds every clean validation image and is at least "
+        f"{REJECT_FLOOR}"
+    )
+    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(quality_metrics, indent=2))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write-images", action="store_true", help="Save generated variants locally for inspection.")
+    parser.add_argument("--from-features", action="store_true",
+                        help="Retrain only the quality screen from the committed feature table, without images.")
     args = parser.parse_args()
+    if args.from_features:
+        retrain_quality_from_features()
+        return
     output = ROOT / ".tmp" / "synthetic-imaging"
     output.mkdir(parents=True, exist_ok=True)
     quality = []

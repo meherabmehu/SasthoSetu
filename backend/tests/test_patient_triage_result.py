@@ -81,3 +81,18 @@ def test_dengue_warning_remains_emergency_even_when_diarrhea_dominates():
         answers={"dengue_warning_abdomen": "yes"},
     ), use_llm=False)
     assert outcome.triage_level.value == "EMERGENCY" and not outcome.differential
+
+
+def load_tests(loader, tests, pattern):
+    """Run the plain test functions too.
+
+    CI runs `python -m unittest discover`, which only collects TestCase
+    classes, so these functions were never executed there.
+    """
+    import inspect
+    import unittest
+
+    for name, function in sorted(globals().items()):
+        if name.startswith("test_") and inspect.isfunction(function):
+            tests.addTest(unittest.FunctionTestCase(function))
+    return tests

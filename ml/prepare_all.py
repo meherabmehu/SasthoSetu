@@ -58,6 +58,7 @@ STEPS = [
     ("Global disease corpus (85 labels, multilingual)",
      "generate_global_disease_dataset.py"),
     ("Train global discovery ranker", "train_global_disease_ranker.py"),
+    ("Score discovery on unseen wording", "evaluate_global_discovery.py"),
     ("Global question corpus", "generate_global_question_dataset.py"),
     ("Multilingual dialogue corpus and rankers", "train_dialogue_rankers.py"),
 ]

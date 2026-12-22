@@ -14,28 +14,28 @@
       "clean_examples": 912,
       "defect_examples": 1520,
       "false_reject_rate": 0.0,
-      "defect_recall": 0.3717,
+      "defect_recall": 0.9789,
       "enabled": true
     },
     "chest X-ray": {
       "clean_examples": 390,
       "defect_examples": 650,
       "false_reject_rate": 0.0,
-      "defect_recall": 0.4385,
+      "defect_recall": 0.9815,
       "enabled": true
     },
     "fundus photograph": {
       "clean_examples": 711,
       "defect_examples": 1185,
       "false_reject_rate": 0.0,
-      "defect_recall": 0.3941,
+      "defect_recall": 0.9823,
       "enabled": true
     },
     "mouth photograph": {
       "clean_examples": 390,
       "defect_examples": 650,
       "false_reject_rate": 0.0,
-      "defect_recall": 0.38,
+      "defect_recall": 0.9862,
       "enabled": true
     }
   },
@@ -200,5 +200,6 @@
     "released": false
   },
   "clinical_images_resized_to": 256,
-  "patient_grouping": "Uses each source evaluation split; identifiers are not available for all sources."
+  "patient_grouping": "Uses each source evaluation split; identifiers are not available for all sources.",
+  "quality_rule": "reject when 1 - P(original) exceeds every clean validation image and is at least 0.8"
 }

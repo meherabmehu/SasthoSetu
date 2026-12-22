@@ -44,8 +44,17 @@ def classify_defect(bundle, vector, purpose):
     if model is None or reject_at is None:
         return None
     probabilities = model.predict_proba(vector.reshape(1, -1))[0]
+    classes = [str(label) for label in model.classes_]
+    if bundle.get("score") == "defect_probability" and "original" in classes:
+        # The threshold applies to every defect together. The reported defect
+        # is the most likely one, so the message names the right fault.
+        original = classes.index("original")
+        if 1.0 - float(probabilities[original]) < reject_at:
+            return None
+        defects = [(float(p), label) for p, label in zip(probabilities, classes, strict=True) if label != "original"]
+        return max(defects)[1]
     index = int(probabilities.argmax())
-    label = str(model.classes_[index])
+    label = classes[index]
     if label != "original" and probabilities[index] >= reject_at:
         return label
     return None

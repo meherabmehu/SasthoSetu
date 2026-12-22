@@ -5,68 +5,103 @@
   "diseases": 85,
   "rows": 42500,
   "partition_rows": {
-    "train": 34085,
-    "validation": 4306,
-    "test": 4109
+    "train": 34257,
+    "validation": 4202,
+    "test": 4041
   },
   "split_rule": "sha256 of the sorted symptom combination",
   "temperature": 0.75,
-  "validation_log_loss_at_temperature": 1.0847,
-  "macro_f1": 0.815,
+  "validation_log_loss_at_temperature": 1.0171,
+  "macro_f1": 0.7915,
   "hard_negatives": {
     "rows": 2000,
-    "top1_accuracy": 0.8255,
+    "top1_accuracy": 0.831,
     "confusion_examples": [
       {
-        "text": "শরীর_ব্যথা",
-        "expected": "ফাঙ্গাস",
-        "predicted": "জলবসন্ত"
-      },
-      {
-        "text": "শরীর_ব্যথা",
-        "expected": "ফাঙ্গাস",
-        "predicted": "জলবসন্ত"
-      },
-      {
-        "text": "শরীর_ব্যথা",
-        "expected": "ফাঙ্গাস",
-        "predicted": "জলবসন্ত"
-      },
-      {
-        "text": "shrir_b্yথa",
+        "text": "shorir betha niye khub koshte achi",
         "expected": "ফাঙ্গাস",
         "predicted": "ম্যালেরিয়া"
       },
       {
-        "text": "শরীর_ব্যথা",
+        "text": "অনেক দিন ধরে কয়েকদিন ধরে শরীর ব্যথা",
         "expected": "ফাঙ্গাস",
         "predicted": "জলবসন্ত"
       },
       {
-        "text": "শরীর_ব্যথা",
+        "text": "ammur শরীর ব্যথা hocche",
         "expected": "ফাঙ্গাস",
-        "predicted": "জলবসন্ত"
+        "predicted": "ম্যালেরিয়া"
       },
       {
-        "text": "শরীর_ব্যথা",
+        "text": "body ache",
         "expected": "ফাঙ্গাস",
-        "predicted": "জলবসন্ত"
+        "predicted": "ম্যালেরিয়া"
       },
       {
-        "text": "শরীর_ব্যথা",
+        "text": "body aache",
         "expected": "ফাঙ্গাস",
-        "predicted": "জলবসন্ত"
+        "predicted": "ম্যালেরিয়া"
       },
       {
-        "text": "শরীর_ব্যথা",
+        "text": "ডাক্তার সাহেব, shorir betha",
         "expected": "ফাঙ্গাস",
-        "predicted": "জলবসন্ত"
+        "predicted": "ম্যালেরিয়া"
       },
       {
-        "text": "shrir_b্yথa",
+        "text": "ডাক্তার সাহেব, শরীর ব্যথা",
+        "expected": "ফাঙ্গাস",
+        "predicted": "ম্যালেরিয়া"
+      },
+      {
+        "text": "shorir betha 3 din dhore",
+        "expected": "ফাঙ্গাস",
+        "predicted": "ম্যালেরিয়া"
+      },
+      {
+        "text": "ammur shorirr betha hocche",
+        "expected": "ফাঙ্গাস",
+        "predicted": "ম্যালেরিয়া"
+      },
+      {
+        "text": "shorir betha",
         "expected": "ফাঙ্গাস",
         "predicted": "ম্যালেরিয়া"
       }
     ]
+  },
+  "unseen_wording": {
+    "cases": 778,
+    "bn": {
+      "top1": 0.8085,
+      "top3": 0.9409
+    },
+    "bn_typos": {
+      "top1": 0.8123,
+      "top3": 0.9396
+    },
+    "bl": {
+      "top1": 0.8342,
+      "top3": 0.9486
+    },
+    "bl_typos": {
+      "top1": 0.8085,
+      "top3": 0.9293
+    },
+    "en": {
+      "top1": 0.829,
+      "top3": 0.9473
+    },
+    "en_typos": {
+      "top1": 0.8085,
+      "top3": 0.9332
+    },
+    "mixed": {
+      "top1": 0.8355,
+      "top3": 0.9409
+    },
+    "mixed_typos": {
+      "top1": 0.8265,
+      "top3": 0.937
+    }
   }
 }
