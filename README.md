@@ -165,7 +165,7 @@ docs/                Roadmap, API notes, model cards, testing guide, CI workflow
 
 ```
 raw note (bn / banglish / en / mixed)
-   ↓  entity extraction  — lexicon of 58 symptoms, negation, duration, age
+   ↓  entity extraction  — lexicon of 59 symptoms, negation, duration, age
    ↓  red-flag check     — 11 deterministic rules, plus emergency events read from the note
    ↓  ML classification  — TF-IDF word + char n-grams + structured features
    ↓  safety override    — escalate only, never downgrade
@@ -181,7 +181,7 @@ auditable and must never regress silently between model versions.
 
 | Model | Task | Performance |
 |---|---|---|
-| Triage classifier | 5-level severity from free text | macro-F1 **0.8616**, emergency recall **0.9938**, 1 errors spanning ≥3 bands |
+| Triage classifier | 5-level severity from free text | macro-F1 **0.9435**, emergency recall **1.0000**, 0 errors spanning ≥3 bands (n=2,490 generated holdout) |
 | Skin condition classifier | Referral band from a photograph, 23 conditions | urgent recall **0.7427**, 18 of 583 urgent cases dismissed, trained on 15,557 DermNet images |
 | Pigmented lesion classifier | Malignancy screen, dermatoscopic | Held-out referral recall **88.6%**, specificity **63.1%**; n=970, grouped split |
 | Chest X-ray screen | Pneumonia screen from a film photograph | AUC **0.8718**, pneumonia recall **0.9231**, trained on 5,856 films |

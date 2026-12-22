@@ -6,7 +6,7 @@ The intelligence layer of SasthoSetu: four services behind `/v1` endpoints.
 Pipeline: **extraction → ML classifier → red-flag safety override**.
 
 - *Extraction* (`app/ai/extraction.py`): pure-stdlib entity extractor over a
-  curated lexicon of 58 symptoms with Bangla / Banglish / English surface
+  curated lexicon of 59 symptoms with Bangla / Banglish / English surface
   forms; handles negation windows ("জ্বর নেই"), duration in Bangla numerals and
   number-words, qualifiers, and age mentions.
 - *Classifier* (`ml/train_triage_model.py`): TF-IDF word(1-2) + char_wb(2-5)

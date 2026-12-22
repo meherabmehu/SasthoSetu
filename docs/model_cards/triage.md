@@ -64,7 +64,7 @@ them.
 dialect, mixed scripts). The symptom lexicon has been widened against the real
 complaint vocabulary of 9,446 US emergency department visits (NHAMCS 2022),
 raising recognition of real clinical phrasings from 45% to 56% of mentions, but
-the training text itself is still generated. Lexicon covers 58 symptoms; out-of-lexicon
+the training text itself is still generated. Lexicon covers 59 symptoms; out-of-lexicon
 complaints fall back to model text features. Not a diagnostic device; outputs
 carry a bilingual disclaimer. Clinical validation is required before any
 real-world triage use.
