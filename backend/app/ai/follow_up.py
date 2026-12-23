@@ -23,7 +23,7 @@ from .emergency_events import detect_emergency_events
 from .extraction import ExtractionResult, extract, normalize
 from .history_taking import (
     MAX_HISTORY_QUESTIONS, REGISTRY, SAFETY_PRIORITY, active_templates, history_candidates,
-    interview_age, is_safety_question, parse_age, pregnancy_known,
+    history_flags, interview_age, is_safety_question, parse_age, pregnancy_known,
 )
 from .lexicon import SYMPTOMS
 from .questions import YES_NO, Question
@@ -112,6 +112,10 @@ def interview_safety_flags(result, answers, age=None, temperature_c=None):
         value for value in answers.values() if isinstance(value, str)
     )]
     raised = {flag["flag"] for flag in flags}
+    for flag in history_flags(set(result.symptoms), answers, age if age is not None else result.age):
+        if flag["flag"] not in raised:
+            flags.append(flag)
+            raised.add(flag["flag"])
     for event in detect_emergency_events(
         " , ".join(written), result.symptoms, age if age is not None else result.age,
     ):
@@ -411,7 +415,7 @@ def _confirmed_new_information(
     return False
 
 
-_CURATED = {question.id: question for question in (
+CURATED_QUESTIONS = {question.id: question for question in (
     *QUESTIONS, _BREATHING, _HEADACHE_ONSET, _ABDOMINAL_ONSET, _ABDOMINAL_PROGRESSION, *_GUT_CHECKS.values(),
     _CHILD_FEVER_INTAKE, _CHILD_GUT_INTAKE, _DIARRHEA_HYDRATION, _OLDER_RESPIRATORY_CONTEXT,
 )}
@@ -426,8 +430,8 @@ def _counts_toward_cap(key: str, value: str) -> bool:
     """
     if key == "clarify_symptom":
         return False
-    if key in _CURATED:
-        return _CURATED[key].priority < SAFETY_PRIORITY
+    if key in CURATED_QUESTIONS:
+        return CURATED_QUESTIONS[key].priority < SAFETY_PRIORITY
     if key in REGISTRY:
         return not is_safety_question(key)
     if key.startswith("symptom:"):

@@ -110,6 +110,12 @@ class TriageResponse(BaseModel):
     # so the interface describes common causes instead of asserting one.
     is_underdetermined: bool = False
     urgent_in_person: bool = False
+    # The doctor-style history: each question answered and its answer, so a
+    # clinician reviewing the case reads a structured history.
+    history: list[dict] = []
+    # History patterns that set a minimum level (for example a cough of two
+    # weeks or more needing a TB test), with the sentence shown to the patient.
+    history_findings: list[dict] = []
     advice: str
     advice_bn: str = ""
     disclaimer: str

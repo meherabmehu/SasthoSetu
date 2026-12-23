@@ -358,3 +358,92 @@ def is_safety_question(key: str) -> bool:
     if question is not None:
         return question.priority >= SAFETY_PRIORITY
     return key.startswith("symptom:") and bool(check_red_flags([key.removeprefix("symptom:")]))
+
+
+# ---- What the answers mean for urgency ------------------------------------
+# Answers may only raise urgency. Each rule names a pattern a clinician would
+# act on; none of them can lower a level the symptom rules already set.
+
+_PREGNANCY_DANGER = {"abdominal_pain", "pregnancy_bleeding", "pregnancy_pain", "blurred_vision"}
+
+
+def _flag(flag: str, en: str, bn: str) -> dict:
+    return {"flag": flag, "en": en, "bn": bn}
+
+
+def history_flags(symptoms: set[str], answers: dict[str, str], age: int | None = None) -> list[dict]:
+    """Emergency flags raised by history answers."""
+    flags = []
+    if ("chest_pain" in symptoms and answers.get("hx:chest:character") == "pressure"
+            and (answers.get("hx:chest:radiation") == "yes" or "sweating" in symptoms)):
+        flags.append(_flag("cardiac_chest_pain", "Pressure-like chest pain that spreads or comes with sweating",
+                           "চাপ ধরা বুকব্যথা যা ছড়িয়ে যায় বা ঘামের সঙ্গে হয়"))
+    if {"headache", "stiff_neck"} <= symptoms and symptoms & {"fever", "high_fever"}:
+        flags.append(_flag("meningitis_signs", "Headache with a stiff neck and fever",
+                           "জ্বরের সঙ্গে মাথাব্যথা ও ঘাড় শক্ত"))
+    pregnant = answers.get("pregnant") == "yes" or bool(symptoms & _PREGNANCY_SYMPTOMS)
+    if pregnant and (symptoms & _PREGNANCY_DANGER or answers.get("hx:preg:movement") == "yes"
+                     or ("headache" in symptoms and answers.get("severity") == "severe")):
+        flags.append(_flag("pregnancy_danger", "A danger sign during pregnancy",
+                           "গর্ভাবস্থায় বিপদচিহ্ন"))
+    if answers.get("hx:msk:numbness") == "yes":
+        flags.append(_flag("back_pain_neuro_deficit", "Back pain with leg numbness or loss of bladder or bowel control",
+                           "কোমরব্যথার সঙ্গে পা অবশ বা প্রস্রাব-পায়খানা ধরে রাখতে না পারা"))
+    if answers.get("hx:eye:sudden_loss") == "yes":
+        flags.append(_flag("sudden_vision_loss", "Sudden loss of vision", "হঠাৎ দৃষ্টি চলে যাওয়া"))
+    return flags
+
+
+def _floor(code: str, level: str, urgent: bool, en: str, bn: str) -> dict:
+    return {"code": code, "level": level, "urgent_in_person": urgent, "en": en, "bn": bn}
+
+
+def history_floor(symptoms: set[str], answers: dict[str, str], duration_days: int | None) -> list[dict]:
+    """The lowest level the history allows, with the reason to show the patient."""
+    floors = []
+    fever = bool(symptoms & {"fever", "high_fever"})
+    if symptoms & {"burning_urination", "frequent_urination"} and fever and answers.get("hx:urine:flank") == "yes":
+        floors.append(_floor("kidney_infection_signs", "GP_VISIT", True,
+                             "Burning urine with fever and side pain can mean a kidney infection: see a doctor today.",
+                             "জ্বর ও কোমরের পাশে ব্যথার সঙ্গে প্রস্রাবে জ্বালা কিডনির সংক্রমণ হতে পারে: আজই চিকিৎসক দেখান।"))
+    if "cough" in symptoms and ((duration_days or 0) >= 14 or symptoms & {"weight_loss", "night_sweats"}):
+        floors.append(_floor("tb_screen", "GP_VISIT", False,
+                             "A cough for two weeks or more needs a TB test, free at government DOTS centres.",
+                             "দুই সপ্তাহ বা বেশি কাশি থাকলে টিবি পরীক্ষা দরকার, সরকারি ডটস কেন্দ্রে বিনামূল্যে।"))
+    if answers.get("hx:cough:sputum") == "blood":
+        floors.append(_floor("coughing_blood", "GP_VISIT", True,
+                             "Coughing up blood needs an in-person examination today.",
+                             "কাশির সঙ্গে রক্ত গেলে আজই সরাসরি চিকিৎসক দেখান।"))
+    if answers.get("severity") == "severe" or answers.get("course") == "worse":
+        floors.append(_floor("severe_or_worsening", "GP_VISIT", False,
+                             "Because it is severe or getting worse, a doctor should see you.",
+                             "কষ্ট তীব্র বা বাড়ছে বলে চিকিৎসক দেখানো দরকার।"))
+    if answers.get("hx:eye:injury") == "yes":
+        floors.append(_floor("eye_injury", "SPECIALIST", True,
+                             "An eye injury or chemical in the eye needs an eye doctor today. Rinse with clean water now.",
+                             "চোখে আঘাত বা রাসায়নিক পড়লে আজই চক্ষু বিশেষজ্ঞ দেখান। এখনই পরিষ্কার পানি দিয়ে ধুয়ে নিন।"))
+    if answers.get("hx:throat:saliva") == "yes":
+        floors.append(_floor("cannot_swallow_saliva", "GP_VISIT", True,
+                             "Being unable to swallow saliva needs an examination today.",
+                             "থুথু গিলতে না পারলে আজই চিকিৎসক দেখান।"))
+    if answers.get("hx:skin:mucosa") == "yes":
+        floors.append(_floor("skin_mucosa", "SPECIALIST", True,
+                             "A rash with sores in the mouth or eyes can be a serious drug reaction: see a doctor today.",
+                             "মুখে বা চোখে ঘা সহ র‍্যাশ ওষুধের গুরুতর প্রতিক্রিয়া হতে পারে: আজই চিকিৎসক দেখান।"))
+    return floors
+
+
+def history_summary(answers: dict[str, str], questions: dict[str, Question]) -> list[dict]:
+    """The questions answered and the answers, bilingual, in answer order."""
+    summary = []
+    for key, value in answers.items():
+        question = questions.get(key)
+        if question is None or not isinstance(value, str) or not value.strip():
+            continue
+        option = next((o for o in question.options if o["value"] == value), None)
+        summary.append({
+            "id": key, "question_en": question.text_en, "question_bn": question.text_bn, "answer": value,
+            "answer_en": option["label_en"] if option else value,
+            "answer_bn": option["label_bn"] if option else value,
+        })
+    return summary

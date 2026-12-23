@@ -20,7 +20,10 @@ from app.ai.dialogue import response_evidence
 from app.ai.lexicon import SYMPTOMS
 from app.ai.extraction import extract
 from app.ai.llm_extraction import extract_with_llm, is_enabled as llm_is_enabled
-from app.ai.follow_up import age_context_question, apply_interview_answers, interview_safety_flags
+from app.ai.follow_up import (
+    CURATED_QUESTIONS, age_context_question, apply_interview_answers, interview_safety_flags,
+)
+from app.ai.history_taking import REGISTRY, history_floor, history_summary
 from app.ai.guidance_sources import retrieve_guidance_sources
 from app.ai.ranking import discovery_tier
 from app.modules.symptom_checker.rules import (
@@ -158,6 +161,28 @@ def _uncertainty(confidence: int, matched_count: int, thin: bool = False) -> tup
 
 
 def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageResponse:
+    """Triage the note, then let the interview history raise (never lower) it."""
+    response = _triage_symptoms(request, use_llm=use_llm)
+    entities = extract(request.symptoms)
+    apply_interview_answers(entities, request.answers)
+    floors = history_floor(set(entities.symptoms), request.answers, entities.duration_days)
+    response.history = history_summary(request.answers, {**REGISTRY, **CURATED_QUESTIONS})
+    response.history_findings = floors
+    if response.triage_level == TriageLevel.EMERGENCY:
+        return response
+    for floor in floors:
+        if SEVERITY_PRIORITY[floor["level"]] > SEVERITY_PRIORITY[response.triage_level.value]:
+            response.triage_level = TriageLevel(floor["level"])
+        response.urgent_in_person = response.urgent_in_person or floor["urgent_in_person"]
+        response.advice = f"{response.advice} {floor['en']}".strip()
+        response.advice_bn = f"{response.advice_bn} {floor['bn']}".strip()
+    if floors and _needs_doctor(response.triage_level.value):
+        response.needs_doctor = True
+        response.self_care_note = response.self_care_note_bn = ""
+    return response
+
+
+def _triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageResponse:
     result = extract(request.symptoms)
     provenance = {"llm_used": False}
     llm_available = use_llm and llm_is_enabled()

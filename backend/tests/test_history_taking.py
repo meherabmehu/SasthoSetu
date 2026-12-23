@@ -220,5 +220,82 @@ class InterviewFlowTests(unittest.TestCase):
         self.assertIn("condition_knowledge_base", bases)
 
 
+_RANK = {"SELF_CARE": 0, "TELECONSULT": 1, "GP_VISIT": 2, "SPECIALIST": 3, "EMERGENCY": 4}
+
+
+def _triage(symptoms, answers=None, age_years=None):
+    from app.modules.symptom_checker.service import triage_symptoms
+    from app.schemas.triage import TriageRequest
+
+    return triage_symptoms(TriageRequest(symptoms=symptoms, answers=answers or {}, age_years=age_years), use_llm=False)
+
+
+class EscalationTests(unittest.TestCase):
+    def test_pressure_chest_pain_spreading_to_arm_is_emergency(self):
+        result = _triage("buke betha", {"hx:chest:character": "pressure", "hx:chest:radiation": "yes"})
+        self.assertEqual("EMERGENCY", result.triage_level.value)
+        self.assertIn("cardiac_chest_pain", result.safety_flags)
+
+    def test_sharp_chest_pain_without_spread_is_not_escalated_by_history(self):
+        result = _triage("buke betha", {"hx:chest:character": "sharp", "hx:chest:radiation": "no"})
+        self.assertNotIn("cardiac_chest_pain", result.safety_flags)
+
+    def test_headache_with_stiff_neck_and_fever_is_emergency(self):
+        result = _triage("matha betha ar jor", {"symptom:stiff_neck": "yes"})
+        self.assertEqual("EMERGENCY", result.triage_level.value)
+        self.assertIn("meningitis_signs", result.safety_flags)
+
+    def test_kidney_infection_pattern_is_urgent(self):
+        result = _triage("prosrabe jala ar jor", {"hx:urine:flank": "yes"})
+        self.assertGreaterEqual(_RANK[result.triage_level.value], _RANK["GP_VISIT"])
+        self.assertTrue(result.urgent_in_person)
+        self.assertIn("kidney_infection_signs", [f["code"] for f in result.history_findings])
+
+    def test_long_cough_recommends_tb_test(self):
+        result = _triage("kashi", {"duration": "20 days"})
+        self.assertIn("tb_screen", [f["code"] for f in result.history_findings])
+        self.assertGreaterEqual(_RANK[result.triage_level.value], _RANK["GP_VISIT"])
+        self.assertIn("TB", result.advice)
+
+    def test_pregnant_with_abdominal_pain_is_emergency(self):
+        result = _triage("pet betha", {"sex": "female", "age": "26", "pregnant": "yes"})
+        self.assertEqual("EMERGENCY", result.triage_level.value)
+        self.assertIn("pregnancy_danger", result.safety_flags)
+
+    def test_back_pain_with_numb_legs_is_emergency(self):
+        result = _triage("komor betha", {"hx:msk:numbness": "yes"})
+        self.assertEqual("EMERGENCY", result.triage_level.value)
+
+    def test_interview_stops_when_an_answer_reveals_an_emergency(self):
+        from app.ai.follow_up import next_questions
+
+        result = next_questions("buke betha", answers={
+            "symptom:shortness_of_breath": "no", "hx:chest:character": "pressure", "hx:chest:radiation": "yes",
+        })
+        self.assertEqual("emergency", result["status"])
+        self.assertEqual([], result["questions"])
+
+    def test_answers_never_lower_urgency(self):
+        notes = ("jor", "kashi", "matha betha", "pet betha", "komor betha", "gola betha",
+                 "chulkani", "prosrabe jala", "matha ghurche", "durbol lagche")
+        benign = {"severity": "mild", "course": "better"}
+        from app.ai.history_taking import REGISTRY
+
+        for key, question in REGISTRY.items():
+            if any(option["value"] == "no" for option in question.options):
+                benign.setdefault(key, "no")
+        for note in notes:
+            before = _RANK[_triage(note).triage_level.value]
+            after = _RANK[_triage(note, benign).triage_level.value]
+            self.assertGreaterEqual(after, before, note)
+
+    def test_history_block_lists_answers_bilingually(self):
+        result = _triage("komor betha", {"severity": "severe", "hx:msk:injury": "no"})
+        self.assertEqual({"severity", "hx:msk:injury"}, {item["id"] for item in result.history})
+        severity = next(item for item in result.history if item["id"] == "severity")
+        self.assertTrue(severity["answer_bn"] and severity["question_bn"])
+        self.assertGreaterEqual(_RANK[result.triage_level.value], _RANK["GP_VISIT"])
+
+
 if __name__ == "__main__":
     unittest.main()

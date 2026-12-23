@@ -437,14 +437,25 @@ class ConditionIdentificationTests(ReviewTestCase):
         _, headers = self._patient()
         url = "/api/v1/triage/sessions?interview=text"
         body = {"symptoms": "জ্বর আর কাশি", "answers": {"symptom:shortness_of_breath": "no"}}
-        pending = self.client.post(url, json=body, headers=headers)
-        self.assertEqual(pending.status_code, 409)
-        self.assertEqual(pending.json()["detail"]["question"]["id"], "duration")
-        body["answers"]["duration"] = "২ দিন"
-        response = self.client.post(url, json=body, headers=headers)
+        asked = []
+        for _ in range(12):
+            response = self.client.post(url, json=body, headers=headers)
+            if response.status_code != 409:
+                break
+            question = response.json()["detail"]["question"]
+            asked.append(question["id"])
+            values = [option["value"] for option in question["options"]]
+            body["answers"][question["id"]] = (
+                "২ দিন" if question["kind"] == "duration" else "30" if question["kind"] == "number"
+                else "no" if "no" in values else "unknown" if "unknown" in values else values[0]
+            )
+        # The session refuses to finish until the doctor-style history is done.
+        self.assertEqual("age", asked[0])
+        self.assertIn("duration", asked)
         self.assertEqual(response.status_code, 200, response.text)
         result = response.json()
-        self.assertEqual(result["reported_absent_symptoms"], ["shortness_of_breath"])
+        # Denials from the cough history (night sweats, weight loss) are kept too.
+        self.assertIn("shortness_of_breath", result["reported_absent_symptoms"])
         self.assertEqual(result["possible_condition"], "Fever and cough need assessment")
         self.assertEqual(result["recommended_specialty"], "General Physician")
         self.assertEqual(result["safety_flags"], [])
