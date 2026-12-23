@@ -167,3 +167,44 @@ Each was needed to meet the goals above; each is open to review.
   longer asked there.
 - **Everything scored on one fixed date**, because the chances follow the
   season.
+
+## Revision after the user's feedback and the final review (2026-12-23)
+
+The user reported, after trying the interview with "জ্বর, বমি, দুর্বল লাগে":
+a man was asked about periods; questions should stay with the symptoms they
+gave; a serious illness should get more questions until it is confirmed, then
+the result; and the two buttons under the note were unclear. The final
+whole-branch review then found the level could drop below the old interview
+for some patients. Calls made:
+
+- One guard, `applies_to_patient`, filters every question whatever chose it:
+  no period or pregnancy question for a man, a child or a woman over 50. The
+  blood-loss question is worded by sex, and never includes blood in vomit (an
+  emergency, asked among the danger checks; a yes here only sets a GP visit).
+- Urgency checks are found by simulation (`rule_urgency_check`): every answer
+  of every pending history question is tried through the triage's emergency
+  gate, rules (`special_rules`, shared with the triage) and history floors.
+  This replaced the hand-kept list as the source of truth; the list remains
+  only for clinical order. Cost: 50 to 140 ms per web page.
+- Seriousness: `serious` marks dengue, typhoid, malaria, TB, hepatitis and
+  kidney disease. A serious illness at 15% keeps the interview from stopping
+  on a milder leader; one that leads or reaches 35%, and was raised by the
+  answers (×1.25 over the note alone), extends the cause-finding limit from 5
+  to 8. Without the "raised by the answers" condition every fever in the
+  monsoon took 8 questions, which the user had complained about before.
+- Relevance: a 1.25 bonus for the checklist questions of the patient's own
+  complaints and the symptoms in the same complaint; complaint checks opened
+  only by an interview answer (eye injury after "yes" to eye pain) are not
+  asked. Every question carries a reason line; the page shows what the note
+  was understood to say.
+- A measured temperature means fever is never asked; an unreadable note keeps
+  its clarifying question when a temperature is given.
+- Likely causes need two pieces of clinical evidence (not age or days). A
+  red-flag cause named at 50% raises the level to a GP visit today (specialist
+  at acuity 1); any named cause adds its own advice (the NS1 test for dengue).
+- Buttons: "Optional: find symptoms in your words with AI" (never gives the
+  result) and "Answer a few questions and see the result".
+- Deferred: information gain for "how long" is not exactly Bayesian (the
+  reviewer found −0.12 bits on one rare combination); it only affects whether
+  duration is chosen, and duration is usually an urgency check now.
+
