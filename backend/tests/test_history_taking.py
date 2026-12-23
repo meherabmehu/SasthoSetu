@@ -214,9 +214,9 @@ class InterviewFlowTests(unittest.TestCase):
         # Back pain opens with its danger question, which is not one of the eight.
         danger = next_questions("komor betha")
         self.assertEqual("hx:msk:numbness", danger["questions"][0]["id"])
-        self.assertEqual({"asked": 0, "cap": 8}, danger["progress"])
+        self.assertEqual({"asked": 0, "cap": 8, "counts": False}, danger["progress"])
         first = next_questions("komor betha", answers={"hx:msk:numbness": "no"})
-        self.assertEqual({"asked": 1, "cap": 8}, first["progress"])
+        self.assertEqual({"asked": 1, "cap": 8, "counts": True}, first["progress"])
         key = first["questions"][0]["id"]
         second = next_questions("komor betha", answers={"hx:msk:numbness": "no", key: _default_answer(first["questions"][0])})
         self.assertEqual(2, second["progress"]["asked"])
@@ -378,6 +378,107 @@ class SyntheticEvaluationTests(unittest.TestCase):
             trace = case_trace(case_id)
             self.assertTrue(all(step["answer"] is not None for step in trace["steps"]), case_id)
             self.assertIn(trace["status"], {"ready", "emergency"}, case_id)
+
+
+class ReviewFindingTests(unittest.TestCase):
+    """Defects found by the whole-branch review, each pinned by its failing input."""
+
+    def test_question_completing_a_danger_combination_survives_the_cap(self):
+        # stiff neck completes meningitis with fever and headache; sweating
+        # completes a cardiac event with chest pain. Both were cut by the cap.
+        asked, _, _ = _journey("jor ar matha betha", age_years=30)
+        self.assertIn("symptom:stiff_neck", [q["id"] for q in asked])
+        asked, _, _ = _journey("buke chap", answers={"hx:chest:character": "pressure", "hx:chest:radiation": "no"})
+        self.assertIn("symptom:sweating", [q["id"] for q in asked])
+
+    def test_radiation_is_a_danger_question_once_the_pain_is_pressure_like(self):
+        from app.ai.follow_up import next_questions
+        from app.ai.history_taking import SAFETY_PRIORITY
+
+        answers = {"hx:chest:character": "pressure"}
+        for _ in range(6):
+            question = next_questions("buke betha", answers=answers, age_years=50)["questions"][0]
+            if question["id"] == "hx:chest:radiation":
+                break
+            self.assertGreaterEqual(question["priority"], SAFETY_PRIORITY, question["id"])
+            answers[question["id"]] = "no"
+        self.assertEqual("hx:chest:radiation", question["id"])
+        self.assertGreaterEqual(question["priority"], SAFETY_PRIORITY)
+
+    def test_pregnancy_written_in_the_note_counts_for_danger_rules(self):
+        for note in ("ami pregnant, pete betha", "আমি গর্ভবতী, পেটে ব্যথা", "I am pregnant, stomach pain"):
+            self.assertEqual("EMERGENCY", _triage(note, {"age": "25"}).triage_level.value, note)
+        self.assertEqual("EMERGENCY", _triage("I am pregnant and have a headache",
+                                              {"severity": "severe"}).triage_level.value)
+        # A denial is not a pregnancy.
+        self.assertNotEqual("EMERGENCY", _triage("I am not pregnant, stomach pain",
+                                                 {"age": "25", "severity": "mild"}).triage_level.value)
+
+    def test_sex_is_asked_only_when_it_decides_the_pregnancy_question(self):
+        self.assertNotIn("sex", _ids({"abdominal_pain"}, age=10))
+        self.assertNotIn("sex", _ids({"abdominal_pain"}, age=55))
+        self.assertNotIn("sex", _ids({"headache"}, age=30, pregnant_known=True))
+        self.assertIn("sex", _ids({"abdominal_pain"}, age=30))
+        self.assertIn("sex", _ids({"abdominal_pain"}))
+
+    def test_confirmed_chips_do_not_use_up_questions(self):
+        from app.ai.follow_up import next_questions
+
+        chips = {"symptom:fever": "yes", "symptom:headache": "yes"}
+        state = next_questions("jor, matha betha", answers=chips, observed_symptoms=["fever", "headache"])
+        self.assertLessEqual(state["progress"]["asked"], 1)
+
+    def test_severity_is_kept_when_complaints_merge(self):
+        for note in ("jor ar matha betha", "jor ar kashi", "pet betha ar bomi"):
+            for answers in ({}, {"sex": "male"}):
+                asked, _, _ = _journey(note, answers=answers)
+                ids = [q["id"] for q in asked]
+                self.assertIn("severity", ids, note)
+                self.assertLessEqual(len(_non_safety(asked)), 8, note)
+
+    def test_mixed_unit_ages_are_read_in_years(self):
+        from app.ai.history_taking import parse_age
+
+        self.assertEqual(35, parse_age("35 years 6 months"))
+        self.assertEqual(55, parse_age("৫৫ বছর ২ মাস"))
+        self.assertEqual(0, parse_age("6 mash"))
+        self.assertIsNone(parse_age("-5"))
+
+    def test_progress_says_whether_the_question_counts(self):
+        from app.ai.follow_up import next_questions
+
+        danger = next_questions("komor betha")
+        self.assertFalse(danger["progress"]["counts"])
+        routine = next_questions("komor betha", answers={"hx:msk:numbness": "no"})
+        self.assertTrue(routine["progress"]["counts"])
+
+    def test_form_age_makes_an_age_answer_irrelevant(self):
+        from app.ai.follow_up import next_questions
+
+        state = next_questions("pet betha", answers={"age": "abc"}, age_years=40)
+        self.assertIsNone(state["invalid_answer_id"])
+
+    def test_blood_loss_and_fainting_raise_the_level(self):
+        tired = _triage("ami khub durbol", {"hx:fatigue:blood_loss": "yes"})
+        self.assertGreaterEqual(_RANK[tired.triage_level.value], _RANK["GP_VISIT"])
+        self.assertIn("possible_blood_loss", {f["code"] for f in tired.history_findings})
+        dizzy = _triage("matha ghurche", {"hx:dizzy:fainted": "yes"})
+        self.assertGreaterEqual(_RANK[dizzy.triage_level.value], _RANK["GP_VISIT"])
+        self.assertIn("fainted", {f["code"] for f in dizzy.history_findings})
+
+    def test_short_channels_ask_only_danger_questions_and_duration(self):
+        from app.ai.follow_up import next_questions
+        from app.ai.history_taking import SAFETY_PRIORITY
+
+        answers = {}
+        for _ in range(10):
+            state = next_questions("jor", answers=answers, history="safety")
+            if not state["questions"]:
+                break
+            question = state["questions"][0]
+            self.assertTrue(question["priority"] >= SAFETY_PRIORITY or question["id"] == "duration", question["id"])
+            answers[question["id"]] = "2 days" if question["kind"] == "duration" else "no"
+        self.assertFalse(state["questions"])
 
 
 if __name__ == "__main__":

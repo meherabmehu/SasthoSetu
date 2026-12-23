@@ -718,7 +718,7 @@ function renderFollowUps(payload, requestError) {
   const invalidText = invalid ? (bn ? invalid[0] : invalid[1]) : '';
   resultEl.innerHTML = `<div class="card" id="followUpCard">
     <h3>${bn ? 'পরবর্তী প্রশ্ন' : 'Follow-up question'}</h3>
-    ${progress?.asked ? `<p class="hint" id="followUpProgress">${bn ? `প্রশ্ন ${bnDigits(progress.asked)} / সর্বোচ্চ ${bnDigits(progress.cap)}` : `Question ${progress.asked} of up to ${progress.cap}`}</p>` : ''}
+    ${progress?.counts ? `<p class="hint" id="followUpProgress">${bn ? `প্রশ্ন ${bnDigits(progress.asked)} / সর্বোচ্চ ${bnDigits(progress.cap)}` : `Question ${progress.asked} of up to ${progress.cap}`}</p>` : ''}
     <div class="stack mt-4">${questions.map((q) => {
       const options = q.options || [];
       if (['number', 'duration', 'free_text'].includes(q.kind)) {
@@ -899,12 +899,15 @@ form.addEventListener('submit', (event) => {
     [...wordingOptions.querySelectorAll('input:checked')].map(input => [`symptom:${input.value}`, 'yes'])
   );
   resetWordingReview();
-  activeInterview = { body, text, file, age, kind: imageKind, modality: inputModality };
+  // Symptoms confirmed on the wording review are reported, not asked, so the
+  // server does not count them among the eight interview questions.
+  const reported = Object.keys(body.answers).map((key) => key.slice('symptom:'.length));
+  activeInterview = { body, text, file, age, kind: imageKind, modality: inputModality, reported };
   submitInterview();
 });
 
 async function submitInterview() {
-  const { body, text, file, age, kind, modality } = activeInterview;
+  const { body, text, file, age, kind, modality, reported } = activeInterview;
   submitting = true;
   form.inert = true;
   if (hasImageContext) imageCategory.disabled = imageUpload.disabled = true;
@@ -919,6 +922,7 @@ async function submitInterview() {
     // deterministic emergency checks in the API.
     const followUp = await api.post('/triage/follow-up', {
       ...body,
+      observed_symptoms: reported || [],
       modality,
       image_kind: hasImageContext ? kind || null : null,
       limit: 1,

@@ -46,18 +46,20 @@ No question is written by an LLM.
 
 | Order | Questions | Rule |
 |---|---|---|
-| 1 Danger | red-flag and danger questions (priority ≥ 112) | Asked first and never cut by the cap. A "yes" ends the interview as an emergency. |
-| 2 Basics | age, how long, sex and pregnancy when they matter | Skipped when the form, the note or an earlier answer gave it. Pregnancy is asked only of women aged 12–50 (or of unknown age) and not when the note already says so. |
+| 1 Danger | red-flag and danger questions (priority ≥ 112) | Asked first and never cut by the cap. A "yes" ends the interview as an emergency. A question that would complete a danger combination counts as one: sweating with chest pain, a stiff neck with headache and fever, and "does it spread" once the chest pain is pressure-like. |
+| 2 Basics | age, how long, sex and pregnancy when they matter | Skipped when the form, the note or an earlier answer gave it. Sex is asked only when it decides the pregnancy question: ages 12–50 or unknown, and the note has not said "pregnant". Pregnancy is asked only of women aged 12–50 (or of unknown age). A note that says "pregnant" (not "not pregnant") counts for the pregnancy danger rules. |
 | 3 Complaint | the template's first three points | For example, chest pain: where, what it feels like, does it spread. A point the note already told is skipped and the next point moves up. |
-| 4 Severity and course | how bad; better, same or worse | Once per interview. |
+| 4 Severity and course | how bad; better, same or worse | Once per interview. Severity keeps a place even when two complaints share the 8 questions; course is asked when there is room. |
 | 5 Complaint, continued | the template's remaining points, then knowledge-base discriminators | As space allows. |
 | 6 Background | long-term illness, regular medicines | When age ≥ 40, pregnant, or the complaint calls for it (chest pain, breathing, dizziness, weakness). |
 
-At most **8** non-danger questions are asked. Every choice question has a
+At most **8** non-danger questions are asked. Symptoms the patient already
+confirmed with a chip do not use up a question. Every choice question has a
 "Not sure" answer, which counts as answered. The browser shows "Question 3 of
 up to 8" / "প্রশ্ন ৩ / সর্বোচ্চ ৮" and asks again with a short hint when an
 age or number of months cannot be read. Ages are read from "35", "৩৫",
-"35 bochor" or "6 mash" (an infant).
+"35 bochor" or "6 mash" (an infant). "2 bochor 6 mash" is read as 2 years, and a
+negative age is refused.
 
 There are 15 templates: fever, headache, chest pain, abdominal pain, cough,
 breathing difficulty, diarrhoea/vomiting, urinary symptoms, back/joint pain,
@@ -81,6 +83,8 @@ Answers can only raise urgency, never lower it:
 | Coughing up blood; unable to swallow saliva | At least a GP visit, today in person |
 | An eye injury or chemical in the eye; a rash with sores in the mouth or eyes | At least a specialist, today |
 | "Severe" or "getting worse" | At least a GP visit |
+| Tiredness with heavy periods or black, tarry stools | At least a GP visit, today in person |
+| Dizziness with fainting | At least a GP visit, today in person |
 
 The triage response carries `history` (each question and answer in Bangla
 and English, for the reviewing doctor) and `history_findings` (the rules
@@ -91,19 +95,22 @@ Bangla-speaking clinician**. That review is needed before clinical use.
 
 ### Synthetic history evaluation
 
-`python ml/generate_history_interview_dataset.py` writes 928 synthetic cases
+`python ml/generate_history_interview_dataset.py` writes 1,268 synthetic cases
 to `data/triage/history_interview_cases.csv.gz`: every template × Bangla,
 Banglish, English and mixed notes × child, adult and older patients × female
-and male × benign, worsening and red-flag answers. Each case lists the points
+and male × benign, worsening and red-flag answers, plus 340 cases with two
+complaints together (fever with headache or cough, chest pain with fever,
+abdominal pain with vomiting, headache with dizziness). Each case lists the points
 a doctor would expect to be asked and the lowest acceptable result, taken
 from the rules above. `python ml/evaluate_history_interview.py` runs every
 case through the real engine and writes
 `backend/app/modules/docs/history_interview_evaluation.json`; CI regenerates
 both and fails on any difference.
 
-| Measure (928 synthetic cases) | Result |
+| Measure (1,268 synthetic cases) | Result |
 |---|---|
 | Essential points asked (age, sex when relevant, the template's first three) | 100% |
+| The case's own finding fired (for example kidney infection, TB test) | 100% |
 | Danger questions asked before any other question | 100% |
 | Cap of 8 respected; no question repeated | 100% |
 | Red-flag answers ending as an emergency | 100% |
@@ -119,6 +126,12 @@ same way; "joint swelling" was read as general body swelling, which led to
 kidney and heart questions; a "yes" to fever pushed the urinary questions
 aside; and with "blood in urine" the side-pain question never fitted, so the
 urinary template now asks burning, fever and side pain first.
+A whole-branch review then found and fixed more: a sweating or stiff-neck
+question that would have made the case an emergency could be cut by the cap;
+"pregnant" in the note did not count for the pregnancy danger rules; sex was
+asked of children and older patients for no reason; chip-confirmed symptoms
+used up questions; severity was cut when two complaints were merged; and the
+IVR repeated a choice question it could not map to a key.
 These are synthetic cases scored against the reviewed rules. They show that
 the engine follows its own rules, not that the rules are clinically complete.
 
@@ -136,7 +149,10 @@ If no symptom is recognized, the API offers one clarification and returns
 user to the existing clinical-review result. The rural sandbox accepts
 `adaptive: true` for SMS, IVR and community health worker submissions. A
 gateway or worker client can resend the original input with the returned
-question ID and an `answers` value. IVR includes the keypad answer mapping.
+question ID and an `answers` value. IVR includes the keypad answer mapping: 1 yes, 2 no, 3 not sure; a number of
+days for how long; and one key per answer, read out in order, for any other
+choice. SMS, IVR and CHW ask only the danger questions and how long, not the
+full history, because each question costs a message or a minute of a call.
 Pending assessments do not create a triage record. `finish: true` lets a client
 proceed to assessment with the information collected so far.
 

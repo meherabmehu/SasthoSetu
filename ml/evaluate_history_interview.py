@@ -117,7 +117,8 @@ def summarize(rows: list[dict]) -> dict:
         per_complaint[row["complaint"]][0] += row["covered_elements"]
         per_complaint[row["complaint"]][1] += row["expected_elements"]
     for row in rows:
-        per_complaint.setdefault(row["complaint"], [0, 0])
+        if "+" not in row["complaint"]:
+            per_complaint.setdefault(row["complaint"], [0, 0])
     covered = sum(value[0] for value in per_complaint.values())
     expected = sum(value[1] for value in per_complaint.values())
     emergencies = [row for row in rows if row["expect_emergency"]]
@@ -131,6 +132,7 @@ def summarize(rows: list[dict]) -> dict:
             "red-flag answers. Scored against the reviewed rules, not against clinicians."
         ),
         "cases": len(rows),
+        "merged_complaint_cases": sum("+" in row["complaint"] for row in rows),
         "cap": MAX_HISTORY_QUESTIONS,
         "essential_coverage": {
             "overall": round(covered / expected, 4) if expected else 1.0,

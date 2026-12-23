@@ -187,9 +187,11 @@ def compose_sms_reply(result, language: str = "bn") -> str:
 def _pending_question(payload, request: TriageRequest, *, modality="text"):
     if not payload.adaptive or payload.finish:
         return None
+    # A text message, a phone keypad or a CHW sync cannot carry a long
+    # history, so these channels ask only the danger questions and duration.
     interview = next_questions(
         request.symptoms, answers=request.answers, modality=modality,
-        age_years=request.age_years, temperature_c=request.temperature_c,
+        age_years=request.age_years, temperature_c=request.temperature_c, history="safety",
     )
     return next(iter(interview["questions"]), None)
 
@@ -307,10 +309,22 @@ def ivr_select_service(payload, db: Session):
             options = {"0": "unknown", **{str(days): f"{days} days" for days in range(1, 10)}}
             hint = {"bn": "দিনের সংখ্যা চাপুন, অথবা এড়িয়ে যেতে ০ চাপুন।",
                     "en": "Press the number of days, or press zero to skip."}
-        else:
+        elif {o["value"] for o in question["options"]} <= {"yes", "no", "unknown"}:
             options = {"1": "yes", "2": "no", "3": "unknown"}
             hint = {"bn": "হ্যাঁ হলে ১, না হলে ২, নিশ্চিত না হলে ৩ চাপুন।",
                     "en": "Press 1 for yes, 2 for no, or 3 if unsure."}
+        else:
+            # Any other choice gets one digit per answer, read out in order,
+            # so every key press is a valid answer and the call moves on.
+            choices = question["options"][:9]
+            options = {str(index): option["value"] for index, option in enumerate(choices, start=1)}
+            digits_bn = "০১২৩৪৫৬৭৮৯"
+            hint = {
+                "bn": " ".join(f'{option["label_bn"]} হলে {digits_bn[index]} চাপুন।'
+                               for index, option in enumerate(choices, start=1)),
+                "en": " ".join(f'Press {index} for {option["label_en"]}.'
+                               for index, option in enumerate(choices, start=1)),
+            }
         return {
             "node": payload.node, "digit": payload.digit, "is_terminal": False,
             "needs_follow_up": True, "question_id": question["id"],

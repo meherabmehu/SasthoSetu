@@ -143,6 +143,29 @@ class IvrTests(RuralTestCase):
         }).json()
         self.assertTrue(final["is_emergency"])
 
+    def test_adaptive_ivr_never_repeats_a_question_and_finishes(self):
+        """Every IVR question offers digits for its real answers, so pressing
+        one always moves the call on (a history choice question looped)."""
+        endpoint = "/api/v1/rural/ivr/select"
+        for node, entry in IVR_MENU.items():
+            if not entry.get("terminal"):
+                continue
+            for digit in entry["options"]:
+                with self.subTest(node=node, digit=digit):
+                    payload = {"node": node, "digit": digit, "adaptive": True, "answers": {}}
+                    seen = []
+                    for _ in range(12):
+                        body = self.client.post(endpoint, json=payload).json()
+                        if not body.get("needs_follow_up"):
+                            break
+                        self.assertNotIn(body["question_id"], seen)
+                        seen.append(body["question_id"])
+                        # "no" to a yes/no danger check, otherwise the first option.
+                        digits = body["answer_by_digit"]
+                        key = next((d for d, v in digits.items() if v == "no"), "1" if "1" in digits else min(digits))
+                        payload["answers"][body["question_id"]] = body["answer_by_digit"][key]
+                    self.assertFalse(body.get("needs_follow_up"), seen)
+
     def test_root_menu_is_reachable(self):
         response = self.client.get("/api/v1/rural/ivr/menu")
         self.assertEqual(200, response.status_code)

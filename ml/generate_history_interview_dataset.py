@@ -94,7 +94,8 @@ def _number(value: int, language: str, unit: str = "") -> str:
     return f"{text} {unit}".strip()
 
 
-def _profile_answers(template, profile: str, age: int, sex: str, language: str) -> dict[str, str]:
+def _profile_answers(template, profile: str, age: int, sex: str, language: str,
+                     red_flag: dict[str, str] | None = None) -> dict[str, str]:
     answers: dict[str, str] = {}
     for key, question in REGISTRY.items():
         if question.kind == "number":
@@ -112,13 +113,15 @@ def _profile_answers(template, profile: str, age: int, sex: str, language: str) 
         answers["severity"] = "severe"
         answers["course"] = "worse"
     if profile == "red_flag":
-        answers.update(RED_FLAGS[template.complaint][0])
+        answers.update(red_flag if red_flag is not None else RED_FLAGS[template.complaint][0])
     return answers
 
 
-def _expected_elements(template, note_symptoms: set[str]) -> list[str]:
+def _expected_elements(template, note_symptoms: set[str], band: str) -> list[str]:
     elements = ["age"]
-    if template.sex_relevant:
+    # Sex only decides the pregnancy question, so it is expected only where
+    # pregnancy is possible (the adult band is 20-45).
+    if template.sex_relevant and band == "adult":
         elements.append("sex")
     for key in template.essential:
         if key.startswith("symptom:") and key.removeprefix("symptom:") in note_symptoms:
@@ -182,8 +185,68 @@ def build_cases() -> list[dict]:
                             "profile": profile,
                             "answers_json": json.dumps(answers, ensure_ascii=False, sort_keys=True),
                             "expected_elements": "" if bypass else "|".join(
-                                _expected_elements(template, note_symptoms)
+                                _expected_elements(template, note_symptoms, band)
                             ),
+                            "expected_min_level": min_level,
+                            "expect_emergency": int(emergency),
+                            "expected_finding": finding,
+                        })
+    cases.extend(_merged_cases(rng, len(cases)))
+    return cases
+
+
+# Two complaints in one note. The templates merge, so these cases check that
+# the question completing a danger combination is still asked and that
+# severity and course still fit inside the cap.
+MERGED = {
+    "fever+headache": (("fever", "headache"), {"symptom:stiff_neck": "yes"}, "EMERGENCY", ""),
+    "fever+cough": (("fever", "cough"), {"hx:cough:sputum": "blood"}, "GP_VISIT", "coughing_blood"),
+    "chest_pain+fever": (("chest_pain", "fever"), {"symptom:sweating": "yes"}, "EMERGENCY", ""),
+    "abdominal_pain+vomiting": (("abdominal_pain", "vomiting"), {"pregnant": "yes"}, "EMERGENCY", ""),
+    "headache+dizziness": (("headache", "dizziness"), {"symptom:one_sided_numbness": "yes"}, "EMERGENCY", ""),
+}
+JOINERS = {"bn": "আমার {} আর {}", "bl": "amar {} ar {}", "en": "I have {} and {}"}
+
+
+def _merged_cases(rng: random.Random, offset: int) -> list[dict]:
+    cases = []
+    for complaint, (pair, red_flag, red_level, red_finding) in MERGED.items():
+        first, second = pair
+        template = next(t for t in TEMPLATES.values() if first in t.triggers)
+        for language in LANGUAGES:
+            for band, (low, high) in AGE_BANDS.items():
+                for sex in SEXES:
+                    profiles = ["benign", "worsening"]
+                    if complaint != "abdominal_pain+vomiting" or (sex == "female" and band == "adult"):
+                        profiles.append("red_flag")
+                    for profile in profiles:
+                        age = rng.randint(low, high)
+                        if language == "mixed":
+                            note = f"আমার {rng.choice(SYMPTOMS[first]['bn'])}, {rng.choice(SYMPTOMS[second]['en'])}"
+                        else:
+                            note = JOINERS[language].format(
+                                rng.choice(SYMPTOMS[first][language]), rng.choice(SYMPTOMS[second][language]))
+                        bypass = bool(check_red_flags([first, second]) or history_flags({first, second}, {}))
+                        emergency = bypass or (profile == "red_flag" and red_level == "EMERGENCY")
+                        min_level = ("EMERGENCY" if bypass else red_level if profile == "red_flag"
+                                     else "GP_VISIT" if profile == "worsening" else "SELF_CARE")
+                        finding = "" if bypass else (
+                            "severe_or_worsening" if profile == "worsening"
+                            else red_finding if profile == "red_flag" else "")
+                        cases.append({
+                            "case_id": f"hx-{offset + len(cases) + 1:04d}",
+                            "complaint": complaint,
+                            "language": language,
+                            "note": note,
+                            "age_band": band,
+                            "age": age,
+                            "sex": sex,
+                            "profile": profile,
+                            "answers_json": json.dumps(
+                                _profile_answers(template, profile, age, sex, language, red_flag),
+                                ensure_ascii=False, sort_keys=True),
+                            # Essential points are scored on single complaints.
+                            "expected_elements": "",
                             "expected_min_level": min_level,
                             "expect_emergency": int(emergency),
                             "expected_finding": finding,

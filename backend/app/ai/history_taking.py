@@ -305,13 +305,49 @@ def active_templates(symptoms: set[str], presenting: set[str] | None = None) -> 
 
 
 def pregnancy_known(symptoms: set[str], note: str) -> bool:
+    """Whether the note already settles pregnancy, either way ("pregnant" or "not pregnant")."""
     return bool(symptoms & _PREGNANCY_SYMPTOMS) or bool(_PREGNANT_WORDS.search(note.lower()))
+
+
+_DENIED_BEFORE = re.compile(r"(?:\bnot|\bno|\bnever|\bisn't|\baren't)\s*$")
+_DENIED_AFTER = re.compile(r"^\S*\s*(?:না|নই|নয়|নাই|na|noi|nai|not)(?=\W|$)")
+
+
+def pregnancy_stated(note: str) -> bool:
+    """Whether the note says the patient is pregnant ("ami pregnant"), not that she is not."""
+    text = (note or "").lower()
+    for match in _PREGNANT_WORDS.finditer(text):
+        before = text[max(0, match.start() - 12):match.start()]
+        after = text[match.end():match.end() + 16]
+        if not _DENIED_BEFORE.search(before) and not _DENIED_AFTER.match(after):
+            return True
+    return False
+
+
+def _completes_danger(key: str, symptoms: set[str], age: int | None) -> bool:
+    """A symptom question whose "yes" would complete a red-flag combination."""
+    if not key.startswith("symptom:"):
+        return False
+    before = {flag["flag"] for flag in check_red_flags(symptoms, age)}
+    after = {flag["flag"] for flag in check_red_flags(symptoms | {key.removeprefix("symptom:")}, age)}
+    return bool(after - before)
+
+
+def _danger_by_answer(key: str, answers: dict[str, str]) -> bool:
+    """A question that decides an emergency given an earlier answer."""
+    return key == "hx:chest:radiation" and answers.get("hx:chest:character") == "pressure"
+
+
+def promoted_to_danger(key: str, symptoms: set[str], answers: dict[str, str], age: int | None) -> bool:
+    """Whether a history question is asked as a danger question in this encounter."""
+    others = symptoms - {key.removeprefix("symptom:")}
+    return _completes_danger(key, others, age) or _danger_by_answer(key, answers)
 
 
 def history_candidates(
     symptoms: set[str], known: set[str], answers: dict[str, str],
     age: int | None, sex: str | None, pregnant_known: bool,
-    presenting: set[str] | None = None,
+    presenting: set[str] | None = None, pregnant: bool = False,
 ) -> list[Question]:
     """Applicable, unanswered history questions, in clinical order."""
     if not symptoms:
@@ -330,7 +366,9 @@ def history_candidates(
 
     if age is None:
         offer(REGISTRY["age"])
-    if sex_relevant and not sex:
+    # Sex only decides whether pregnancy is asked, so it is asked only then.
+    childbearing = age is None or 12 <= age <= 50
+    if sex_relevant and not sex and not pregnant_known and childbearing:
         offer(REGISTRY["sex"])
     if (sex_relevant and sex == "female" and not pregnant_known
             and (age is None or 12 <= age <= 50)):
@@ -345,13 +383,15 @@ def history_candidates(
             repeated = question.id not in answers and any(q.id == question.id for q in asked)
             if question.id in REGISTRY and REGISTRY[question.id].priority >= SAFETY_PRIORITY:
                 offer(REGISTRY[question.id])
+            elif _completes_danger(question.id, symptoms, age) or _danger_by_answer(question.id, answers):
+                offer(replace(question, priority=_RED_FLAG_QUESTION_PRIORITY))
             else:
                 offer(_priority(question, slot))
             if not told and not repeated:
                 slot += 1
     offer(REGISTRY["severity"])
     offer(REGISTRY["course"])
-    if ((age is not None and age >= 40) or answers.get("pregnant") == "yes"
+    if ((age is not None and age >= 40) or answers.get("pregnant") == "yes" or pregnant
             or any(t.complaint in _CONTEXT_TEMPLATES for t in templates)):
         offer(REGISTRY["chronic_conditions"])
         offer(REGISTRY["medicines"])
@@ -360,16 +400,18 @@ def history_candidates(
 
 _BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 _MONTH_WORDS = re.compile(r"মাস|mash|mas\b|month")
+_YEAR_WORDS = re.compile(r"বছর|বয়স|bochor|bosor|boyos|year|yr")
 
 
 def parse_age(answer: str) -> int | None:
     """Read an age answer such as "35", "৩৫", "35 bochor" or "6 mash" (an infant)."""
     text = (answer or "").translate(_BANGLA_DIGITS).lower()
     match = re.search(r"\d{1,3}", text)
-    if not match:
+    if not match or re.search(r"-\s*\d", text):
         return None
     value = int(match.group())
-    if _MONTH_WORDS.search(text):
+    # "6 mash" is an infant; "35 years 6 months" is 35.
+    if _MONTH_WORDS.search(text) and not _YEAR_WORDS.search(text):
         value //= 12
     return value if 0 <= value <= 120 else None
 
@@ -401,8 +443,10 @@ def _flag(flag: str, en: str, bn: str) -> dict:
     return {"flag": flag, "en": en, "bn": bn}
 
 
-def history_flags(symptoms: set[str], answers: dict[str, str], age: int | None = None) -> list[dict]:
-    """Emergency flags raised by history answers."""
+def history_flags(
+    symptoms: set[str], answers: dict[str, str], age: int | None = None, note: str = "",
+) -> list[dict]:
+    """Emergency flags raised by history answers (and a pregnancy the note states)."""
     flags = []
     if ("chest_pain" in symptoms and answers.get("hx:chest:character") == "pressure"
             and (answers.get("hx:chest:radiation") == "yes" or "sweating" in symptoms)):
@@ -411,7 +455,8 @@ def history_flags(symptoms: set[str], answers: dict[str, str], age: int | None =
     if {"headache", "stiff_neck"} <= symptoms and symptoms & {"fever", "high_fever"}:
         flags.append(_flag("meningitis_signs", "Headache with a stiff neck and fever",
                            "জ্বরের সঙ্গে মাথাব্যথা ও ঘাড় শক্ত"))
-    pregnant = answers.get("pregnant") == "yes" or bool(symptoms & _PREGNANCY_SYMPTOMS)
+    pregnant = (answers.get("pregnant") == "yes" or bool(symptoms & _PREGNANCY_SYMPTOMS)
+                or pregnancy_stated(note))
     if pregnant and (symptoms & _PREGNANCY_DANGER or answers.get("hx:preg:movement") == "yes"
                      or ("headache" in symptoms and answers.get("severity") == "severe")):
         flags.append(_flag("pregnancy_danger", "A danger sign during pregnancy",
@@ -456,6 +501,14 @@ def history_floor(symptoms: set[str], answers: dict[str, str], duration_days: in
         floors.append(_floor("cannot_swallow_saliva", "GP_VISIT", True,
                              "Being unable to swallow saliva needs an examination today.",
                              "থুথু গিলতে না পারলে আজই চিকিৎসক দেখান।"))
+    if answers.get("hx:fatigue:blood_loss") == "yes":
+        floors.append(_floor("possible_blood_loss", "GP_VISIT", True,
+                             "Heavy bleeding or black, tarry stools can mean blood loss: see a doctor today.",
+                             "অতিরিক্ত রক্তপাত বা কালো আলকাতরার মতো পায়খানা রক্তক্ষরণের লক্ষণ হতে পারে: আজই চিকিৎসক দেখান।"))
+    if answers.get("hx:dizzy:fainted") == "yes":
+        floors.append(_floor("fainted", "GP_VISIT", True,
+                             "Fainting needs an examination today, including a heart check.",
+                             "অজ্ঞান হয়ে গেলে আজই পরীক্ষা করান, হৃদযন্ত্রের পরীক্ষাসহ।"))
     if answers.get("hx:skin:mucosa") == "yes":
         floors.append(_floor("skin_mucosa", "SPECIALIST", True,
                              "A rash with sores in the mouth or eyes can be a serious drug reaction: see a doctor today.",

@@ -23,7 +23,8 @@ from .emergency_events import detect_emergency_events
 from .extraction import ExtractionResult, extract, normalize
 from .history_taking import (
     MAX_HISTORY_QUESTIONS, REGISTRY, SAFETY_PRIORITY, active_templates, history_candidates,
-    history_flags, interview_age, is_safety_question, parse_age, pregnancy_known,
+    history_flags, interview_age, is_safety_question, parse_age, pregnancy_known, pregnancy_stated,
+    promoted_to_danger,
 )
 from .lexicon import SYMPTOMS
 from .questions import YES_NO, Question
@@ -112,7 +113,8 @@ def interview_safety_flags(result, answers, age=None, temperature_c=None):
         value for value in answers.values() if isinstance(value, str)
     )]
     raised = {flag["flag"] for flag in flags}
-    for flag in history_flags(set(result.symptoms), answers, age if age is not None else result.age):
+    for flag in history_flags(set(result.symptoms), answers, age if age is not None else result.age,
+                              result.normalized_text):
         if flag["flag"] not in raised:
             flags.append(flag)
             raised.add(flag["flag"])
@@ -421,15 +423,19 @@ CURATED_QUESTIONS = {question.id: question for question in (
 )}
 
 
-def _counts_toward_cap(key: str, value: str) -> bool:
+def _counts_toward_cap(
+    key: str, value: str, reported: set[str] = frozenset(), danger: set[str] = frozenset(),
+) -> bool:
     """Whether an answer used one of the eight non-safety history turns.
 
     Safety questions never count. A symptom pre-confirmed as "yes" from the
     wording review was not an interview turn, so a "yes" to a symptom that
     no history template asks is not counted either.
     """
-    if key == "clarify_symptom":
+    if key == "clarify_symptom" or key in danger:
         return False
+    if key.startswith("symptom:") and value == "yes" and key.removeprefix("symptom:") in reported:
+        return False  # confirmed on the wording review, not asked
     if key in CURATED_QUESTIONS:
         return CURATED_QUESTIONS[key].priority < SAFETY_PRIORITY
     if key in REGISTRY:
@@ -437,6 +443,12 @@ def _counts_toward_cap(key: str, value: str) -> bool:
     if key.startswith("symptom:"):
         return not is_safety_question(key) and value != "yes"
     return False
+
+
+# "Severe" raises the level on its own, so its turn is never cut. Course is
+# asked when there is room: reserving it too cost women of childbearing age
+# (who also get sex and pregnancy) a third complaint point.
+_RESERVED_TURNS = {"severity"}
 
 
 def _question_basis(question: Question, history_ids: set[str]) -> str:
@@ -459,8 +471,14 @@ def next_questions(
     limit: int = 1,
     use_learned: bool = True,
     now: datetime | None = None,
+    history: str = "full",
 ) -> dict:
-    """Return the next highest-information questions for this presentation."""
+    """Return the next highest-information questions for this presentation.
+
+    ``history="safety"`` keeps only the danger questions and duration, for
+    channels that cannot carry a long history (SMS, IVR, CHW batches).
+    """
+    history_mode = history
     answers = {
         key: value.strip() for key, value in (answers or {}).items()
         if isinstance(value, str) and value.strip()
@@ -480,7 +498,8 @@ def next_questions(
         invalid_answer_id = "duration"
     if "age" in answers and answers["age"] != "unknown" and parse_age(answers["age"]) is None:
         del answers["age"]
-        invalid_answer_id = invalid_answer_id or "age"
+        if age_years is None:  # with a form age the answer is not used
+            invalid_answer_id = invalid_answer_id or "age"
     months = answers.get("hx:preg:months")
     if months and months != "unknown" and (parse_age(months) is None or parse_age(months) > 10):
         del answers["hx:preg:months"]
@@ -521,7 +540,12 @@ def next_questions(
                 symptoms, known, answers, age, answers.get("sex"),
                 pregnancy_known(symptoms, note or "") or "pregnant" in answers,
                 presenting=(set(original.symptoms) | set(observed_symptoms or [])) - denied,
+                pregnant=pregnancy_stated(note or ""),
             )
+            if history_mode == "safety":
+                # SMS, IVR and CHW visits cannot carry a long history: they
+                # keep the danger questions and the duration only.
+                history = [question for question in history if question.priority >= SAFETY_PRIORITY]
             history_ids = {question.id for question in history}
             bank.extend(history)
             bank.append(_BANK["duration"])
@@ -544,10 +568,19 @@ def next_questions(
         if question.id not in unique or question.priority > unique[question.id].priority:
             unique[question.id] = question
     candidates = list(unique.values())
-    answered = sum(1 for key, value in answers.items() if _counts_toward_cap(key, value))
+    reported = set(observed_symptoms or [])
+    # Questions asked as danger questions here (a stiff neck with fever and
+    # headache) were not history turns either.
+    danger = {key for key in answers if promoted_to_danger(key, symptoms, answers, age)}
+    answered = sum(1 for key, value in answers.items() if _counts_toward_cap(key, value, reported, danger))
     capped = answered >= MAX_HISTORY_QUESTIONS
     if capped:
         candidates = [q for q in candidates if q.priority >= SAFETY_PRIORITY]
+    # Severity can raise the level, so the last turn is kept for it when the
+    # history runs long (merged complaints, many basics).
+    pending_reserved = {q.id for q in candidates} & _RESERVED_TURNS
+    if pending_reserved and MAX_HISTORY_QUESTIONS - answered <= len(pending_reserved):
+        candidates = [q for q in candidates if q.priority >= SAFETY_PRIORITY or q.id in pending_reserved]
     # Once the targeted checks cover a presentation, stop. Otherwise, the
     # differential may ask another question when new information justifies it.
     if can_ask and not insufficient and not candidates and not symptoms <= _COMMON_COLD:
@@ -578,6 +611,7 @@ def next_questions(
     candidates.sort(key=lambda q: (-q.priority, q.id))
     # Preserve the old API parameter while enforcing one question per response.
     selected = candidates[:min(limit, 1)]
+    counts = bool(selected) and selected[0].priority < SAFETY_PRIORITY and _counts_toward_cap(selected[0].id, "")
 
     return {
         "symptoms_detected": sorted(symptoms),
@@ -585,8 +619,9 @@ def next_questions(
         "modality": modality,
         "invalid_answer_id": invalid_answer_id,
         "progress": {
-            "asked": answered + (1 if selected and _counts_toward_cap(selected[0].id, "") else 0),
+            "asked": answered + (1 if counts else 0),
             "cap": MAX_HISTORY_QUESTIONS,
+            "counts": counts,
         },
         "data_driven": True,
         "data_basis": [

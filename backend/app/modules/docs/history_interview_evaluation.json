@@ -1,7 +1,8 @@
 {
   "scope": "synthetic",
   "description": "Synthetic doctor-style interview cases: 15 complaint templates x Bangla, Banglish, English and mixed notes x child, adult and older patients x female and male x benign, worsening and red-flag answers. Scored against the reviewed rules, not against clinicians.",
-  "cases": 928,
+  "cases": 1268,
+  "merged_complaint_cases": 340,
   "cap": 8,
   "essential_coverage": {
     "overall": 1.0,

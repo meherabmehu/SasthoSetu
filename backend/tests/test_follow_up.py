@@ -38,7 +38,11 @@ def test_questions_change_after_answer_and_include_safety_gate():
     ids = {item["id"] for item in first["questions"]}
     assert ids == {"symptom:shortness_of_breath"}
     answered = next_questions("fever and chest pain", answers={"symptom:shortness_of_breath": "no"})
-    # Once the danger check is answered, the doctor-style history starts.
+    # Sweating with chest pain is itself a danger sign, so it is checked next.
+    assert [item["id"] for item in answered["questions"]] == ["symptom:sweating"]
+    answered = next_questions("fever and chest pain", answers={
+        "symptom:shortness_of_breath": "no", "symptom:sweating": "no"})
+    # Once the danger checks are answered, the doctor-style history starts.
     assert [item["id"] for item in answered["questions"]] == ["age"]
 
 
@@ -70,7 +74,7 @@ def test_image_type_selects_questions_without_inventing_symptoms():
 
 def test_image_interview_keeps_questions_for_other_reported_symptoms():
     image = {"modality": "image", "image_kind": "skin"}
-    asked, _ = _finish("burning urination", **image)
+    asked, _ = _finish("burning urination", answers={"sex": "male"}, **image)
     assert "skin_change" in asked
     # The upload adds its own question; it does not replace the urinary history.
     assert "symptom:frequent_urination" in asked and "hx:urine:flank" in asked
@@ -87,9 +91,10 @@ def test_temperature_and_dengue_warning_bypass_interview():
 
 
 def test_knowledge_base_questions_are_data_driven():
-    asked, _ = _finish("burning urination")
+    # A man is not asked about pregnancy, which leaves room for frequency.
+    asked, _ = _finish("burning urination", answers={"sex": "male"})
     assert "symptom:frequent_urination" in asked
-    answered = {"symptom:frequent_urination": "no"}
+    answered = {"sex": "male", "symptom:frequent_urination": "no"}
     asked, _ = _finish("burning urination", answers=answered)
     assert "symptom:frequent_urination" not in asked
 
@@ -248,7 +253,7 @@ def test_independent_warning_checks_are_not_cut_off_after_two_answers():
         assert [q["id"] for q in result["questions"]] == [expected]
         answers[expected] = "no"
     asked, final = _finish(note, answers=answers)
-    assert asked[0] == "age"
+    assert asked[:2] == ["symptom:sweating", "age"]
     assert final["complete_enough_for_triage"]
 
 
