@@ -373,6 +373,39 @@ class PaymentTests(ProviderTestCase):
         second = self.client.post("/api/v1/payments/checkout", json=body, headers=headers)
         self.assertEqual(first.json()["reference"], second.json()["reference"])
 
+    def test_switching_method_names_the_payment_already_pending(self):
+        appointment_id, headers = self._appointment()
+        first = self.client.post(
+            "/api/v1/payments/checkout",
+            json={"purpose": "CONSULTATION", "method": "bkash",
+                  "idempotency_key": uuid.uuid4().hex, "appointment_id": appointment_id},
+            headers=headers,
+        ).json()
+        response = self.client.post(
+            "/api/v1/payments/checkout",
+            json={"purpose": "CONSULTATION", "method": "nagad",
+                  "idempotency_key": uuid.uuid4().hex, "appointment_id": appointment_id},
+            headers=headers,
+        )
+        self.assertEqual(409, response.status_code)
+        detail = response.json()["detail"]
+        self.assertNotIn("Idempotency", detail)
+        self.assertIn("bkash", detail)
+        self.assertIn(first["reference"], detail)
+
+    def test_paying_again_another_way_returns_the_completed_payment(self):
+        appointment_id, headers = self._appointment()
+        paid, _ = self._complete(headers, appointment_id)
+        response = self.client.post(
+            "/api/v1/payments/checkout",
+            json={"purpose": "CONSULTATION", "method": "nagad",
+                  "idempotency_key": uuid.uuid4().hex, "appointment_id": appointment_id},
+            headers=headers,
+        )
+        self.assertEqual(200, response.status_code, response.text)
+        self.assertEqual("COMPLETED", response.json()["status"])
+        self.assertEqual(paid["reference"], response.json()["reference"])
+
     def test_callback_requires_a_valid_signature(self):
         appointment_id, headers = self._appointment()
         payment = self.client.post(

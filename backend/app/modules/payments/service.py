@@ -125,7 +125,16 @@ def create_checkout_service(payload, current_user, db: Session):
         Payment.status.in_(["PENDING", "COMPLETED"]),
     ).first()
     if prior:
-        _assert_checkout_replay(prior, payload, current_user)
+        if prior.status == "PENDING" and prior.method != payload.method.lower():
+            # A late success on the first gateway must still land, so the
+            # pending payment is not cancelled behind the patient's back.
+            raise HTTPException(
+                status_code=409,
+                detail=(f"A {prior.method} payment ({prior.reference}) is already pending for this order. "
+                        "Finish or cancel it in that app before paying another way."),
+            )
+        if prior.status == "PENDING":
+            _assert_checkout_replay(prior, payload, current_user)
         return _payload(prior)
     if amount <= 0:
         raise HTTPException(status_code=400, detail="Nothing to pay")
