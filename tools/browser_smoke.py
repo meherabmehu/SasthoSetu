@@ -21,13 +21,19 @@ def answer_page(page, overrides=None):
     """
     overrides = overrides or {}
     keys = []
-    for row in page.locator("#followUpCard [data-row]").all():
+    rows = page.locator("#followUpCard [data-row]").all()
+    for row in rows:
         key = row.get_attribute("data-row")
         keys.append(key)
         radios = row.locator('input[type="radio"]')
         if radios.count():
             values = radios.evaluate_all("inputs => inputs.map(input => input.value)")
             choice = overrides.get(key) or ("no" if "no" in values else "unknown")
+            if len(rows) == 1:
+                # A single choice question moves on as soon as it is tapped.
+                with page.expect_response(lambda response: "/triage/" in response.url):
+                    row.locator(f'input[value="{choice}"]').click()
+                return keys
             row.locator(f'input[value="{choice}"]').check()
         else:
             row.locator("input").fill(overrides.get(key) or NUMBER_ANSWERS.get(key, "না"))
@@ -36,7 +42,15 @@ def answer_page(page, overrides=None):
     return keys
 
 
-def finish_interview(page, result="#result .severity-banner"):
+def choose(page, selector):
+    """Tap an answer and move on: one tap is enough on a one-question page."""
+    single = page.locator("#followUpCard [data-row]").count() == 1
+    page.locator(selector).click()
+    if not single:
+        page.locator("#continueFollowUp").click()
+
+
+def finish_interview(page, result="#result .severity-banner", overrides=None):
     """Answer the interview page by page until the assessment appears.
 
     Returns the pages, each a list of question ids, in the order asked.
@@ -46,7 +60,7 @@ def finish_interview(page, result="#result .severity-banner"):
         page.locator(f"{result}, #followUpCard").first.wait_for()
         if page.locator(result).count():
             return pages
-        pages.append(answer_page(page))
+        pages.append(answer_page(page, overrides))
     raise AssertionError(f"interview did not finish: {pages}")
 
 
@@ -160,29 +174,37 @@ def run():
         page.locator("#continueFollowUp").click()
         page.locator("#followUpError").wait_for()
         assert not page.locator("#result .severity-banner").count()
-        page.locator('input[data-question="symptom:shortness_of_breath"][value="no"]').check()
-        # After the breathing check come the basics, together on one page.
+        # Tapping the answer moves on at once; each later question has its own screen.
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as asked:
-            page.locator("#continueFollowUp").click()
-        assert [q["id"] for q in asked.value.json()["questions"]] == ["age", "duration"]
+            page.locator('input[data-question="symptom:shortness_of_breath"][value="no"]').click()
+        assert [q["id"] for q in asked.value.json()["questions"]] == ["age"]
         progress = page.locator("#followUpProgress").inner_text()
-        assert ("Step 2" in progress or "ধাপ ২" in progress), progress
+        assert ("Question 1 of up to 5" in progress or "প্রশ্ন ১ / সর্বোচ্চ ৫" in progress), progress
         assert page.locator('input[data-question="age"]').get_attribute("inputmode") == "numeric"
         page.locator('input[data-question="age"]').fill("abc")
-        page.locator('input[data-question="duration"]').fill("2")
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")):
             page.locator("#continueFollowUp").click()
         page.locator("#followUpError").wait_for()
         assert page.locator("#followUpError").inner_text().strip()
-        # The readable answer was kept, so only the age is asked again.
-        assert not page.locator('input[data-question="duration"]').count()
         assert page.locator('[data-row="age"].is-missing').count() == 1
         with page.expect_response(lambda response: urlparse(response.url).path.endswith("/triage/sessions")) as routine:
             pages = finish_interview(page)
         assert routine.value.ok
-        asked_ids = [key for keys in pages for key in keys]
-        assert "severity" in asked_ids and len(pages) <= 3, pages
+        assert all(len(keys) == 1 for keys in pages) and len(pages) <= 5, pages
         assert page.locator("#result .severity-banner").count()
+
+        # Age, temperature and the answers point to one cause, shown with its chance.
+        page.locator("#symptoms").fill("pet betha ar bomi")
+        page.locator("#age").fill("22")
+        page.locator("#temp").fill("101.5")
+        page.locator("#submitBtn").click()
+        finish_interview(page, overrides={
+            "hx:abdomen:site": "lower_right", "hx:abdomen:pattern": "constant", "sex": "male",
+        })
+        likely = page.locator("#likelyCauses h3").inner_text()
+        assert ("appendicitis" in likely.lower() or "অ্যাপেন্ডিসাইটিস" in likely) and "%" in likely, likely
+        page.locator("#age").fill("")
+        page.locator("#temp").fill("")
 
         page.locator("#symptoms").fill("chest pain, vomiting and diarrhea")
         page.locator("#submitBtn").click()
@@ -191,15 +213,14 @@ def run():
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")):
             page.locator("#noneOfThese").click()
         assert not page.locator("#noneOfThese").count()
-        assert len(finish_interview(page)) <= 3
+        assert len(finish_interview(page)) <= 5
 
         page.locator("#symptoms").fill("high fever and body ache")
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as interview:
             page.locator("#submitBtn").click()
         assert interview.value.ok
-        page.locator('input[data-question="dengue_warning_abdomen"][value="yes"]').check()
         with page.expect_response(lambda response: urlparse(response.url).path.endswith("/triage/sessions")) as assessment:
-            page.locator("#continueFollowUp").click()
+            choose(page, 'input[data-question="dengue_warning_abdomen"][value="yes"]')
         assert assessment.value.json()["triage_level"] == "EMERGENCY"
         page.locator("#result .severity-banner.severity-5").wait_for()
 
@@ -233,10 +254,10 @@ def run():
             page.locator(f'[data-question="{question}"]').first.wait_for(state="attached")
             assert len(uploads) == ("skin", "xray", "eye", "oral").index(kind)
             if question.startswith("symptom:"):
-                page.locator(f'input[data-question="{question}"][value="{answer}"]').check()
+                choose(page, f'input[data-question="{question}"][value="{answer}"]')
             else:
                 page.locator(f'input[data-question="{question}"]').fill(answer)
-            page.locator("#continueFollowUp").click()
+                page.locator("#continueFollowUp").click()
             page.locator("#imageResult .card h3").wait_for()
             assert uploads[-1] == f"{kind}-check"
 

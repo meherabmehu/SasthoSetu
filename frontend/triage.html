@@ -593,7 +593,39 @@ function renderResult(data) {
         ${escapeHtml(absent.join(', '))}</p>`
     : '';
 
-  const differential = !selfCare && level < 5 && !data.is_underdetermined && (data.differential || []).length
+  // The causes the whole interview points to, with a rough chance and why.
+  const causes = level < 5 ? (data.likely_causes || []) : [];
+  const percent = (chance) => {
+    const value = Math.round(chance * 100);
+    return banglaUI ? `প্রায় ${value.toLocaleString('bn-BD')}%` : `about ${value}%`;
+  };
+  // Names read "Possible appendicitis"; after "Most likely" the word is said.
+  const causeName = (item) => {
+    const name = i18n.pick(item.name_en, item.name_bn) || '';
+    const plain = name.replace(/^(?:Possible|Suspected)\s+/i, '').replace(/^সম্ভাব্য\s+/u, '');
+    return plain.charAt(0).toUpperCase() + plain.slice(1);
+  };
+  const reasonsOf = (item) => (item.reasons || []).map((r) => i18n.pick(r.en, r.bn)).filter(Boolean);
+  const likelyCard = causes.length
+    ? `<div class="card mt-4" id="likelyCauses">
+         <h3 class="mb-0">${banglaUI ? 'সবচেয়ে সম্ভাব্য' : 'Most likely'}:
+           ${escapeHtml(causeName(causes[0]))}
+           <span class="subtle">(${percent(causes[0].chance)})</span></h3>
+         ${reasonsOf(causes[0]).length
+           ? `<p class="small mt-2">${banglaUI ? 'কারণ' : 'Because of'}:
+                ${escapeHtml(new Intl.ListFormat(banglaUI ? 'bn' : 'en').format(reasonsOf(causes[0])))}</p>`
+           : ''}
+         ${causes.length > 1
+           ? `<div class="label mt-4">${banglaUI ? 'আরও হতে পারে' : 'Also possible'}</div>
+              <div class="stack">${causes.slice(1).map((item) => `<div class="condition-row">
+                <strong>${escapeHtml(causeName(item))}</strong>
+                <span class="subtle">(${percent(item.chance)})</span></div>`).join('')}</div>`
+           : ''}
+         <p class="hint mt-4">${escapeHtml(i18n.t('triage.notDiagnosis'))}</p>
+       </div>`
+    : '';
+
+  const differential = !causes.length && !selfCare && level < 5 && !data.is_underdetermined && (data.differential || []).length
     ? `<div class="card mt-4">
          <div class="row-between">
            <h3 class="mb-0">${escapeHtml(i18n.t('triage.differential'))}</h3>
@@ -670,6 +702,7 @@ function renderResult(data) {
       ${doctorAction}
     </div>
 
+    ${likelyCard}
     ${differential}
     ${evidenceCards}
     ${graphCard}
@@ -705,16 +738,11 @@ function endInterview() {
 function renderFollowUps(payload, requestError) {
   const questions = payload.questions || [];
   if (!questions.length) return false;
-  // A page that comes back because one answer could not be read is the same
-  // step again, not the next one.
-  if (!requestError && !payload.invalid_answer_id) activeInterview.step = (activeInterview.step || 0) + 1;
   activeInterview.prompt = payload;
   form.inert = true;
   const bn = i18n.lang === 'bn';
   const progress = payload.progress || {};
-  const step = activeInterview.step || 1;
   const lastPage = progress.grouped && progress.pages_left <= 1;
-  const steps = Math.max(step, step - 1 + (progress.pages_left || 1));
   const bnDigits = (n) => String(n).replace(/[0-9]/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
   const invalidMessages = {
     duration: ['দিনের সংখ্যা লিখুন, যেমন ২।', 'Enter the number of days, such as 2.'],
@@ -732,10 +760,12 @@ function renderFollowUps(payload, requestError) {
     : questions.length > 1
       ? (bn ? 'কয়েকটি প্রশ্ন' : 'A few questions')
       : (bn ? 'পরবর্তী প্রশ্ন' : 'Follow-up question');
-  const progressText = progress.grouped
-    ? (bn ? `ধাপ ${bnDigits(step)} / আনুমানিক ${bnDigits(steps)}` : `Step ${step} of about ${steps}`)
-    : progress.counts
-      ? (bn ? `প্রশ্ন ${bnDigits(progress.asked)} / সর্বোচ্চ ${bnDigits(progress.cap)}` : `Question ${progress.asked} of up to ${progress.cap}`)
+  // The danger checks come first; each question after them is chosen from
+  // the answers so far, and there are at most a few of them.
+  const progressText = progress.counts
+    ? (bn ? `প্রশ্ন ${bnDigits(progress.asked)} / সর্বোচ্চ ${bnDigits(progress.cap)}` : `Question ${progress.asked} of up to ${progress.cap}`)
+    : questions.every((q) => q.priority >= 112)
+      ? (bn ? 'প্রথমে জরুরি লক্ষণ যাচাই' : 'First, a quick safety check')
       : '';
   const buttonText = lastPage
     ? (bn ? 'ফলাফল দেখুন' : 'See my result')
@@ -804,6 +834,14 @@ function renderFollowUps(payload, requestError) {
     submitInterview();
   }
   document.getElementById('continueFollowUp').addEventListener('click', () => continueInterview());
+  // A single choice question moves on as soon as it is tapped. A keyboard
+  // user moving between options with the arrow keys is not answering yet,
+  // so only a pointer tap (event.detail > 0) advances; the button stays.
+  if (questions.length === 1) {
+    resultEl.querySelectorAll('input[type="radio"]').forEach((input) => {
+      input.addEventListener('click', (event) => { if (event.detail > 0) continueInterview(); });
+    });
+  }
   document.getElementById('noneOfThese')?.addEventListener('click', () => {
     resultEl.querySelectorAll('input[type="radio"][value="no"]').forEach((input) => { input.checked = true; });
     continueInterview();
