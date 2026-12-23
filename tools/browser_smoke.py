@@ -203,8 +203,29 @@ def run():
         })
         likely = page.locator("#likelyCauses h3").inner_text()
         assert ("appendicitis" in likely.lower() or "অ্যাপেন্ডিসাইটিস" in likely) and "%" in likely, likely
-        page.locator("#age").fill("")
         page.locator("#temp").fill("")
+
+        # A man is never asked about periods, and every page says what was
+        # understood from the note and why the question is asked.
+        page.locator("#symptoms").fill("fever, vomiting, weakness")
+        page.locator("#age").fill("30")
+        page.locator("#submitBtn").click()
+        cards, reasons = [], 0
+        for _ in range(14):
+            page.locator("#result .severity-banner, #followUpCard").first.wait_for()
+            if page.locator("#result .severity-banner").count():
+                break
+            assert page.locator("#understoodSymptoms").count(), "the understood symptoms are not shown"
+            reasons += page.locator("#followUpCard .follow-up-reason").count()
+            cards.append(page.locator("#followUpCard").inner_text())
+            answer_page(page, {"sex": "male"})
+        else:
+            raise AssertionError(f"interview did not finish: {cards}")
+        understood = cards[0].lower()
+        assert "weakness" in understood or "দুর্বলতা" in understood, cards[0]
+        assert reasons, "no question said why it is asked"
+        assert not any("period" in card.lower() or "মাসিক" in card for card in cards), cards
+        page.locator("#age").fill("")
 
         page.locator("#symptoms").fill("chest pain, vomiting and diarrhea")
         page.locator("#submitBtn").click()

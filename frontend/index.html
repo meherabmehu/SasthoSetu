@@ -148,7 +148,7 @@ const signedOutNote = document.getElementById('signedOutNote');
 
 if (session.isAuthenticated) {
   heroActions.innerHTML = `
-    <a href="triage.html" class="btn btn-secondary">${escapeHtml(i18n.t('triage.analyze'))}</a>
+    <a href="triage.html" class="btn btn-secondary">${escapeHtml(i18n.t('triage.start'))}</a>
     <a href="recommend.html" class="btn btn-secondary">${escapeHtml(i18n.t('doctor.find'))}</a>`;
 } else {
   heroActions.innerHTML = `

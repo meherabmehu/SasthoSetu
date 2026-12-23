@@ -600,6 +600,8 @@ fieldset.follow-up-row.is-missing {
 .subtle { color: var(--text-subtle); }
 .small { font-size: var(--text-sm); }
 .tiny { font-size: var(--text-xs); }
+/* Why an interview question is asked, under the question itself. */
+.follow-up-reason { display: block; margin-top: 0.25rem; font-weight: normal; }
 .bold { font-weight: 700; }
 .center { text-align: center; }
 .mono { font-family: var(--font-mono); }

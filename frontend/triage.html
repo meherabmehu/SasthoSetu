@@ -72,8 +72,8 @@
             </p>
             <p id="symptomError" class="error-text hidden" role="alert"></p>
             <button type="button" id="reviewWording" class="btn btn-secondary"
-              aria-describedby="wordingPrivacy" data-i18n="triage.wordingReview">AI দিয়ে উপসর্গের লেখা মিলিয়ে দেখুন</button>
-            <p class="hint" id="wordingPrivacy" data-i18n="triage.wordingPrivacy">এই বাটনে চাপলে উপসর্গের লেখা AI সেবায় পাঠানো হবে। নাম, ফোন বা ঠিকানা লিখবেন না।</p>
+              aria-describedby="wordingPrivacy" data-i18n="triage.wordingReview">ঐচ্ছিক: AI দিয়ে লেখা থেকে উপসর্গ খুঁজুন</button>
+            <p class="hint" id="wordingPrivacy" data-i18n="triage.wordingPrivacy">আমরা আপনার লেখার কোনো উপসর্গ না বুঝলে এটি কাজে লাগে। চাপলে লেখাটি বাইরের AI সেবায় যাবে, তাই নাম, ফোন বা ঠিকানা লিখবেন না। ফলাফল এই বাটন দেয় না।</p>
             <p class="hint" id="wordingStatus" role="status"></p>
             <fieldset id="wordingSuggestions" hidden>
               <legend data-i18n="triage.wordingConfirm">শুধু যে উপসর্গগুলো সত্যিই আছে, সেগুলো বেছে নিন</legend>
@@ -101,7 +101,7 @@
           </div>
 
           <button type="submit" id="submitBtn" class="btn btn-block"
-            data-i18n="triage.analyze">পরীক্ষা করুন</button>
+            data-i18n="triage.analyze">প্রশ্নের উত্তর দিয়ে ফলাফল দেখুন</button>
         </form>
 
         <p class="hint mt-4" data-i18n="disclaimer"></p>
@@ -761,12 +761,31 @@ function renderFollowUps(payload, requestError) {
       ? (bn ? 'কয়েকটি প্রশ্ন' : 'A few questions')
       : (bn ? 'পরবর্তী প্রশ্ন' : 'Follow-up question');
   // The danger checks come first; each question after them is chosen from
-  // the answers so far, and there are at most a few of them.
-  const progressText = progress.counts
-    ? (bn ? `প্রশ্ন ${bnDigits(progress.asked)} / সর্বোচ্চ ${bnDigits(progress.cap)}` : `Question ${progress.asked} of up to ${progress.cap}`)
-    : questions.every((q) => q.priority >= 112)
-      ? (bn ? 'প্রথমে জরুরি লক্ষণ যাচাই' : 'First, a quick safety check')
-      : '';
+  // the answers so far, and there are at most a few of them. Past the limit
+  // only questions that could change the urgency are asked.
+  const extra = progress.counts && progress.limit && progress.asked > progress.limit;
+  const progressText = extra
+    ? (bn ? 'একটি অতিরিক্ত নিরাপত্তা প্রশ্ন' : 'An extra safety question')
+    : progress.counts
+      ? (bn ? `প্রশ্ন ${bnDigits(progress.asked)} / সর্বোচ্চ ${bnDigits(progress.cap)}` : `Question ${progress.asked} of up to ${progress.cap}`)
+      : questions.every((q) => q.priority >= 112)
+        ? (progress.asked
+          ? (bn ? 'নিরাপত্তার জন্য একটি প্রশ্ন' : 'A safety check')
+          : (bn ? 'প্রথমে জরুরি লক্ষণ যাচাই' : 'First, a quick safety check'))
+        : '';
+  // What the note was understood to say, so a missed symptom can be fixed.
+  const understood = (payload.symptoms_understood || []).map((s) => (bn ? s.bn : s.en));
+  const understoodText = understood.length
+    ? (bn ? `আপনার লেখা থেকে বুঝেছি: ${understood.join(', ')}` : `From your words we understood: ${understood.join(', ')}`)
+    : '';
+  const carefulText = progress.careful
+    ? (bn ? 'আপনার উত্তর একটি গুরুতর অসুখের দিকে ইঙ্গিত করছে, তাই নিশ্চিত হতে আরও কয়েকটি প্রশ্ন করা হচ্ছে।'
+      : 'Your answers point to a possibly serious illness, so a few more questions to be sure.')
+    : '';
+  // Why each question is asked, in terms of what the patient said.
+  const reasonOf = (q) => escapeHtml((bn ? q.reason_bn : q.reason_en) || '');
+  const reasonLine = (q) => (dangerPage || !reasonOf(q) ? ''
+    : `<span class="tiny subtle follow-up-reason">${reasonOf(q)}</span>`);
   const buttonText = lastPage
     ? (bn ? 'ফলাফল দেখুন' : 'See my result')
     : questions.length > 1
@@ -775,11 +794,14 @@ function renderFollowUps(payload, requestError) {
   resultEl.innerHTML = `<div class="card" id="followUpCard">
     <h3>${heading}</h3>
     ${progressText ? `<p class="hint" id="followUpProgress">${progressText}</p>` : ''}
+    ${understoodText ? `<p class="hint" id="understoodSymptoms">${escapeHtml(understoodText)}</p>` : ''}
+    ${carefulText ? `<p class="hint" id="carefulNote" role="status">${carefulText}</p>` : ''}
+    ${dangerPage && reasonOf(questions[0]) ? `<p class="tiny subtle">${reasonOf(questions[0])}</p>` : ''}
     <div class="stack mt-4">${questions.map((q) => {
       const options = q.options || [];
       const missing = q.id === payload.invalid_answer_id ? ' is-missing' : '';
       if (['number', 'duration', 'free_text'].includes(q.kind)) {
-        return `<div class="follow-up-row${missing}" data-row="${escapeHtml(q.id)}"><label class="field"><span class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</span>
+        return `<div class="follow-up-row${missing}" data-row="${escapeHtml(q.id)}"><label class="field"><span class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</span>${reasonLine(q)}
           <input class="input follow-up-answer" data-question="${escapeHtml(q.id)}"
             type="text" maxlength="200" ${q.kind === 'duration' ? `placeholder="${bn ? 'যেমন ২' : 'For example, 2'}" aria-describedby="durationHint"` : ''}${q.kind === 'number' ? ` inputmode="numeric" placeholder="${bn ? 'যেমন ৩৫' : 'For example, 35'}"` : ''} /></label>
           ${q.kind === 'duration' ? `<div class="row">
@@ -793,7 +815,7 @@ function renderFollowUps(payload, requestError) {
         { value: 'no', label_en: 'No', label_bn: 'না' },
         { value: 'unknown', label_en: 'Not sure', label_bn: 'নিশ্চিত নই' },
       ];
-      return `<fieldset class="field follow-up-row${missing}" data-row="${escapeHtml(q.id)}"><legend class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</legend>
+      return `<fieldset class="field follow-up-row${missing}" data-row="${escapeHtml(q.id)}"><legend class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</legend>${reasonLine(q)}
         <div class="symptom-chips">${choices.map((o) => `<label class="chip"><input type="radio" name="follow-${escapeHtml(q.id)}" data-question="${escapeHtml(q.id)}" value="${escapeHtml(o.value)}"> ${escapeHtml(bn ? o.label_bn : o.label_en)}</label>`).join('')}</div></fieldset>`;
     }).join('')}</div>
     <p id="followUpError" class="error-text" role="alert" ${invalidText ? '' : 'hidden'}>
