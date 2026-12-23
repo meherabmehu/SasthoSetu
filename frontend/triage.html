@@ -707,14 +707,24 @@ function renderFollowUps(payload, requestError) {
   activeInterview.prompt = payload;
   form.inert = true;
   const bn = i18n.lang === 'bn';
+  const progress = payload.progress;
+  const bnDigits = (n) => String(n).replace(/[0-9]/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
+  const invalidMessages = {
+    duration: ['দিনের সংখ্যা লিখুন, যেমন ২।', 'Enter the number of days, such as 2.'],
+    age: ['সঠিক বয়স লিখুন, যেমন ৩৫।', 'Enter a valid age, such as 35.'],
+    'hx:preg:months': ['মাসের সংখ্যা লিখুন, ১ থেকে ১০।', 'Enter the number of months, 1 to 10.'],
+  };
+  const invalid = invalidMessages[payload.invalid_answer_id];
+  const invalidText = invalid ? (bn ? invalid[0] : invalid[1]) : '';
   resultEl.innerHTML = `<div class="card" id="followUpCard">
     <h3>${bn ? 'পরবর্তী প্রশ্ন' : 'Follow-up question'}</h3>
+    ${progress?.asked ? `<p class="hint" id="followUpProgress">${bn ? `প্রশ্ন ${bnDigits(progress.asked)} / সর্বোচ্চ ${bnDigits(progress.cap)}` : `Question ${progress.asked} of up to ${progress.cap}`}</p>` : ''}
     <div class="stack mt-4">${questions.map((q) => {
       const options = q.options || [];
       if (['number', 'duration', 'free_text'].includes(q.kind)) {
         return `<label class="field"><span class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</span>
           <input class="input follow-up-answer" data-question="${escapeHtml(q.id)}"
-            type="text" maxlength="200" ${q.kind === 'duration' ? `placeholder="${bn ? 'যেমন ২' : 'For example, 2'}" aria-describedby="durationHint"` : ''} /></label>
+            type="text" maxlength="200" ${q.kind === 'duration' ? `placeholder="${bn ? 'যেমন ২' : 'For example, 2'}" aria-describedby="durationHint"` : ''}${q.kind === 'number' ? ` inputmode="numeric" placeholder="${bn ? 'যেমন ৩৫' : 'For example, 35'}"` : ''} /></label>
           ${q.kind === 'duration' ? `<div class="row">
             <button type="button" class="btn btn-sm btn-secondary" data-duration="0 days">${bn ? 'আজ থেকে' : 'Since today'}</button>
             <button type="button" class="btn btn-sm btn-secondary" data-duration="1 day">${bn ? 'গতকাল থেকে' : 'Since yesterday'}</button>
@@ -729,8 +739,8 @@ function renderFollowUps(payload, requestError) {
       return `<fieldset class="field" style="border:0;padding:0"><legend class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</legend>
         <div class="symptom-chips">${choices.map((o) => `<label class="chip"><input type="radio" name="follow-${escapeHtml(q.id)}" data-question="${escapeHtml(q.id)}" value="${escapeHtml(o.value)}"> ${escapeHtml(bn ? o.label_bn : o.label_en)}</label>`).join('')}</div></fieldset>`;
     }).join('')}</div>
-    <p id="followUpError" class="error-text" role="alert" ${payload.invalid_answer_id === 'duration' ? '' : 'hidden'}>
-      ${payload.invalid_answer_id === 'duration' ? (bn ? 'দিনের সংখ্যা লিখুন, যেমন ২।' : 'Enter the number of days, such as 2.') : ''}
+    <p id="followUpError" class="error-text" role="alert" ${invalidText ? '' : 'hidden'}>
+      ${invalidText}
     </p>
     <button type="button" class="btn btn-block mt-4" id="continueFollowUp">${bn ? 'উত্তর দিয়ে এগিয়ে যান' : 'Submit answer'}</button>
     <button type="button" class="btn btn-secondary mt-2" id="editSymptoms">${bn ? 'উপসর্গ সংশোধন করে আবার শুরু করুন' : 'Edit symptoms and start again'}</button>

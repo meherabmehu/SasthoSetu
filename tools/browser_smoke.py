@@ -10,6 +10,35 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("QA_BASE_URL", "http://127.0.0.1:8765")
+NUMBER_ANSWERS = {"age": "30", "hx:preg:months": "4", "duration": "2"}
+
+
+def finish_interview(page, result="#result .severity-banner"):
+    """Answer the doctor-style history until the assessment appears.
+
+    Yes/no questions get "no", other choices "Not sure", typed questions a
+    plain value. Returns the question ids in the order they were asked.
+    """
+    asked = []
+    for _ in range(16):
+        page.locator(f"{result}, #followUpCard").first.wait_for()
+        if page.locator(result).count():
+            return asked
+        field = page.locator("#followUpCard [data-question]").first
+        key = field.get_attribute("data-question")
+        if key in asked:
+            page.wait_for_timeout(100)
+            continue
+        asked.append(key)
+        if field.get_attribute("type") == "radio":
+            values = page.locator(f'#followUpCard input[data-question="{key}"]').evaluate_all(
+                "inputs => inputs.map(input => input.value)")
+            choice = "no" if "no" in values else "unknown"
+            page.locator(f'#followUpCard input[data-question="{key}"][value="{choice}"]').check()
+        else:
+            field.fill(NUMBER_ANSWERS.get(key, "না"))
+        page.locator("#continueFollowUp").click()
+    raise AssertionError(f"interview did not finish: {asked}")
 
 
 def run():
@@ -123,23 +152,29 @@ def run():
         page.locator("#followUpError").wait_for()
         assert not page.locator("#result .severity-banner").count()
         page.locator('input[data-question="symptom:shortness_of_breath"][value="no"]').check()
-        # A routine note without a duration asks for one after the breathing check.
+        # After the breathing check the doctor-style history starts with age.
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as asked:
             page.locator("#continueFollowUp").click()
-        assert [q["id"] for q in asked.value.json()["questions"]] == ["duration"]
-        page.locator('input[data-question="duration"]').fill("2")
-        with page.expect_response(lambda response: urlparse(response.url).path.endswith("/triage/sessions")) as routine:
+        assert [q["id"] for q in asked.value.json()["questions"]] == ["age"]
+        progress = page.locator("#followUpProgress").inner_text()
+        assert "8" in progress or "৮" in progress, progress
+        assert page.locator('input[data-question="age"]').get_attribute("inputmode") == "numeric"
+        page.locator('input[data-question="age"]').fill("abc")
+        with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")):
             page.locator("#continueFollowUp").click()
+        page.locator("#followUpError").wait_for()
+        assert page.locator("#followUpError").inner_text().strip()
+        with page.expect_response(lambda response: urlparse(response.url).path.endswith("/triage/sessions")) as routine:
+            asked_ids = finish_interview(page)
         assert routine.value.ok
-        page.locator("#result .severity-banner").wait_for()
+        assert "duration" in asked_ids and len(asked_ids) <= 8
 
         page.locator("#symptoms").fill("chest pain, vomiting and diarrhea")
         page.locator("#submitBtn").click()
         for question in ("shortness_of_breath", "blood_vomiting", "bloody_stool"):
             page.locator(f'input[data-question="symptom:{question}"][value="no"]').check()
             page.locator("#continueFollowUp").click()
-        page.locator('[data-duration="unknown"]').click()
-        page.locator("#result .severity-banner").wait_for()
+        finish_interview(page)
 
         page.locator("#symptoms").fill("high fever and body ache")
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as interview:
@@ -198,8 +233,7 @@ def run():
         for question in ("shortness_of_breath", "blood_vomiting"):
             page.locator(f'input[data-question="symptom:{question}"][value="no"]').check()
             page.locator("#continueFollowUp").click()
-        page.locator('[data-duration="1 day"]').click()
-        page.locator("#result .severity-banner").wait_for()
+        finish_interview(page)
         page.locator("#imageResult .card h3").wait_for()
         assert uploads[-1] == "xray-check"
 
