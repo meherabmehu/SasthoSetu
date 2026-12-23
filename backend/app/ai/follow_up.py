@@ -654,3 +654,66 @@ def next_questions(
         "disclaimer_en": "These questions improve urgency and differential support; they do not confirm a diagnosis.",
         "disclaimer_bn": "এই প্রশ্নগুলো জরুরি মাত্রা ও সম্ভাব্য কারণ বুঝতে সাহায্য করে; নিশ্চিত রোগ নির্ণয় করে না।",
     }
+
+
+# The basics a doctor takes before the complaint itself. Pregnancy waits for
+# the sex answer, so it opens the complaint page instead of adding a page.
+_BASIC_IDS = {"age", "duration", "sex"}
+_MAX_PAGES = 12
+
+
+def _stage(question: dict) -> str:
+    if question["priority"] >= SAFETY_PRIORITY:
+        return "danger"
+    return "basics" if question["id"] in _BASIC_IDS else "complaint"
+
+
+def _run_ahead(note: str, answers: dict, kwargs: dict) -> list[list[dict]]:
+    """The pages left, found by answering "unknown" to each question in turn.
+
+    The one-at-a-time engine still decides every question and its order; a
+    page is the run of its questions that share a stage. Real answers are
+    applied when the page comes back, so a question they open (a "yes" to
+    fever, pressure-like chest pain) arrives on a later page.
+    """
+    simulated, pages = dict(answers), []
+    for _ in range(_MAX_PAGES * MAX_HISTORY_QUESTIONS):
+        question = next((q for q in next_questions(note, answers=simulated, **kwargs)["questions"]
+                         if q["id"] not in simulated), None)
+        if question is None:
+            break
+        if pages and _stage(pages[-1][0]) == _stage(question):
+            pages[-1].append(question)
+        else:
+            pages.append([question])
+        simulated[question["id"]] = "unknown"
+    return pages
+
+
+def next_question_page(note: str, *, answers: dict[str, Any] | None = None, **kwargs) -> dict:
+    """``next_questions`` for the web interview: a page of questions at once."""
+    answers = dict(answers or {})
+    kwargs.pop("limit", None)
+    result = next_questions(note, answers=answers, **kwargs)
+    if not result["questions"]:
+        result["progress"] = {**result["progress"], "grouped": True, "pages_left": 0}
+        return result
+    # An answer the engine refused (an unreadable age) is asked again.
+    pending = {key: value for key, value in answers.items() if key != result["invalid_answer_id"]}
+    pages = _run_ahead(note, pending, kwargs)
+    page = pages[0] if pages else result["questions"]
+    result["questions"] = page
+    result["data_basis"] = sorted(set(result["data_basis"]) | {
+        {"history_template": "doctor-style history template",
+         "condition_knowledge_base": "SasthoSetu condition knowledge base",
+         "curated_interview": "curated interview"}[q["question_basis"]] for q in page
+    })
+    result["progress"] = {
+        **result["progress"],
+        "asked": result["progress"]["asked"] - (1 if result["progress"]["counts"] else 0)
+        + sum(1 for q in page if q["priority"] < SAFETY_PRIORITY and _counts_toward_cap(q["id"], "")),
+        "counts": any(q["priority"] < SAFETY_PRIORITY for q in page),
+        "grouped": True,
+        "pages_left": max(1, len(pages)),
+    }
+    return result
