@@ -3,6 +3,29 @@ import unittest
 from app.ai.follow_up import next_questions
 
 
+def _answer(question):
+    if question["kind"] == "number":
+        return "30"
+    if question["kind"] == "duration":
+        return "2 days"
+    values = [option["value"] for option in question["options"]]
+    return "no" if "no" in values else (values[0] if values else "none")
+
+
+def _finish(note, answers=None, **options):
+    """Answer every remaining question and return (asked ids, final result)."""
+    answers = dict(answers or {})
+    asked = []
+    for _ in range(24):
+        result = next_questions(note, answers=answers, **options)
+        if not result["questions"]:
+            return asked, result
+        question = result["questions"][0]
+        asked.append(question["id"])
+        answers[question["id"]] = _answer(question)
+    raise AssertionError(f"interview did not finish: {asked}")
+
+
 def test_fever_with_body_ache_prioritizes_warning_signs():
     result = next_questions("৩ দিন ধরে জ্বর ও শরীর ব্যথা", limit=8)
     ids = {item["id"] for item in result["questions"]}
@@ -15,7 +38,8 @@ def test_questions_change_after_answer_and_include_safety_gate():
     ids = {item["id"] for item in first["questions"]}
     assert ids == {"symptom:shortness_of_breath"}
     answered = next_questions("fever and chest pain", answers={"symptom:shortness_of_breath": "no"})
-    assert [item["id"] for item in answered["questions"]] == ["duration"]
+    # Once the danger check is answered, the doctor-style history starts.
+    assert [item["id"] for item in answered["questions"]] == ["age"]
 
 
 def test_image_observations_use_same_question_engine():
@@ -46,13 +70,10 @@ def test_image_type_selects_questions_without_inventing_symptoms():
 
 def test_image_interview_keeps_questions_for_other_reported_symptoms():
     image = {"modality": "image", "image_kind": "skin"}
-    result = next_questions("burning urination", **image)
-    assert [item["id"] for item in result["questions"]] == ["skin_change"]
-
-    result = next_questions("burning urination", answers={"skin_change": "two days"}, **image)
-    symptom_interview = next_questions("burning urination")
-    assert symptom_interview["questions"]
-    assert result["questions"] == symptom_interview["questions"]
+    asked, _ = _finish("burning urination", **image)
+    assert "skin_change" in asked
+    # The upload adds its own question; it does not replace the urinary history.
+    assert "symptom:frequent_urination" in asked and "hx:urine:flank" in asked
 
 
 def test_temperature_and_dengue_warning_bypass_interview():
@@ -66,11 +87,11 @@ def test_temperature_and_dengue_warning_bypass_interview():
 
 
 def test_knowledge_base_questions_are_data_driven():
-    result = next_questions("burning urination", limit=8)
-    assert any(q["id"].startswith("symptom:") for q in result["questions"])
+    asked, _ = _finish("burning urination")
+    assert "symptom:frequent_urination" in asked
     answered = {"symptom:frequent_urination": "no"}
-    result = next_questions("burning urination", answers=answered, limit=8)
-    assert "symptom:frequent_urination" not in {q["id"] for q in result["questions"]}
+    asked, _ = _finish("burning urination", answers=answered)
+    assert "symptom:frequent_urination" not in asked
 
 
 def test_every_question_says_which_tier_it_came_from():
@@ -79,6 +100,7 @@ def test_every_question_says_which_tier_it_came_from():
     result = next_questions("burning urination", limit=8)
     for question in result["questions"]:
         assert question["question_basis"] in {
+            "history_template",
             "curated_interview",
             "condition_knowledge_base",
             "generated_corpus",
@@ -88,14 +110,21 @@ def test_every_question_says_which_tier_it_came_from():
 def test_the_data_basis_lists_only_the_sources_that_contributed():
     """A blank entry would read as a missing basis rather than an unused
     one, and every question must have a basis to point at."""
-    result = next_questions("burning urination", limit=8)
-    assert all(basis for basis in result["data_basis"])
-    bases = {question["question_basis"] for question in result["questions"]}
-    assert "SasthoSetu condition knowledge base" in result["data_basis"]
-    if "generated_corpus" in bases:
-        assert "generated multilingual question corpus" in result["data_basis"]
-    else:
+    labels = {
+        "history_template": "doctor-style history template",
+        "condition_knowledge_base": "SasthoSetu condition knowledge base",
+        "curated_interview": "curated interview",
+    }
+    answers = {}
+    for _ in range(12):
+        result = next_questions("burning urination", answers=answers)
+        if not result["questions"]:
+            break
+        assert all(basis for basis in result["data_basis"])
+        question = result["questions"][0]
+        assert labels[question["question_basis"]] in result["data_basis"]
         assert "generated multilingual question corpus" not in result["data_basis"]
+        answers[question["id"]] = _answer(question)
 
 
 def test_simple_fever_and_cough_check_breathing_then_missing_duration_across_modalities():
@@ -106,19 +135,18 @@ def test_simple_fever_and_cough_check_breathing_then_missing_duration_across_mod
         for answer in ("no", "unknown"):
             answers = {"symptom:shortness_of_breath": answer}
             result = next_questions(note, modality=modality, answers=answers)
+            assert [q["id"] for q in result["questions"]] == ["age"]
             if modality != "form":
-                assert [q["id"] for q in result["questions"]] == ["duration"]
                 invalid = next_questions(note, modality=modality, answers={**answers, "duration": "later"})
                 assert invalid["invalid_answer_id"] == "duration"
-            assert next_questions(note, modality=modality, answers={**answers, "duration": "2 days"})[
-                "complete_enough_for_triage"
-            ]
+            asked, final = _finish(note, answers={**answers, "duration": "2 days"}, modality=modality)
+            assert final["complete_enough_for_triage"]
+            assert "duration" not in asked and "symptom:shortness_of_breath" not in asked
 
 
 def test_already_reported_breathing_information_is_not_asked_again():
-    assert [item["id"] for item in next_questions("fever and cough, no shortness of breath")["questions"]] == [
-        "duration"
-    ]
+    asked, _ = _finish("fever and cough, no shortness of breath")
+    assert "symptom:shortness_of_breath" not in asked
     result = next_questions("fever and cough, shortness of breath")
     assert not result["questions"]
     assert result["safety_flags"]
@@ -130,12 +158,12 @@ def test_common_duration_answers_finish_the_interview():
     for answer, days in (("আজ থেকে", 0), ("কাল থেকে", 1), ("গতকাল থেকে", 1),
                          ("kal theke", 1), ("৩ ঘন্টা", 0), ("48 hours", 2)):
         assert extract(answer).duration_days == days
-        result = next_questions("জ্বর ও কাশি", answers={
-            "symptom:shortness_of_breath": "no", "duration": answer,
-        })
-        assert result["complete_enough_for_triage"]
+        answers = {"symptom:shortness_of_breath": "no", "duration": answer}
+        result = next_questions("জ্বর ও কাশি", answers=answers)
         assert result["invalid_answer_id"] is None
-        assert not result["questions"]
+        asked, final = _finish("জ্বর ও কাশি", answers=answers)
+        assert "duration" not in asked
+        assert final["complete_enough_for_triage"]
 
 
 def test_bare_number_answers_count_as_days_in_duration_fields():
@@ -147,11 +175,10 @@ def test_bare_number_answers_count_as_days_in_duration_fields():
             entities = extract("rash")
             apply_interview_answers(entities, {question: answer})
             assert entities.duration_days == 2
-        result = next_questions("জ্বর ও কাশি", answers={
-            "symptom:shortness_of_breath": "no", "duration": answer,
-        })
-        assert result["complete_enough_for_triage"]
-        assert result["invalid_answer_id"] is None
+        answers = {"symptom:shortness_of_breath": "no", "duration": answer}
+        assert next_questions("জ্বর ও কাশি", answers=answers)["invalid_answer_id"] is None
+        asked, final = _finish("জ্বর ও কাশি", answers=answers)
+        assert "duration" not in asked and final["complete_enough_for_triage"]
 
 
 def test_cough_without_fever_checks_for_breathlessness_first():
@@ -159,7 +186,7 @@ def test_cough_without_fever_checks_for_breathlessness_first():
         "symptom:shortness_of_breath"
     ]
     result = next_questions("কাশি", answers={"symptom:shortness_of_breath": "no"})
-    assert [question["id"] for question in result["questions"]] == ["duration"]
+    assert [question["id"] for question in result["questions"]] == ["age"]
 
 
 def test_pain_follow_up_uses_location_and_escalates_confirmed_sudden_severe_onset():
@@ -209,9 +236,8 @@ def test_confirmed_age_specific_concern_requires_clinical_review():
 def test_later_relevant_information_can_trigger_one_more_question():
     result = next_questions("fever", answers={"duration": "3 days"})
     assert [q["id"] for q in result["questions"]] == ["dengue_warning_abdomen"]
-    assert not next_questions(
-        "fever", answers={"duration": "3 days", "dengue_warning_abdomen": "unknown"}
-    )["questions"]
+    asked, final = _finish("fever", answers={"duration": "3 days", "dengue_warning_abdomen": "unknown"})
+    assert "dengue_warning_abdomen" not in asked and final["complete_enough_for_triage"]
 
 
 def test_independent_warning_checks_are_not_cut_off_after_two_answers():
@@ -221,8 +247,9 @@ def test_independent_warning_checks_are_not_cut_off_after_two_answers():
         result = next_questions(note, answers=answers)
         assert [q["id"] for q in result["questions"]] == [expected]
         answers[expected] = "no"
-    assert [q["id"] for q in next_questions(note, answers=answers)["questions"]] == ["duration"]
-    assert next_questions(note, answers={**answers, "duration": "unknown"})["complete_enough_for_triage"]
+    asked, final = _finish(note, answers=answers)
+    assert asked[0] == "age"
+    assert final["complete_enough_for_triage"]
 
 
 def test_fever_warning_answer_prevents_repeating_the_bleeding_checks():
@@ -241,26 +268,28 @@ def test_emergency_answer_ends_the_interview_even_with_more_checks_available():
 
 
 def test_the_corpus_is_not_used_to_repeat_already_reported_symptoms():
-    result = next_questions("itching all over the body", answers={"skin_change": "2 days"})
-    assert not result["questions"]
+    asked, _ = _finish("itching all over the body", answers={"skin_change": "2 days"})
+    assert not {"symptom:itching", "symptom:rash", "symptom:skin_rash", "skin_change"} & set(asked)
 
 
 def test_other_common_presentations_do_not_share_the_fever_interview():
     for note, expected in (
         ("diarrhea", "symptom:bloody_stool"),
         ("vomiting", "symptom:blood_vomiting"),
-        ("itching", "skin_change"),
-        ("back pain", "symptom:joint_pain"),
+        ("itching", "hx:skin:spreading"),
+        ("back pain", "hx:msk:injury"),
     ):
-        result = next_questions(note, limit=8)
-        assert [q["id"] for q in result["questions"]] == [expected]
-        follow_up = next_questions(note, answers={expected: "unknown"})["questions"]
-        assert [q["id"] for q in follow_up] == ["duration"]
+        asked, _ = _finish(note)
+        assert expected in asked, (note, asked)
+        assert "dengue_warning_abdomen" not in asked
+        assert "symptom:joint_pain" not in asked
 
 
 def test_known_patterns_can_finish_with_no_question():
-    assert not next_questions("anxiety and insomnia for 2 days")["questions"]
-    assert not next_questions("diarrhea for 2 days, no blood in stool")["questions"]
+    for note in ("anxiety and insomnia for 2 days", "diarrhea for 2 days, no blood in stool"):
+        asked, final = _finish(note, age_years=30)
+        assert final["status"] == "ready" and final["complete_enough_for_triage"]
+        assert "duration" not in asked and "symptom:bloody_stool" not in asked
 
 
 def test_unrecognized_text_has_one_clarification_then_a_clear_outcome():
@@ -305,7 +334,7 @@ def test_interview_invariants_for_every_condition_in_the_knowledge_base():
         symptoms = [key for key in condition["supporting"] if key in SYMPTOMS]
         for observed in (symptoms[:1], symptoms):
             answers = {}
-            for _ in range(12):
+            for _ in range(24):
                 result = next_questions("", observed_symptoms=observed, answers=answers, limit=8)
                 questions = result["questions"]
                 assert len(questions) <= 1, name

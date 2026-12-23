@@ -260,11 +260,21 @@ class ChwBatchTests(RuralTestCase):
         pending = body["pending_follow_up"][0]
         self.assertEqual("question", pending["client_reference"])
         visit["answers"] = {pending["question"]["id"]: "no"}
-        response = self.client.post(endpoint, json={"assessments": [visit]}, headers=headers)
-        duration = response.json()["pending_follow_up"][0]["question"]
-        self.assertEqual("duration", duration["id"])
-        visit["answers"]["duration"] = "২ দিন"
-        response = self.client.post(endpoint, json={"assessments": [visit]}, headers=headers)
+        asked = []
+        for _ in range(12):
+            response = self.client.post(endpoint, json={"assessments": [visit]}, headers=headers)
+            if not response.json()["pending_follow_up"]:
+                break
+            question = response.json()["pending_follow_up"][0]["question"]
+            asked.append(question["id"])
+            values = [option["value"] for option in question["options"]]
+            visit["answers"][question["id"]] = (
+                "২ দিন" if question["kind"] == "duration" else "30" if question["kind"] == "number"
+                else "no" if "no" in values else values[0] if values else "না"
+            )
+        # The worker is taken through the same doctor-style history, one
+        # question per sync, and the visit is accepted once it is complete.
+        self.assertIn("duration", asked)
         self.assertEqual(1, response.json()["accepted"])
         self.assertEqual([], response.json()["pending_follow_up"])
 

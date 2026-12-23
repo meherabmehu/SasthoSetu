@@ -41,7 +41,13 @@ def _yes_no(key: str, en: str, bn: str) -> Question:
     return Question(key, en, bn, options=YES_NO)
 
 
+_NOT_SURE = ("unknown", "Not sure", "নিশ্চিত নই")
+
+
 def _choice(key: str, en: str, bn: str, *rows: tuple[str, str, str]) -> Question:
+    # Every choice can be skipped, as a patient can at a real consultation.
+    if not any(row[0] == "unknown" for row in rows):
+        rows = (*rows, _NOT_SURE)
     return Question(key, en, bn, options=_options(*rows))
 
 
@@ -49,7 +55,7 @@ CORE: dict[str, Question] = {
     "age": Question("age", "How old is the patient (in years)?", "রোগীর বয়স কত (বছর)?", "number", priority=111),
     "sex": _choice(
         "sex", "Is the patient female or male?", "রোগী নারী না পুরুষ?",
-        ("female", "Female", "নারী"), ("male", "Male", "পুরুষ"), ("other", "Prefer not to say", "বলতে চাই না"),
+        ("female", "Female", "নারী"), ("male", "Male", "পুরুষ"), ("unknown", "Prefer not to say", "বলতে চাই না"),
     ),
     "pregnant": _yes_no(
         "pregnant", "Could you be pregnant, or has your period been missed?",
@@ -320,3 +326,35 @@ def history_candidates(
         offer(REGISTRY["chronic_conditions"])
         offer(REGISTRY["medicines"])
     return asked
+
+
+_BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+_MONTH_WORDS = re.compile(r"মাস|mash|mas\b|month")
+
+
+def parse_age(answer: str) -> int | None:
+    """Read an age answer such as "35", "৩৫", "35 bochor" or "6 mash" (an infant)."""
+    text = (answer or "").translate(_BANGLA_DIGITS).lower()
+    match = re.search(r"\d{1,3}", text)
+    if not match:
+        return None
+    value = int(match.group())
+    if _MONTH_WORDS.search(text):
+        value //= 12
+    return value if 0 <= value <= 120 else None
+
+
+def interview_age(age_years: int | None, extracted, answers: dict[str, str]) -> int | None:
+    """Form age first, then an age in the note, then the interview answer."""
+    if age_years is not None:
+        return age_years
+    if extracted.age is not None:
+        return extracted.age
+    return parse_age(answers.get("age", ""))
+
+
+def is_safety_question(key: str) -> bool:
+    question = REGISTRY.get(key)
+    if question is not None:
+        return question.priority >= SAFETY_PRIORITY
+    return key.startswith("symptom:") and bool(check_red_flags([key.removeprefix("symptom:")]))

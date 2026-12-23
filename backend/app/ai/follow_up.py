@@ -21,6 +21,10 @@ from .dialogue import dialogue_input, scores
 from .differential import differential
 from .emergency_events import detect_emergency_events
 from .extraction import ExtractionResult, extract, normalize
+from .history_taking import (
+    MAX_HISTORY_QUESTIONS, REGISTRY, SAFETY_PRIORITY, active_templates, history_candidates,
+    interview_age, is_safety_question, parse_age, pregnancy_known,
+)
 from .lexicon import SYMPTOMS
 from .questions import YES_NO, Question
 from .safety import check_red_flags
@@ -70,6 +74,8 @@ def apply_interview_answers(
                     result.symptoms.remove(symptom)
                 if symptom not in result.negated_symptoms:
                     result.negated_symptoms.append(symptom)
+    if result.age is None and answers.get("age"):
+        result.age = parse_age(answers["age"])
     if result.duration_days is None:
         for key in ("duration", "cough_duration", "skin_change"):
             note = answers.get(key, "")
@@ -122,7 +128,7 @@ QUESTIONS: tuple[Question, ...] = (
         "আপনার প্রধান উপসর্গটি কী?",
         "free_text", priority=100,
     ),
-    Question("duration", "How long have these symptoms been present?", "কতদিন ধরে এই উপসর্গগুলো আছে?", "duration", priority=100),
+    Question("duration", "How long have these symptoms been present?", "কতদিন ধরে এই উপসর্গগুলো আছে?", "duration", priority=110),
     Question("dengue_warning_abdomen", "Do you have severe or persistent abdominal pain, repeated vomiting, bleeding from nose/gums, blood in vomit/stool, or unusual sleepiness/restlessness?", "তীব্র বা একটানা পেটব্যথা, বারবার বমি, নাক/মাড়ি দিয়ে রক্ত, বমি/পায়খানায় রক্ত, অস্বাভাবিক ঝিমুনি বা অস্থিরতা আছে কি?", "single_choice", YES_NO, 120, ("fever", "high_fever", "abdominal_pain", "vomiting"), ("dengue",)),
     Question("skin_change", "When did the skin change start?", "ত্বকের পরিবর্তন কবে থেকে?", "duration", priority=108),
     Question("vision_change", "What change have you noticed in your vision, if any?", "দৃষ্টিতে কোনো পরিবর্তন খেয়াল করেছেন কি? হলে কী পরিবর্তন?", "free_text", priority=123),
@@ -333,8 +339,10 @@ def _knowledge_question(
                     if learned.get(question.id, 0) >= 0.35]
         if approved:
             ranked = max(approved, key=lambda item: item[0])[1]
-            return replace(ranked, learned_ranked=True)
-        return baseline
+            baseline = replace(ranked, learned_ranked=True)
+        # A clue that would complete a red-flag combination is a safety
+        # question, so the history cap can never cut it off.
+        return replace(baseline, priority=SAFETY_PRIORITY) if best_gain >= 4 else baseline
     if not safety_only and duration is None and not _already_answered(answers.get("duration")) and any(
         CONDITIONS[item["condition"]].get("duration_days_min") is not None for item in close
     ):
@@ -366,15 +374,16 @@ def _presentation_questions(extracted: ExtractionResult, image_kind: str | None)
         # Keep the duration check after the breathing check. A note with
         # duration already supplied does not need another turn.
         questions.append(_BANK["duration"])
-        if image_kind is None:
-            return questions
 
     questions.extend(question for trigger, question in _GUT_CHECKS.items() if trigger in symptoms)
     if symptoms & {"skin_rash", "rash", "itching"}:
         questions.append(_BANK["skin_change"])
     if image_kind:
+        # The upload's own question belongs to the photo screening: it comes
+        # first and does not use one of the history turns.
         for key in sorted(IMAGE_QUESTIONS[image_kind]):
-            questions.append(_BREATHING if key == _BREATHING.id else _BANK[key])
+            question = _BREATHING if key == _BREATHING.id else _BANK[key]
+            questions.append(replace(question, priority=max(question.priority, SAFETY_PRIORITY)))
     return questions
 
 
@@ -402,6 +411,38 @@ def _confirmed_new_information(
     return False
 
 
+_CURATED = {question.id: question for question in (
+    *QUESTIONS, _BREATHING, _HEADACHE_ONSET, _ABDOMINAL_ONSET, _ABDOMINAL_PROGRESSION, *_GUT_CHECKS.values(),
+    _CHILD_FEVER_INTAKE, _CHILD_GUT_INTAKE, _DIARRHEA_HYDRATION, _OLDER_RESPIRATORY_CONTEXT,
+)}
+
+
+def _counts_toward_cap(key: str, value: str) -> bool:
+    """Whether an answer used one of the eight non-safety history turns.
+
+    Safety questions never count. A symptom pre-confirmed as "yes" from the
+    wording review was not an interview turn, so a "yes" to a symptom that
+    no history template asks is not counted either.
+    """
+    if key == "clarify_symptom":
+        return False
+    if key in _CURATED:
+        return _CURATED[key].priority < SAFETY_PRIORITY
+    if key in REGISTRY:
+        return not is_safety_question(key)
+    if key.startswith("symptom:"):
+        return not is_safety_question(key) and value != "yes"
+    return False
+
+
+def _question_basis(question: Question, history_ids: set[str]) -> str:
+    if question.id in history_ids:
+        return "history_template"
+    if question.id.startswith("symptom:") and question not in _CURATED_SYMPTOM_QUESTIONS:
+        return "condition_knowledge_base"
+    return "curated_interview"
+
+
 def next_questions(
     note: str,
     *,
@@ -425,10 +466,21 @@ def next_questions(
             "yes", "no", "unknown",
         }:
             del answers[key]
-    invalid_duration = False
+    for key in tuple(answers):
+        question = REGISTRY.get(key)
+        if question and question.options and answers[key] not in {option["value"] for option in question.options}:
+            del answers[key]
+    invalid_answer_id = None
     if "duration" in answers and answers["duration"] != "unknown" and _duration_answer_days(answers["duration"]) is None:
         del answers["duration"]
-        invalid_duration = True
+        invalid_answer_id = "duration"
+    if "age" in answers and answers["age"] != "unknown" and parse_age(answers["age"]) is None:
+        del answers["age"]
+        invalid_answer_id = invalid_answer_id or "age"
+    months = answers.get("hx:preg:months")
+    if months and months != "unknown" and (parse_age(months) is None or parse_age(months) > 10):
+        del answers["hx:preg:months"]
+        invalid_answer_id = invalid_answer_id or "hx:preg:months"
     original = extract(note or "")
     extracted = replace(
         original, symptoms=list(original.symptoms), negated_symptoms=list(original.negated_symptoms),
@@ -441,13 +493,15 @@ def next_questions(
             symptoms.add(item)
 
     extracted.symptoms = sorted(symptoms)
-    flags = interview_safety_flags(extracted, answers, age_years, temperature_c)
+    age = interview_age(age_years, extracted, answers)
+    flags = interview_safety_flags(extracted, answers, age, temperature_c)
     image_context = image_kind if modality == "image" and image_kind in IMAGE_QUESTIONS else None
     known = _known_symptoms(extracted)
     can_ask = not flags
     bank = _presentation_questions(extracted, image_context) if can_ask else []
+    history_ids: set[str] = set()
+    presentation_bank = bank
     if can_ask:
-        age = age_years if age_years is not None else extracted.age
         age_question = age_context_question(symptoms, age)
         if age_question:
             bank.append(age_question)
@@ -455,6 +509,17 @@ def next_questions(
             symptoms & _FEVER or (extracted.duration_days or 0) >= 3
         ):
             bank.append(_DIARRHEA_HYDRATION)
+        presentation_bank = list(bank)
+        if symptoms:
+            # The doctor-style history: basics, the complaint's own
+            # questions, severity and course, then relevant background.
+            history = history_candidates(
+                symptoms, known, answers, age, answers.get("sex"),
+                pregnancy_known(symptoms, note or "") or "pregnant" in answers,
+            )
+            history_ids = {question.id for question in history}
+            bank.extend(history)
+            bank.append(_BANK["duration"])
     insufficient = not symptoms and not flags
     if can_ask and insufficient and not image_context:
         bank = [_BANK["clarify_symptom"]]
@@ -467,14 +532,28 @@ def next_questions(
         and q.id not in covered
         and (not q.id.startswith("symptom:") or q.id.removeprefix("symptom:") not in known)
         and (q.id not in {"duration", "skin_change"} or extracted.duration_days is None)
+        and (q.id != "age" or age is None)
     ]
+    unique: dict[str, Question] = {}
+    for question in candidates:
+        if question.id not in unique or question.priority > unique[question.id].priority:
+            unique[question.id] = question
+    candidates = list(unique.values())
+    answered = sum(1 for key, value in answers.items() if _counts_toward_cap(key, value))
+    capped = answered >= MAX_HISTORY_QUESTIONS
+    if capped:
+        candidates = [q for q in candidates if q.priority >= SAFETY_PRIORITY]
     # Once the targeted checks cover a presentation, stop. Otherwise, the
     # differential may ask another question when new information justifies it.
     if can_ask and not insufficient and not candidates and not symptoms <= _COMMON_COLD:
-        informative = _confirmed_new_information(original, extracted, answers)
+        # History answers (age, severity, course...) are not new clinical
+        # clues, so only the discriminator answers decide whether the
+        # knowledge base may ask again.
+        clue_answers = {key: value for key, value in answers.items() if key not in REGISTRY and key != "duration"}
+        informative = _confirmed_new_information(original, extracted, clue_answers)
         # Image questions cover the selected screening. They do not replace
         # the interview for other symptoms described alongside the upload.
-        symptom_bank = _presentation_questions(extracted, None) if image_context else bank
+        symptom_bank = _presentation_questions(extracted, None) if image_context else presentation_bank
         if image_context and original.symptoms and answers:
             image_only = IMAGE_QUESTIONS[image_context] - {q.id for q in symptom_bank}
             informative |= next(reversed(answers)) in image_only
@@ -483,11 +562,13 @@ def next_questions(
             age_years if age_years is not None else extracted.age, extracted.duration_days, answers,
         ) if use_learned else ""
         question = _knowledge_question(
-            extracted, answers, safety_only=bool(symptom_bank) or not informative, rank_example=example, now=now,
+            extracted, answers, rank_example=example, now=now,
+            safety_only=bool(symptom_bank) or not informative or capped or bool(active_templates(symptoms)),
         )
-        if question:
+        if question and (not capped or question.priority >= SAFETY_PRIORITY):
             candidates.append(question)
-    if can_ask and not insufficient and not candidates and extracted.duration_days is None and "duration" not in answers:
+    if (can_ask and not insufficient and not candidates and not capped
+            and extracted.duration_days is None and "duration" not in answers):
         candidates.append(_BANK["duration"])
     candidates.sort(key=lambda q: (-q.priority, q.id))
     # Preserve the old API parameter while enforcing one question per response.
@@ -497,11 +578,16 @@ def next_questions(
         "symptoms_detected": sorted(symptoms),
         "safety_flags": [flag["flag"] for flag in flags],
         "modality": modality,
-        "invalid_answer_id": "duration" if invalid_duration else None,
+        "invalid_answer_id": invalid_answer_id,
+        "progress": {
+            "asked": answered + (1 if selected and _counts_toward_cap(selected[0].id, "") else 0),
+            "cap": MAX_HISTORY_QUESTIONS,
+        },
         "data_driven": True,
         "data_basis": [
-            "SasthoSetu condition knowledge base" if q.id.startswith("symptom:") and q not in _CURATED_SYMPTOM_QUESTIONS
-            else "curated interview"
+            {"history_template": "doctor-style history template",
+             "condition_knowledge_base": "SasthoSetu condition knowledge base",
+             "curated_interview": "curated interview"}[_question_basis(q, history_ids)]
             for q in selected
         ] + (["synthetic dialogue question ranker"] if any(q.learned_ranked for q in selected) else []),
         "questions": [
@@ -513,10 +599,7 @@ def next_questions(
                 "options": list(q.options),
                 "priority": q.priority,
                 "disease_tags": list(q.disease_tags),
-                "question_basis": (
-                    "condition_knowledge_base" if q.id.startswith("symptom:") and q not in _CURATED_SYMPTOM_QUESTIONS
-                    else "curated_interview"
-                ),
+                "question_basis": _question_basis(q, history_ids),
             }
             for q in selected
         ],

@@ -91,6 +91,134 @@ class TemplateSelectionTests(unittest.TestCase):
         self.assertGreaterEqual(REGISTRY["symptom:one_sided_numbness"].priority, SAFETY_PRIORITY)
         self.assertLess(REGISTRY["hx:dizzy:type"].priority, SAFETY_PRIORITY)
 
+    def test_not_sure_is_accepted_for_every_choice_question(self):
+        from app.ai.follow_up import next_questions
+        from app.ai.history_taking import REGISTRY
+
+        for key, question in REGISTRY.items():
+            if question.options:
+                self.assertIn("unknown", {o["value"] for o in question.options}, key)
+        result = next_questions("pet betha", age_years=30, answers={"sex": "unknown"})
+        self.assertNotIn("sex", [q["id"] for q in result["questions"]])
+
+
+def _default_answer(question):
+    if question["kind"] == "number":
+        return "4" if question["id"] == "hx:preg:months" else "30"
+    if question["kind"] == "duration":
+        return "3 days"
+    values = [option["value"] for option in question["options"]]
+    if "no" in values:
+        return "no"
+    return values[0] if values else "none"
+
+
+def _journey(note, *, age_years=None, answers=None, observed=None, max_turns=24):
+    from app.ai.follow_up import next_questions
+
+    answers = dict(answers or {})
+    asked = []
+    result = None
+    for _ in range(max_turns):
+        result = next_questions(note, answers=answers, age_years=age_years, observed_symptoms=observed)
+        if not result["questions"]:
+            return asked, result, answers
+        question = result["questions"][0]
+        asked.append(question)
+        answers[question["id"]] = _default_answer(question)
+    raise AssertionError(f"interview did not finish for {note!r}: {[q['id'] for q in asked]}")
+
+
+def _non_safety(asked):
+    from app.ai.history_taking import SAFETY_PRIORITY
+
+    return [q for q in asked if q["priority"] < SAFETY_PRIORITY]
+
+
+class InterviewFlowTests(unittest.TestCase):
+    def test_full_interview_is_capped_at_eight(self):
+        from app.ai.history_taking import TEMPLATES
+        from app.ai.lexicon import SYMPTOMS
+        from app.ai.safety import check_red_flags
+
+        for template in TEMPLATES.values():
+            trigger = next((s for s in sorted(template.triggers) if not check_red_flags([s])), None)
+            if trigger is None:
+                continue
+            note = SYMPTOMS[trigger]["en"][0]
+            asked, result, _ = _journey(note)
+            if result["status"] == "emergency":
+                continue
+            count = len(_non_safety(asked))
+            self.assertLessEqual(count, 8, (note, [q["id"] for q in asked]))
+            self.assertGreaterEqual(count, 5, (note, [q["id"] for q in asked]))
+
+    def test_safety_questions_come_first(self):
+        from app.ai.history_taking import SAFETY_PRIORITY
+
+        asked, _, _ = _journey("jor ar matha betha")
+        self.assertGreaterEqual(asked[0]["priority"], SAFETY_PRIORITY)
+        self.assertIn(asked[0]["id"], {"dengue_warning_abdomen", "headache_rapid_onset"})
+
+    def test_age_answer_parsing(self):
+        from app.ai.follow_up import next_questions
+        from app.ai.history_taking import parse_age
+
+        self.assertEqual(35, parse_age("৩৫"))
+        self.assertEqual(35, parse_age("35 bochor"))
+        self.assertIsNone(parse_age("abc"))
+        self.assertIsNone(parse_age("200"))
+        self.assertEqual("age", next_questions("pet betha", answers={"age": "abc"})["invalid_answer_id"])
+        months = next_questions("masik bondho", answers={"age": "25", "hx:preg:months": "30"})
+        self.assertEqual("hx:preg:months", months["invalid_answer_id"])
+
+    def test_pregnancy_in_note_is_not_asked(self):
+        asked, _, _ = _journey("আমি গর্ভবতী, পেটে ব্যথা", answers={"sex": "female", "age": "25"})
+        self.assertNotIn("pregnant", [q["id"] for q in asked])
+
+    def test_form_age_wins_and_skips_age_question(self):
+        from app.ai.extraction import extract
+        from app.ai.history_taking import interview_age
+
+        self.assertEqual(40, interview_age(40, extract("pet betha"), {"age": "20"}))
+        asked, _, _ = _journey("pet betha", age_years=40)
+        self.assertNotIn("age", [q["id"] for q in asked])
+
+    def test_safety_survives_the_cap(self):
+        from app.ai.follow_up import next_questions
+
+        asked, _, answers = _journey("matha betha")
+        self.assertEqual(8, len(_non_safety(asked)))
+        answers["symptom:vomiting"] = "yes"
+        follow = next_questions("matha betha", answers=answers)
+        self.assertEqual(["symptom:blood_vomiting"], [q["id"] for q in follow["questions"]])
+
+    def test_back_pain_never_asks_knee_pain(self):
+        asked, _, _ = _journey("komor betha")
+        self.assertNotIn("symptom:joint_pain", [q["id"] for q in asked])
+        self.assertIn("hx:msk:injury", [q["id"] for q in asked])
+
+    def test_progress_counts_questions(self):
+        from app.ai.follow_up import next_questions
+
+        first = next_questions("komor betha")
+        self.assertEqual({"asked": 1, "cap": 8}, first["progress"])
+        key = first["questions"][0]["id"]
+        second = next_questions("komor betha", answers={key: _default_answer(first["questions"][0])})
+        self.assertEqual(2, second["progress"]["asked"])
+
+    def test_age_is_asked_early_and_used(self):
+        asked, _, _ = _journey("pet betha")
+        ids = [q["id"] for q in asked]
+        self.assertIn("age", ids[:3])
+
+    def test_knowledge_base_still_asks_for_complaints_without_a_template(self):
+        bases = set()
+        for note in ("jaundice", "palpitations", "toothache", "heartburn"):
+            asked, _, _ = _journey(note, age_years=30)
+            bases |= {q["question_basis"] for q in asked}
+        self.assertIn("condition_knowledge_base", bases)
+
 
 if __name__ == "__main__":
     unittest.main()
