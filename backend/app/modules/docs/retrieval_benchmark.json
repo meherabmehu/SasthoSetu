@@ -1,0 +1,164 @@
+{
+  "benchmark": "sasthosetu-doc-retrieval-v1",
+  "seed": 20261223,
+  "corpus": {
+    "source": "docs/**/*.md",
+    "passages": 705,
+    "dense_dimensions": 128
+  },
+  "method": "Okapi BM25 + char n-gram TF-IDF + LSA (TruncatedSVD) dense vectors, fused with reciprocal rank fusion (k=60); abstention gated on term coverage or char similarity >= 0.28. All local; no hosted embeddings.",
+  "query_kinds": {
+    "fragment": 200,
+    "heading": 99,
+    "off_topic": 12,
+    "shuffled": 200
+  },
+  "results": {
+    "legacy_char_tfidf": {
+      "fragment": {
+        "queries": 200,
+        "recall_at_1": 0.935,
+        "recall_at_3": 0.995,
+        "mrr_at_3": 0.9642
+      },
+      "heading": {
+        "queries": 99,
+        "recall_at_1": 0.8788,
+        "recall_at_3": 0.9697,
+        "mrr_at_3": 0.9242
+      },
+      "off_topic": {
+        "queries": 12,
+        "abstention_rate": 1.0
+      },
+      "shuffled": {
+        "queries": 200,
+        "recall_at_1": 0.935,
+        "recall_at_3": 0.995,
+        "mrr_at_3": 0.9642
+      },
+      "answerable_overall": {
+        "recall_at_1": 0.9239,
+        "recall_at_3": 0.99,
+        "mrr_at_3": 0.9563
+      }
+    },
+    "bm25_only": {
+      "fragment": {
+        "queries": 200,
+        "recall_at_1": 0.96,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 0.9792
+      },
+      "heading": {
+        "queries": 99,
+        "recall_at_1": 0.9697,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 0.9832
+      },
+      "off_topic": {
+        "queries": 12,
+        "abstention_rate": 1.0
+      },
+      "shuffled": {
+        "queries": 200,
+        "recall_at_1": 0.96,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 0.9792
+      },
+      "answerable_overall": {
+        "recall_at_1": 0.9619,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 0.98
+      }
+    },
+    "char_tfidf_only": {
+      "fragment": {
+        "queries": 200,
+        "recall_at_1": 0.89,
+        "recall_at_3": 0.985,
+        "mrr_at_3": 0.93
+      },
+      "heading": {
+        "queries": 99,
+        "recall_at_1": 0.9697,
+        "recall_at_3": 0.9899,
+        "mrr_at_3": 0.9781
+      },
+      "off_topic": {
+        "queries": 12,
+        "abstention_rate": 1.0
+      },
+      "shuffled": {
+        "queries": 200,
+        "recall_at_1": 0.89,
+        "recall_at_3": 0.985,
+        "mrr_at_3": 0.93
+      },
+      "answerable_overall": {
+        "recall_at_1": 0.9058,
+        "recall_at_3": 0.986,
+        "mrr_at_3": 0.9395
+      }
+    },
+    "lsa_dense_only": {
+      "fragment": {
+        "queries": 200,
+        "recall_at_1": 0.815,
+        "recall_at_3": 0.945,
+        "mrr_at_3": 0.8742
+      },
+      "heading": {
+        "queries": 99,
+        "recall_at_1": 0.9495,
+        "recall_at_3": 0.9798,
+        "mrr_at_3": 0.963
+      },
+      "off_topic": {
+        "queries": 12,
+        "abstention_rate": 1.0
+      },
+      "shuffled": {
+        "queries": 200,
+        "recall_at_1": 0.815,
+        "recall_at_3": 0.945,
+        "mrr_at_3": 0.8742
+      },
+      "answerable_overall": {
+        "recall_at_1": 0.8417,
+        "recall_at_3": 0.9519,
+        "mrr_at_3": 0.8918
+      }
+    },
+    "hybrid_rrf": {
+      "fragment": {
+        "queries": 200,
+        "recall_at_1": 0.95,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 0.9733
+      },
+      "heading": {
+        "queries": 99,
+        "recall_at_1": 0.9697,
+        "recall_at_3": 0.9899,
+        "mrr_at_3": 0.9798
+      },
+      "off_topic": {
+        "queries": 12,
+        "abstention_rate": 1.0
+      },
+      "shuffled": {
+        "queries": 200,
+        "recall_at_1": 0.95,
+        "recall_at_3": 1.0,
+        "mrr_at_3": 0.9733
+      },
+      "answerable_overall": {
+        "recall_at_1": 0.9539,
+        "recall_at_3": 0.998,
+        "mrr_at_3": 0.9746
+      }
+    }
+  },
+  "limitations": "Queries are generated from the corpus itself, so this measures lookup robustness to wording and spelling noise, not answer correctness for real user questions."
+}

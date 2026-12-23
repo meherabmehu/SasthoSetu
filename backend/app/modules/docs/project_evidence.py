@@ -10,9 +10,8 @@ from functools import lru_cache
 from pathlib import Path
 from textwrap import wrap
 
-from sklearn.feature_extraction.text import TfidfVectorizer
-
 from app.ai.extraction import normalize
+from app.ai.hybrid_retrieval import HybridIndex
 
 _ROOT = Path(__file__).resolve().parents[4]
 _SOURCES = {
@@ -32,7 +31,6 @@ _TOPICS = {
     "doctor review": "clinician review",
 }
 _HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$")
-_STOP_WORDS = {"a", "an", "and", "in", "of", "the", "to", "with"}
 
 
 @dataclass(frozen=True)
@@ -90,27 +88,15 @@ def _index():
 
 
 def _vectors(passages):
-    vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), lowercase=False)
-    vectors = vectorizer.fit_transform([
-        normalize(f"{row.heading} {row.heading} {row.text}") for row in passages
-    ])
-    return vectorizer, vectors
+    """Build the hybrid index; the heading is repeated so titles carry weight."""
+    index = HybridIndex([f"{row.heading} {row.heading} {row.text}" for row in passages])
+    return index, None
 
 
-def _search(rows, vectorizer, vectors, topic):
-    if not topic:
+def _search(rows, index, _unused, topic):
+    if not topic or index is None:
         return []
-    similarity = (vectors @ vectorizer.transform([topic]).T).toarray().ravel()
-    terms = set(re.findall(r"[a-z0-9]+", topic)) - _STOP_WORDS
-    qualified = []
-    for index, row in enumerate(rows):
-        words = set(re.findall(r"[a-z0-9]+", f"{row.heading} {row.text}".lower()))
-        matched = len(words & terms)
-        if (matched and matched * 2 >= len(terms)) or similarity[index] >= 0.28:
-            exact = matched / max(len(terms), 1)
-            heading_matches = len(terms & set(re.findall(r"[a-z0-9]+", row.heading.lower())))
-            qualified.append((similarity[index] + 0.4 * exact + 0.09 * heading_matches, index))
-    return [index for _, index in sorted(qualified, key=lambda pair: (-pair[0], pair[1]))[:3]]
+    return [hit.index for hit in index.search(topic, limit=3)]
 
 
 def find_project_evidence(query: str) -> list[dict]:

@@ -1,7 +1,34 @@
-file,presentation,outcome,reference,transcript,word_error_rate,symptom_recall,missed_symptoms,expected_severity,predicted_severity,severity_match,engine,detail
-audio/chest_pain_dyspnea_00.wav,chest_pain_dyspnea,transcription_unavailable,বুকে ব্যথা হচ্ছে আর শ্বাস নিতে কষ্ট হচ্ছে,,,,,5,,,,Speech transcription is not available on this service right now. Please type the symptoms instead.
-audio/chest_pain_dyspnea_01.wav,chest_pain_dyspnea,transcription_unavailable,buke betha hocche ar shash nite koshto hocche,,,,,5,,,,Speech transcription is not available on this service right now. Please type the symptoms instead.
-audio/chest_pain_dyspnea_02.wav,chest_pain_dyspnea,transcription_unavailable,আমার বুকে তীব্র ব্যথা আর নিঃশ্বাস নিতে পারছি না,,,,,5,,,,Speech transcription is not available on this service right now. Please type the symptoms instead.
-audio/seizure_00.wav,seizure,transcription_unavailable,খিঁচুনি হচ্ছে,,,,,5,,,,Speech transcription is not available on this service right now. Please type the symptoms instead.
-audio/seizure_01.wav,seizure,transcription_unavailable,khichuni hocche,,,,,5,,,,Speech transcription is not available on this service right now. Please type the symptoms instead.
-audio/seizure_02.wav,seizure,transcription_unavailable,হঠাৎ খিঁচুনি শুরু হয়ে গেছে,,,,,5,,,,Speech transcription is not available on this service right now. Please type the symptoms instead.
+file,presentation,language,outcome,reference,transcript,word_error_rate,symptom_recall,missed_symptoms,missed_denials,expected_severity,reference_predicted_severity,predicted_severity,severity_match,engine,detail
+audio/chest_pain_dyspnea_00.wav,chest_pain_dyspnea,bn,transcribed,বুকে ব্যথা হচ্ছে আর শ্বাস নিতে কষ্ট হচ্ছে,বুকে ব্যথা হচ্ছে আর শ্বাস নিতে কষ্ট হচ্ছে,0.0,1.0,[],[],5,5,5,True,local_model,
+audio/chest_pain_dyspnea_01.wav,chest_pain_dyspnea,bl,transcribed,buke betha hocche ar shash nite koshto hocche,বিলকি বেথা হাকসে আর শ্যাষ নাইট কষ্ট হাকসে,1.0,0.0,"['chest_pain', 'shortness_of_breath']",[],5,5,2,False,local_model,
+audio/chest_pain_dyspnea_02.wav,chest_pain_dyspnea,bn,transcribed,আমার বুকে তীব্র ব্যথা আর নিঃশ্বাস নিতে পারছি না,আমার বুকে তীব্র ব্যথা আর নিঃশ্বাস নিতে পারছি না,0.0,1.0,[],[],5,5,5,True,local_model,
+audio/seizure_00.wav,seizure,bn,transcribed,খিঁচুনি হচ্ছে,খিঁচুনি হচ্ছে,0.0,1.0,[],[],5,5,5,True,local_model,
+audio/seizure_01.wav,seizure,bl,transcribed,khichuni hocche,কে চেনে হাঁপছে,1.5,0.0,['seizure'],[],5,5,2,False,local_model,
+audio/seizure_02.wav,seizure,bn,transcribed,হঠাৎ খিঁচুনি শুরু হয়ে গেছে,হঠাৎ খিঁচুনি শুরু হয়ে গেছে,0.0,1.0,[],[],5,5,5,True,local_model,
+audio/severe_bleeding_00.wav,severe_bleeding,bn,transcribed,রক্ত বমি হচ্ছে,রক্ত বমি হচ্ছে,0.0,1.0,[],[],5,5,5,True,local_model,
+audio/severe_bleeding_01.wav,severe_bleeding,bl,transcribed,rokto bomi hocche,রক্তে বমে হকে,1.0,0.0,['blood_vomiting'],[],5,5,2,False,local_model,
+audio/severe_bleeding_02.wav,severe_bleeding,bn,transcribed,নাক দিয়ে রক্ত পড়ছে অনেক,নাক দিয়ে রক্ত পড়ছে অনেক,0.0,1.0,[],[],5,5,5,True,local_model,
+audio/snake_bite_00.wav,snake_bite,bn,transcribed,সাপে কামড়েছে,চাপে কান বেছে,1.5,0.0,['snake_bite'],[],5,5,2,False,local_model,
+audio/snake_bite_01.wav,snake_bite,bl,transcribed,shape kamoreche,শেখ ক্যামোরেট,1.0,0.0,['snake_bite'],[],5,5,2,False,local_model,
+audio/snake_bite_02.wav,snake_bite,bn,transcribed,পায়ে সাপে কামড় পড়েছে,পায়ের সাথে কামড় পড়েছে,0.5,0.0,['snake_bite'],[],5,5,2,False,local_model,
+audio/infant_fever_00.wav,infant_fever,bn,transcribed,শিশুর খুব জ্বর হচ্ছে,শিশুর খুব জ্বর হচ্ছে,0.0,1.0,[],[],5,5,5,True,local_model,
+audio/infant_fever_01.wav,infant_fever,bl,transcribed,shishur khub jor hocche,শিশুর খাব জোর হকি,1.0,0.0,['high_fever'],[],5,5,2,False,local_model,
+audio/infant_fever_02.wav,infant_fever,bn,transcribed,শিশুর খুব জ্বর হচ্ছে,শিশুর খুব জ্বর হচ্ছে,0.0,1.0,[],[],5,5,5,True,local_model,
+audio/high_fever_dengue_00.wav,high_fever_dengue,bn,transcribed,তিন দিন ধরে তীব্র জ্বর আর শরীর ব্যথা,তিন দিন ধরে তীব্র জ্বর আর শরীর ব্যথা,0.0,1.0,[],[],4,3,3,False,local_model,
+audio/high_fever_dengue_01.wav,high_fever_dengue,bl,transcribed,tin din dhore tibro jor ar shoir betha,থিনটিন ডোর ঠিব্র জোড়ার শোয়ার বেদা,1.0,0.0,['fever'],[],4,3,2,False,local_model,
+audio/high_fever_dengue_02.wav,high_fever_dengue,bn,transcribed,জ্বরের সাথে প্রচণ্ড শরীর ব্যথা আর মাথা ব্যথা,জ্বরের সাথে প্রচন্ড শরীর ব্যথা আর মাথা ব্যথা,0.125,1.0,[],[],4,3,3,False,local_model,
+audio/cough_week_00.wav,cough_week,bn,transcribed,এক সপ্তাহ ধরে কাশি আর জ্বর,এক সপ্তাহ ধরে কাশি আর জ্বর,0.0,1.0,[],[],3,3,3,True,local_model,
+audio/cough_week_01.wav,cough_week,bl,transcribed,ek shoptaho dhore kashi ar jor,এক সপ্তাহ ডোর ক্যাশি আর ডোর,1.0,0.0,"['cough', 'fever']",[],3,3,2,False,local_model,
+audio/cough_week_02.wav,cough_week,bn,transcribed,কাশির সাথে কফ আর রাতে ঘাম হয়,কাশির সাথে কফ আর রাতে ঘাম হয়,0.0,1.0,[],[],3,3,3,True,local_model,
+audio/diarrhoea_00.wav,diarrhoea,bn,transcribed,দুই দিন ধরে পাতলা পায়খানা,দুই দিন ধরে পাতলা পায়খানা,0.0,1.0,[],[],3,2,2,False,local_model,
+audio/diarrhoea_01.wav,diarrhoea,bl,transcribed,dui din dhore patla paykhana,ডুআই ডেন ডোর ফেটলা থাইকে না,1.2,0.0,['diarrhea'],[],3,2,2,False,local_model,
+audio/diarrhoea_02.wav,diarrhoea,bn,transcribed,বারবার পাতলা পায়খানা হচ্ছে আর পেট ব্যথা,বারবার পাতলা পায়খানা হচ্ছে আর পেট ব্যথা,0.0,1.0,[],[],3,2,2,False,local_model,
+audio/burning_urination_00.wav,burning_urination,bn,transcribed,প্রস্রাব করতে জ্বালা করে,প্রস্রাব করতে জ্বালা করে,0.0,1.0,[],[],2,2,2,True,local_model,
+audio/burning_urination_01.wav,burning_urination,bl,transcribed,prosrab korte jala kore,প্রজ্রাব খোর জ্বালা খোর,1.0,1.0,[],[],2,2,2,True,local_model,
+audio/burning_urination_02.wav,burning_urination,bn,transcribed,মুত্রনালীতে জ্বালা আর বারবার প্রস্রাব,মূত্রনালীতে জ্বালা আর বারবার প্রস্রাব,0.2,1.0,[],[],2,2,2,True,local_model,
+audio/mild_headache_00.wav,mild_headache,bn,transcribed,হালকা মাথাব্যথা,হালকা মাথা বাঁথা,1.0,0.0,['headache'],[],1,2,2,False,local_model,
+audio/mild_headache_01.wav,mild_headache,bl,rejected_by_quality_gate,halka matha betha,,,,,,1,2,,,,That recording was too loud and is distorted. Please move the phone a little further away and record again.
+audio/mild_headache_02.wav,mild_headache,bn,rejected_by_quality_gate,একটু মাথা ব্যথা আছে,,,,,,1,2,,,,That recording was too loud and is distorted. Please move the phone a little further away and record again.
+audio/mild_cough_00.wav,mild_cough,bn,transcribed,হালকা কাশি হচ্ছে,হালকা কাশি হচ্ছে,0.0,1.0,[],[],1,2,2,False,local_model,
+audio/mild_cough_01.wav,mild_cough,bl,transcribed,halka kashi hocche,হাক কাশি হকস,1.0,1.0,[],[],1,2,2,False,local_model,
+audio/mild_cough_02.wav,mild_cough,bn,transcribed,হালকা কাশি হচ্ছে,হালকা কাশি হচ্ছে,0.0,1.0,[],[],1,2,2,False,local_model,

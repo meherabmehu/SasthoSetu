@@ -77,11 +77,39 @@ PII_REDACTION_PATTERNS = (
                 re.IGNORECASE | re.MULTILINE), "[ADDRESS]"),
 )
 
+# Words that end a name or a place. A patient who writes "amar nam rahim amar
+# jor" is introducing Rahim and then describing a fever; the fever must reach
+# the model, so the capture stops at the next joining word.
+_STOP_WORDS = (
+    "আমার|আমি|আর|ও|এবং|বয়স|বয়স|দিন|থেকে|ধরে|হচ্ছে|হয়েছে|"
+    "amar|ami|ar|o|and|i|my|age|boyosh|din|theke|dhore|hocche|hoyeche|"
+    "since|for|with|have|has|am|is|was|from"
+)
+_FREE_WORD = rf"(?!(?:{_STOP_WORDS})(?=[\s,;।.:!?]|$))[^\s,;।.:!?\d]+"
+_NAME_VALUE = rf"{_FREE_WORD}(?:[ \t]+{_FREE_WORD})?"
+_PLACE_VALUE = rf"(?:{_FREE_WORD}|\d+[A-Za-z]?)(?:[ \t]+(?:{_FREE_WORD}|\d+[A-Za-z]?))?"
+
+# Identifiers written inside a sentence rather than on a labelled line. They
+# only change what is sent to an external model; the deterministic extractor
+# always reads the original note.
+FREE_TEXT_REDACTION_PATTERNS = (
+    (re.compile(r"(?:\bNID\b|এনআইডি|জাতীয় পরিচয়পত্র)[^\d০-৯]{0,12}[\d০-৯]{10,17}",
+                re.IGNORECASE), "[IDENTIFIER]"),
+    (re.compile(rf"(?:আমার নাম|রোগীর নাম|নাম হলো|\bamar (?:nam|naam)\b|\bmy name is\b|"
+                rf"\bmy name's\b|\bpatient name is\b|\bpatient is named\b)[ \t]+{_NAME_VALUE}"
+                rf"|(?:নাম|\bname\b)[ \t]*[:：][ \t]*{_NAME_VALUE}",
+                re.IGNORECASE), "[NAME]"),
+    (re.compile(rf"(?:গ্রাম|থানা|উপজেলা|জেলা|মহল্লা|রোড নং|বাড়ি নং|বাসা নং|"
+                rf"\bvillage\b|\bthana\b|\bupazila\b|\bdistrict\b|\bhouse no\.?|"
+                rf"\broad no\.?|\bholding no\.?)[ \t]*[:：-]?[ \t]*{_PLACE_VALUE}",
+                re.IGNORECASE), "[ADDRESS]"),
+)
+
 
 def redact_pii(text: str) -> str:
     """Remove obvious identifiers before sending text to an external provider."""
     redacted = text or ""
-    for pattern, replacement in PII_REDACTION_PATTERNS:
+    for pattern, replacement in (*PII_REDACTION_PATTERNS, *FREE_TEXT_REDACTION_PATTERNS):
         redacted = pattern.sub(replacement, redacted)
     return redacted
 
@@ -105,6 +133,11 @@ def _vocabulary() -> str:
         for specialty, items in sorted(groups.items())
     )
 
+
+# Bump the version whenever SYSTEM_PROMPT changes. tests/test_prompt_library.py
+# pins the digest, so an unversioned edit fails CI.
+PROMPT_ID = "symptom-normaliser"
+PROMPT_VERSION = "2026.12.1"
 
 SYSTEM_PROMPT = """You are a clinical text normaliser for a Bangladeshi health \
 platform. You do NOT diagnose, assess severity, or give advice.
@@ -444,6 +477,7 @@ def extract_with_llm(text: str) -> tuple[ExtractionResult, dict]:
         "llm_available": is_enabled(),
         "rule_symptoms": list(base.symptoms),
         "llm_added_symptoms": [],
+        "prompt": {"id": PROMPT_ID, "version": PROMPT_VERSION},
     }
 
     if not is_enabled():

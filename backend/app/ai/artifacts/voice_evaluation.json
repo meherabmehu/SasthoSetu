@@ -1,0 +1,40 @@
+{
+  "evaluation_scope": "synthetic_speech",
+  "human_speech": false,
+  "corpus": "data/voice/manifest.csv",
+  "triage_path": "reviewed_interview",
+  "speech_model": "SayedShaun/bengali-whisper-medium-ct2",
+  "clips": 33,
+  "accepted_by_quality_gate": 31,
+  "transcribed": 31,
+  "rejected_by_quality_gate": 2,
+  "transcription_unavailable": 0,
+  "word_error_rate": 0.3758,
+  "symptom_recall": 0.6486,
+  "negation_recall": null,
+  "expected_denials_in_transcribed_clips": 0,
+  "severity_agreement": 0.4194,
+  "missed_emergencies": 7,
+  "false_emergencies": 0,
+  "by_language": {
+    "bl": {
+      "clips": 11,
+      "transcribed": 10,
+      "emergency_clips": 5,
+      "emergency_detected": 0
+    },
+    "bn": {
+      "clips": 22,
+      "transcribed": 21,
+      "emergency_clips": 10,
+      "emergency_detected": 8
+    }
+  },
+  "emergency_clips": 15,
+  "transcribed_emergency_clips": 15,
+  "untranscribed_emergency_clips": 0,
+  "reference_text_missed_emergencies": 0,
+  "transcribed_emergencies_missed_after_recognition": 7,
+  "clinically_validated": false,
+  "note": "Measured on synthetic Bangla speech. These numbers do not establish accuracy on human Bangladeshi patient speech."
+}

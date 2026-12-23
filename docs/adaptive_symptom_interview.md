@@ -224,7 +224,28 @@ clear message, and points the patient at typing instead.
 `ml/generate_voice_corpus.py` renders a Bangla/Banglish speech corpus with
 synthetic voices, and `ml/evaluate_voice.py` scores the whole path on it:
 gate acceptance, word error rate, symptom recall and severity agreement. The
-report is written to `backend/app/ai/artifacts/voice_evaluation.csv`.
+report is written to `backend/app/ai/artifacts/voice_evaluation.csv` and
+`voice_evaluation.json`.
+
+Measured on 2026-12-23 with `SPEECH_LOCAL_MODEL=SayedShaun/bengali-whisper-medium-ct2`
+(Apache-2.0, CTranslate2 int8 on CPU):
+
+| Metric (33 synthetic clips, 31 pass the quality gate) | whisper-small | Bangla medium | Bangla medium, no timestamp tokens |
+|---|---|---|---|
+| Word error rate | 1.134 | 0.510 | **0.376** |
+| Symptom recall | — | 0.514 | **0.649** |
+| Severity agreement | 0.097 | 0.323 | **0.419** |
+| Emergencies caught by voice (of 15) | 0 | 5 | **8** |
+| False emergencies | 0 | 0 | 0 |
+
+Decoding with timestamp tokens made the Bangla fine-tune drop the first word
+("খিঁচুনি হচ্ছে" came back as "ি হচ্ছে"), so `voice.py` now decodes with
+`without_timestamps=True`; only the text is used. Bangla-script clips catch
+8 of 10 emergencies. The five Banglish clips catch none: they are a Bangla
+TTS voice reading romanised Latin text, which is how Banglish is written, not
+how anyone speaks, so that row says more about the corpus than the model.
+Every missed case was caught when the reference text was typed (15/15), which
+is why the browser makes the patient review the transcript before analysis.
 
 The corpus is synthetic speech. The numbers in that report are
 synthetic-speech numbers and establish nothing about accuracy on human

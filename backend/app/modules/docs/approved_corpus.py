@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.ai.extraction import normalize
-from app.modules.docs.project_evidence import _passages, _search, _vectors
+from app.modules.docs.project_evidence import _passages, _vectors
 
 
 class ApprovedSource(BaseModel):
@@ -61,15 +61,14 @@ class ApprovedCorpus:
             )
         if not self.passages or len(self.passages) > 10_000:
             raise ValueError("Corpus requires between 1 and 10,000 passages")
-        self.vectorizer, self.vectors = _vectors(self.passages)
+        self.index, _ = _vectors(self.passages)
 
     def search(self, query: str) -> dict:
         if not 2 <= len(query.strip()) <= 240:
             raise ValueError("Query must contain 2 to 240 characters")
-        hits = _search(self.passages, self.vectorizer, self.vectors, normalize(query))
         citations = []
-        for index in hits:
-            row = self.passages[index]
+        for hit in self.index.search(normalize(query), limit=3):
+            row = self.passages[hit.index]
             source = self.sources[row.path]
             citations.append({
                 **asdict(row),
@@ -79,9 +78,15 @@ class ApprovedCorpus:
                 "source_sha256": source.sha256,
                 "language": source.language,
                 "owner": source.owner,
+                "retrieval": {"method": "bm25+lsa+char-rrf", "bm25": round(hit.bm25, 4),
+                              "char_similarity": round(hit.sparse, 4),
+                              "dense_similarity": round(hit.dense, 4),
+                              "term_coverage": round(hit.coverage, 4)},
             })
             del citations[-1]["path"]
-        return {"status": "passages_found" if citations else "no_evidence", "citations": citations}
+        return {"status": "passages_found" if citations else "no_evidence", "citations": citations,
+                "retrieval": {"method": "bm25+lsa+char-rrf", "passages": self.index.size,
+                              "dense_dimensions": self.index.dense_dimensions}}
 
 
 if __name__ == "__main__":

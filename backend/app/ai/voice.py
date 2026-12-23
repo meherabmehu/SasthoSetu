@@ -366,6 +366,10 @@ def _transcribe_locally(wav_bytes: bytes, language: str) -> Optional[str]:
             samples,
             language=None if language == "auto" else language,
             task="transcribe",
+            # Only the text is used. Bangla fine-tunes are commonly trained
+            # without timestamp tokens, and decoding with them drops the
+            # first word ("খিঁচুনি হচ্ছে" came back as "ি হচ্ছে").
+            without_timestamps=True,
         )
         return " ".join(segment.text.strip() for segment in segments).strip()
     except Exception as error:  # noqa: BLE001

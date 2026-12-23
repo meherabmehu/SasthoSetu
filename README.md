@@ -201,7 +201,11 @@ auditable and must never regress silently between model versions.
 **Added AI safety controls:** uploaded clinical images now pass blur, brightness,
 contrast and uniformity checks before inference; triage responses expose
 confidence band and low-confidence uncertainty metadata; external LLM endpoints
-are hostname allowlisted and obvious phone/email identifiers are redacted;
+are hostname allowlisted, and phone, email, NID numbers plus names and addresses
+written inside a sentence ("আমার নাম…", "amar nam…", "গ্রাম…", "house no…") are
+masked before the call; the one LLM prompt is versioned and digest-pinned in
+`app/ai/prompt_library.py`; project and approved-corpus evidence is retrieved
+with local BM25 + LSA hybrid search ([benchmark](backend/app/modules/docs/retrieval_benchmark.json));
 de-identified inference events are available to admins for 24-hour health
 summaries. These controls improve safe operation but do not establish clinical
 validation.

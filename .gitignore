@@ -70,6 +70,8 @@ backend/app/ai/artifacts/*
 !backend/app/ai/artifacts/oral_model.joblib
 !backend/app/ai/artifacts/oral_metrics.json
 !backend/app/ai/artifacts/bangla_severity_external_audit.json
+!backend/app/ai/artifacts/voice_evaluation.json
+!backend/app/ai/artifacts/voice_evaluation.csv
 !backend/app/ai/artifacts/*_split.json
 !backend/app/ai/artifacts/*_holdout.json
 !backend/app/ai/artifacts/*_evaluation.csv

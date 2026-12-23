@@ -17,6 +17,9 @@ jobs:
   postgres:
     name: PostgreSQL migrations and concurrency
     runs-on: ubuntu-latest
+    # Normal runs take well under this. A stalled step otherwise holds the
+    # run open for GitHub's six-hour default, and the deploy waits on it.
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -47,6 +50,7 @@ jobs:
   browser:
     name: Browser journeys and offline isolation
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -96,6 +100,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -113,6 +118,7 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -183,6 +189,7 @@ jobs:
   smoke:
     name: Smoke test
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     needs: test
     steps:
       - uses: actions/checkout@v4

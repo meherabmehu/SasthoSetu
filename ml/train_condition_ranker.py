@@ -2,8 +2,8 @@
 
 Why a separate artifact
 -----------------------
-The research ranker in ``train_condition_model.py`` reads free text, which is
-the wrong shape for serving: the runtime already knows the canonical symptom
+The research rankers audited in ``audit_condition_rankers.py`` read free text,
+which is the wrong shape for serving: the runtime already knows the canonical symptom
 identifiers, and it knows more of them than the note contains, because answers
 to follow-up questions add symptoms after the note was written. A text model
 cannot see those. This trainer therefore learns directly on the canonical
