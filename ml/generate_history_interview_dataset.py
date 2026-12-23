@@ -6,6 +6,8 @@ band and sex, with one answer profile:
 
 - ``benign``: no to every yes/no, the mildest choice, "mild" and "getting better";
 - ``worsening``: the same, but "severe" and "getting worse";
+- ``getting_worse``: "moderate" but "getting worse", so the course question
+  alone decides the doctor's-visit floor;
 - ``red_flag``: the answers that raise that template's emergency flag or
   urgency floor (only for templates that have one).
 
@@ -112,6 +114,9 @@ def _profile_answers(template, profile: str, age: int, sex: str, language: str,
     if profile == "worsening":
         answers["severity"] = "severe"
         answers["course"] = "worse"
+    if profile == "getting_worse":
+        answers["severity"] = "moderate"
+        answers["course"] = "worse"
     if profile == "red_flag":
         answers.update(red_flag if red_flag is not None else RED_FLAGS[template.complaint][0])
     return answers
@@ -130,6 +135,9 @@ def _expected_elements(template, note_symptoms: set[str], band: str) -> list[str
     return elements
 
 
+WORSE = {"worsening", "getting_worse"}
+
+
 def build_cases() -> list[dict]:
     rng = random.Random(SEED)
     cases = []
@@ -140,7 +148,7 @@ def build_cases() -> list[dict]:
                 for sex in SEXES:
                     if complaint == "pregnancy" and (sex != "female" or band != "adult"):
                         continue
-                    profiles = ["benign", "worsening"]
+                    profiles = ["benign", "worsening", "getting_worse"]
                     applies = RED_FLAG_APPLIES.get(complaint, lambda _band, _sex: True)
                     if complaint in RED_FLAGS and applies(band, sex):
                         profiles.append("red_flag")
@@ -161,14 +169,14 @@ def build_cases() -> list[dict]:
                             min_level = "EMERGENCY"
                         elif profile == "red_flag":
                             min_level = rule[1]
-                        elif profile == "worsening":
+                        elif profile in WORSE:
                             min_level = "GP_VISIT"
                         else:
                             min_level = "SELF_CARE"
                         answers = _profile_answers(template, profile, age, sex, language)
                         if bypass:
                             finding = ""
-                        elif profile == "worsening":
+                        elif profile in WORSE:
                             finding = "severe_or_worsening"
                         elif profile == "red_flag":
                             finding = FLOOR_FINDING.get(complaint, "")
@@ -216,7 +224,7 @@ def _merged_cases(rng: random.Random, offset: int) -> list[dict]:
         for language in LANGUAGES:
             for band, (low, high) in AGE_BANDS.items():
                 for sex in SEXES:
-                    profiles = ["benign", "worsening"]
+                    profiles = ["benign", "worsening", "getting_worse"]
                     if complaint != "abdominal_pain+vomiting" or (sex == "female" and band == "adult"):
                         profiles.append("red_flag")
                     for profile in profiles:
@@ -229,9 +237,9 @@ def _merged_cases(rng: random.Random, offset: int) -> list[dict]:
                         bypass = bool(check_red_flags([first, second]) or history_flags({first, second}, {}))
                         emergency = bypass or (profile == "red_flag" and red_level == "EMERGENCY")
                         min_level = ("EMERGENCY" if bypass else red_level if profile == "red_flag"
-                                     else "GP_VISIT" if profile == "worsening" else "SELF_CARE")
+                                     else "GP_VISIT" if profile in WORSE else "SELF_CARE")
                         finding = "" if bypass else (
-                            "severe_or_worsening" if profile == "worsening"
+                            "severe_or_worsening" if profile in WORSE
                             else red_finding if profile == "red_flag" else "")
                         cases.append({
                             "case_id": f"hx-{offset + len(cases) + 1:04d}",

@@ -47,8 +47,7 @@ CASES = {
         "image_kind": "xray",
         "answers": {
             "symptom:shortness_of_breath": "no", "symptom:blood_vomiting": "no", "age": "34",
-            "severity": "moderate", "symptom:diarrhea": "no", "symptom:heartburn": "no",
-            "symptom:high_fever": "no",
+            "symptom:abdominal_pain": "no", "symptom:fever": "no", "severity": "moderate", "course": "same",
         },
         "link": "/triage.html?image=xray",
     },

@@ -22,14 +22,16 @@ from .differential import apply_temperature, condition_chances, differential
 from .emergency_events import detect_emergency_events
 from .extraction import ExtractionResult, extract, normalize
 from .history_taking import (
-    MAX_HISTORY_QUESTIONS, REGISTRY, SAFETY_PRIORITY, active_templates, history_candidates,
-    history_flags, interview_age, is_safety_question, parse_age, pregnancy_known, pregnancy_stated,
-    promoted_to_danger,
+    MAX_HISTORY_QUESTIONS, REGISTRY, SAFETY_PRIORITY, TEMPLATES, history_floor, active_templates, applies_to_patient,
+    history_candidates, history_flags, interview_age, is_safety_question, parse_age, pregnancy_known,
+    pregnancy_stated, promoted_to_danger, worded_for_patient,
 )
 from .lexicon import SYMPTOMS
 from .questions import YES_NO, Question
 from .safety import check_red_flags
-from .smart_questions import MAX_SMART_QUESTIONS, smart_question, urgency_question
+from .smart_questions import (
+    MAX_SERIOUS_QUESTIONS, MAX_SMART_QUESTIONS, serious_suspected, smart_question, urgency_question,
+)
 
 FEVER_EMERGENCY_TEMP_C = 40.0
 IMAGE_QUESTIONS = {
@@ -38,6 +40,10 @@ IMAGE_QUESTIONS = {
     "eye": {"vision_change"},
     "oral": {"oral_lesion"},
 }
+
+# Asked first and shown as a safety check whenever an image is screened.
+_IMAGE_QUESTION_IDS = frozenset(key for keys in IMAGE_QUESTIONS.values() for key in keys
+                                if not key.startswith("symptom:"))
 
 
 def _duration_answer_days(answer: str) -> int | None:
@@ -230,6 +236,141 @@ def age_context_question(symptoms: set[str], age: int | None) -> Question | None
     if age >= 65 and symptoms & {"cough", "sore_throat", "runny_nose"}:
         return _OLDER_RESPIRATORY_CONTEXT
     return None
+
+
+def special_rules(found_set: set[str], answers: dict, age: int | None,
+                  duration_days: int | None) -> list[tuple[int, int, dict, list[str]]]:
+    """Triage rules that read the interview answers as well as the symptoms.
+
+    Shared by the triage and by the interview's urgency checks, so a question
+    is asked whenever its answer could change the level the triage gives.
+    Returns (priority, matched count, rule, matched symptoms), strongest
+    claim first as the triage expects.
+    """
+    rules: list[tuple[int, int, dict, list[str]]] = []
+    if "abdominal_pain" in found_set and found_set & {"fever", "high_fever"}:
+        urgency = answers.get("abdominal_progression") == "yes"
+        abdominal_rule = {
+            "code": "ABDOMINAL_PAIN_WITH_FEVER",
+            "severity": "SPECIALIST" if urgency else "GP_VISIT",
+            "condition": "Abdominal pain with fever needs assessment",
+            "condition_bn": "জ্বরের সঙ্গে পেটব্যথা",
+            "specialty": "General Physician",
+            "advice": "Get an in-person assessment today. If the pain becomes severe, seek emergency care.",
+            "advice_bn": "আজই সরাসরি চিকিৎসকের কাছে মূল্যায়ন করান। ব্যথা তীব্র হলে জরুরি বিভাগে যান।",
+        }
+        rules.insert(0, (SEVERITY_PRIORITY[abdominal_rule["severity"]], 2, abdominal_rule, ["abdominal_pain", "fever"]))
+
+    fever = found_set & {"fever", "high_fever"}
+    bowel_in_person = bool(found_set & {"bloody_stool"}) or answers.get("diarrhea_hydration") == "yes"
+    if "diarrhea" in found_set and (fever or bowel_in_person or (duration_days or 0) >= 3):
+        bowel_rule = {
+            "code": "DIARRHEA_NEEDS_REVIEW",
+            "severity": "SPECIALIST" if bowel_in_person else "GP_VISIT",
+            "condition": "Diarrhoea with fever" if fever else "Diarrhoea needs assessment",
+            "condition_bn": "জ্বরের সঙ্গে পাতলা পায়খানা" if fever else "পাতলা পায়খানার মূল্যায়ন প্রয়োজন",
+            "specialty": "Paediatrics" if age is not None and age < 5 else "General Physician",
+            "advice": "Get an in-person assessment today. If you can drink, take small sips of oral rehydration solution.",
+            "advice_bn": "আজই সরাসরি চিকিৎসকের কাছে মূল্যায়ন করান। পান করতে পারলে অল্প অল্প করে খাবার স্যালাইন পান করুন।",
+        }
+        matched = sorted(fever | {"diarrhea"})
+        rules.insert(0, (SEVERITY_PRIORITY[bowel_rule["severity"]], len(matched), bowel_rule, matched))
+
+    age_question = age_context_question(found_set, age)
+    if age_question and answers.get(age_question.id) == "yes":
+        child = age < 5
+        age_rule = {
+            "code": "AGE_SPECIFIC_REVIEW",
+            "severity": "GP_VISIT",
+            "condition": "Reduced fluid intake or urine output" if child else "Respiratory symptoms need clinical review",
+            "condition_bn": "পান করা বা প্রস্রাব কমে গেছে" if child else "শ্বাসতন্ত্রের উপসর্গ চিকিৎসককে জানান",
+            "specialty": "Paediatrics" if child else "General Physician",
+            "advice": "Contact a clinician today and mention this change." if child else "Contact a clinician for an assessment and mention the condition you reported.",
+            "advice_bn": "আজই চিকিৎসকের সঙ্গে যোগাযোগ করে এই পরিবর্তনটি জানান।" if child else "চিকিৎসকের সঙ্গে যোগাযোগ করে আপনার বলা অবস্থার কথাও জানান।",
+        }
+        rules.insert(0, (SEVERITY_PRIORITY["GP_VISIT"], len(found_set), age_rule, sorted(found_set)))
+    return rules
+
+
+def rules_level(found_set: set[str], answers: dict, age: int | None, duration_days: int | None) -> int:
+    """The level the triage rules give before the history floors."""
+    levels = [
+        SEVERITY_PRIORITY[rule["severity"]] for rule in CONDITION_RULES
+        if (set(rule["symptoms"]) <= found_set if rule["match"] == "all" else set(rule["symptoms"]) & found_set)
+    ] + [item[0] for item in special_rules(found_set, answers, age, duration_days)]
+    baseline = max((SYMPTOMS[name]["level"] for name in found_set if name in SYMPTOMS), default=0)
+    if levels:
+        return max(max(levels), baseline)
+    return baseline or SEVERITY_PRIORITY["TELECONSULT"]
+
+
+def _triage_level(extracted: ExtractionResult, answers: dict, age: int | None,
+                  temperature_c: float | None) -> tuple[int, bool]:
+    """The level the triage would give these answers, and whether it is urgent in person.
+
+    The same steps as ``triage_symptoms``: the emergency gate, the rules, then
+    the history floors. Used to find the questions whose answer could raise it.
+    """
+    if interview_safety_flags(extracted, answers, age, temperature_c):
+        return SEVERITY_PRIORITY["EMERGENCY"], True
+    found = set(extracted.symptoms)
+    level, urgent = rules_level(found, answers, age, extracted.duration_days), False
+    for floor in history_floor(found, answers, extracted.duration_days):
+        level = max(level, SEVERITY_PRIORITY[floor["level"]])
+        urgent = urgent or floor["urgent_in_person"]
+    return level, urgent
+
+
+# Days tried for "how long": the dengue check opens at 3, the TB check at 14.
+_TRIAL_DURATIONS = ("3", "14")
+
+
+def _trial_values(question: Question) -> tuple[str, ...]:
+    if question.id == "duration":
+        return _TRIAL_DURATIONS
+    return tuple(option["value"] for option in question.options if option["value"] != "unknown")
+
+
+def _opened_danger(extracted: ExtractionResult, age: int | None, image_context: str | None) -> set[str]:
+    opened = {question.id for question in _presentation_questions(extracted, image_context)}
+    child = age_context_question(set(extracted.symptoms), age)
+    return opened | ({child.id} if child else set())
+
+
+def rule_urgency_check(
+    extracted: ExtractionResult, answers: dict, pool: list[Question], *,
+    age: int | None, temperature_c: float | None, image_context: str | None,
+) -> tuple[Question | None, int]:
+    """The first question whose answer could raise today's level, and the level it could reach.
+
+    Every answer of every pending question is tried through the triage's own
+    steps. A question is an urgency check when some answer would raise the
+    level, make an in-person visit urgent, or open a danger question (how
+    long a fever has lasted opens the dengue check). Those that could reach
+    an emergency come first, then the rest in the doctor's order. Nothing
+    here depends on a hand-kept list, so a new rule is asked for by itself.
+    """
+    level, urgent = _triage_level(extracted, answers, age, temperature_c)
+    danger_now = _opened_danger(extracted, age, image_context) | set(answers)
+    found: list[tuple[int, int, Question]] = []
+    for position, question in enumerate(pool):
+        reach = 0
+        for value in _trial_values(question):
+            trial = replace(extracted, symptoms=list(extracted.symptoms),
+                            negated_symptoms=list(extracted.negated_symptoms))
+            trial_answers = {**answers, question.id: value}
+            apply_interview_answers(trial, {question.id: value})
+            new_level, new_urgent = _triage_level(trial, trial_answers, age, temperature_c)
+            if _opened_danger(trial, age, image_context) - danger_now:
+                new_level = SEVERITY_PRIORITY["EMERGENCY"]
+            if new_level > level or (new_urgent and not urgent):
+                reach = max(reach, new_level)
+        if reach:
+            found.append((-reach, position, question))
+    if not found:
+        return None, 0
+    best = min(found, key=lambda item: item[:2])
+    return best[2], -best[0]
 
 
 def _already_answered(answer: Any) -> bool:
@@ -427,13 +568,14 @@ CURATED_QUESTIONS = {question.id: question for question in (
 def _counts_toward_cap(
     key: str, value: str, reported: set[str] = frozenset(), danger: set[str] = frozenset(),
 ) -> bool:
-    """Whether an answer used one of the eight non-safety history turns.
+    """Whether an answer used one of the interview's counted turns.
 
-    Safety questions never count. A symptom pre-confirmed as "yes" from the
-    wording review was not an interview turn, so a "yes" to a symptom that
-    no history template asks is not counted either.
+    Danger questions never count, and neither do the image screening
+    questions, which are shown as danger checks. A symptom pre-confirmed as
+    "yes" on the wording review was not an interview turn, so it does not
+    count either.
     """
-    if key == "clarify_symptom" or key in danger:
+    if key == "clarify_symptom" or key in danger or key in _IMAGE_QUESTION_IDS:
         return False
     if key.startswith("symptom:") and value == "yes" and key.removeprefix("symptom:") in reported:
         return False  # confirmed on the wording review, not asked
@@ -458,6 +600,79 @@ def _question_for(key: str) -> Question | None:
     if key.startswith("symptom:"):
         return _symptom_question(key.removeprefix("symptom:"))
     return REGISTRY.get(key)
+
+
+def _for_presenting(key: str, presenting: set[str], *, symptoms_too: bool = False) -> bool:
+    """A complaint check whose complaint the patient came with.
+
+    Danger symptoms (a stiff neck) are always kept; with ``symptoms_too`` a
+    symptom question must also belong to one of the patient's complaints.
+    """
+    if not key.startswith("hx:") and not (symptoms_too and key.startswith("symptom:")):
+        return True
+    owners = [t for t in TEMPLATES.values() if any(q.id == key for q in t.questions)]
+    return not owners or any(t.triggers & presenting for t in owners)
+
+
+# Names that read better to a patient than the first lexicon phrase.
+_PLAIN_NAMES = {
+    "weakness": ("weakness", "দুর্বলতা"),
+    "fatigue": ("tiredness", "ক্লান্তি"),
+    "joint_pain": ("joint pain", "গিঁটে ব্যথা"),
+}
+
+
+def _symptom_name(name: str) -> dict[str, str]:
+    if name in _PLAIN_NAMES:
+        en, bn = _PLAIN_NAMES[name]
+    else:
+        labels = SYMPTOMS.get(name, {})
+        en = (labels.get("en") or [name.replace("_", " ")])[0]
+        bn = (labels.get("bn") or [en])[0]
+    return {"en": en, "bn": bn}
+
+
+def _listed(names: list[str], lang: str) -> str:
+    words = [_symptom_name(name)[lang] for name in names[:3]]
+    joiner = " ও " if lang == "bn" else " and "
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + joiner + words[-1]
+
+
+_FIXED_REASONS = {
+    "age": ("The likely causes differ with age.", "বয়সভেদে সম্ভাব্য কারণ বদলে যায়।"),
+    "sex": ("Some causes, and some questions, differ for women and men.",
+            "নারী ও পুরুষের ক্ষেত্রে কিছু কারণ ও প্রশ্ন আলাদা।"),
+    "pregnant": ("Pregnancy changes which signs are urgent.", "গর্ভাবস্থায় কোন লক্ষণ জরুরি, তা বদলে যায়।"),
+    "severity": ("To judge how soon you need care.", "কত তাড়াতাড়ি চিকিৎসা দরকার, তা বুঝতে।"),
+    "duration": ("How long it has lasted helps find the cause.", "কতদিন ধরে আছে, তা থেকে কারণ বোঝা যায়।"),
+    "clarify_symptom": ("We could not tell the main problem from the description.",
+                        "লেখা থেকে মূল সমস্যাটি বোঝা যায়নি।"),
+}
+
+
+def _why(question: Question, presenting: set[str], careful: bool) -> dict[str, str]:
+    """Why this question is asked, in terms of what the patient said."""
+    if question.priority >= SAFETY_PRIORITY:
+        en, bn = "To make sure there is no emergency sign.", "জরুরি কোনো লক্ষণ আছে কিনা নিশ্চিত হতে।"
+    elif question.id in _FIXED_REASONS:
+        en, bn = _FIXED_REASONS[question.id]
+    else:
+        said = sorted(presenting & set(SYMPTOMS))
+        own = sorted({
+            name for template in TEMPLATES.values() if any(q.id == question.id for q in template.questions)
+            for name in template.triggers & presenting
+        })
+        if not said:
+            en, bn = "To find the likely cause.", "সম্ভাব্য কারণ খুঁজতে।"
+        elif careful:
+            en = f"To make sure a serious cause is not missed. You said: {_listed(said, 'en')}."
+            bn = f"গুরুতর কোনো কারণ বাদ পড়ছে কিনা দেখতে। আপনি বলেছেন: {_listed(said, 'bn')}।"
+        elif own:
+            en, bn = f"About your {_listed(own, 'en')}.", f"আপনার {_listed(own, 'bn')} সম্পর্কে।"
+        else:
+            en = f"To find the cause. You said: {_listed(said, 'en')}."
+            bn = f"কারণ খুঁজতে। আপনি বলেছেন: {_listed(said, 'bn')}।"
+    return {"reason_en": en, "reason_bn": bn}
 
 
 def _question_basis(question: Question, history_ids: set[str]) -> str:
@@ -518,6 +733,9 @@ def next_questions(
         original, symptoms=list(original.symptoms), negated_symptoms=list(original.negated_symptoms),
     )
     apply_interview_answers(extracted, answers)
+    # What the patient said or answered, before the thermometer adds fever:
+    # a note nobody could read still needs its clarifying question.
+    stated = set(extracted.symptoms) | {item for item in observed_symptoms or [] if item in SYMPTOMS}
     # A measured temperature is fever (or no fever): it is never asked about.
     apply_temperature(extracted, temperature_c)
     symptoms = set(extracted.symptoms)
@@ -527,14 +745,20 @@ def next_questions(
             symptoms.add(item)
 
     extracted.symptoms = sorted(symptoms)
+    # What the patient came with, as opposed to what an answer added.
+    presenting = (set(original.symptoms) | set(observed_symptoms or [])) - denied or set(symptoms)
     age = interview_age(age_years, extracted, answers)
     flags = interview_safety_flags(extracted, answers, age, temperature_c)
     image_context = image_kind if modality == "image" and image_kind in IMAGE_QUESTIONS else None
     known = _known_symptoms(extracted)
+    if temperature_c is not None:
+        # The thermometer answered it, even in the band that is neither.
+        known |= _FEVER
     can_ask = not flags
     bank = _presentation_questions(extracted, image_context) if can_ask else []
     history_ids: set[str] = set()
     basics: list[str] = []
+    full_history: list[Question] = []
     presentation_bank = bank
     if can_ask:
         age_question = age_context_question(symptoms, age)
@@ -551,7 +775,7 @@ def next_questions(
             history = history_candidates(
                 symptoms, known, answers, age, answers.get("sex"),
                 pregnancy_known(symptoms, note or "") or "pregnant" in answers,
-                presenting=(set(original.symptoms) | set(observed_symptoms or [])) - denied,
+                presenting=presenting,
                 pregnant=pregnancy_stated(note or ""),
             )
             # Age, sex and pregnancy where the rules still need them. In the
@@ -562,12 +786,18 @@ def next_questions(
             # Only the danger questions of the history are asked as such. SMS,
             # IVR and CHW visits add how long; the web interview chooses the
             # rest below.
+            full_history = history
             history = [question for question in history if question.priority >= SAFETY_PRIORITY]
+            if history_mode != "safety":
+                # A complaint's own checks (an eye injury, leg numbness) are for
+                # a complaint the patient came with, not for an eye pain they
+                # agreed to during a fever interview. Danger symptoms stay.
+                history = [question for question in history if _for_presenting(question.id, presenting)]
             history_ids = {question.id for question in history}
             bank.extend(history)
             if history_mode == "safety":
                 bank.append(_BANK["duration"])
-    insufficient = not symptoms and not flags
+    insufficient = not (stated - denied) and not flags
     if can_ask and insufficient and not image_context:
         bank = [_BANK["clarify_symptom"]]
     # A negative answer to the reviewed fever warning question already
@@ -595,7 +825,20 @@ def next_questions(
     # headache) were not history turns either.
     danger = {key for key in answers if promoted_to_danger(key, symptoms, answers, age)}
     answered = sum(1 for key, value in answers.items() if _counts_toward_cap(key, value, reported, danger))
-    cap = MAX_SMART_QUESTIONS if smart else MAX_HISTORY_QUESTIONS
+    chances: list[dict] = []
+    careful = False
+    if smart and can_ask and not insufficient and symptoms:
+        chances = condition_chances(
+            extracted.symptoms, extracted.negated_symptoms, age=age,
+            duration_days=extracted.duration_days, answers=answers, temperature_c=temperature_c, now=now,
+        )
+        # Answers that point to a serious illness earn a few more questions.
+        before = condition_chances(
+            sorted(presenting), original.negated_symptoms, age=age,
+            duration_days=original.duration_days, answers={}, temperature_c=temperature_c, now=now,
+        ) if answers else chances
+        careful = serious_suspected(chances, before)
+    cap = (MAX_SERIOUS_QUESTIONS if careful else MAX_SMART_QUESTIONS) if smart else MAX_HISTORY_QUESTIONS
     capped = answered >= cap
     if capped:
         candidates = [q for q in candidates if q.priority >= SAFETY_PRIORITY]
@@ -633,17 +876,45 @@ def next_questions(
         # An urgency check can raise the level, so like a danger check it is
         # never cut by the cap; the cap limits the questions asked to find
         # the cause.
-        key = urgency_question(
+        hand = urgency_question(
             symptoms, denied, answers, basics=basics, duration_known=duration_known,
-            level=_matched_rule_level(symptoms),
+            level=_matched_rule_level(symptoms), presenting=presenting,
+            fever_measured=temperature_c is not None,
         )
-        if key is None and not capped:
-            chances = condition_chances(
-                extracted.symptoms, extracted.negated_symptoms, age=age,
-                duration_days=extracted.duration_days, answers=answers, temperature_c=temperature_c, now=now,
+        rule_check, reach = None, 0
+        if hand not in basics:
+            # Any question whose answer could raise the level, found by trying
+            # its answers through the triage itself. How long comes first.
+            pool = ([] if duration_known else [_BANK["duration"]]) + [
+                q for q in full_history
+                if q.priority < SAFETY_PRIORITY and q.kind != "number" and q.id not in answers
+                and q.id not in {"age", "sex", "pregnant"} and applies_to_patient(q.id, answers.get("sex"), age)
+                and _for_presenting(q.id, presenting, symptoms_too=True)
+                and not (q.id.startswith("symptom:") and q.id.removeprefix("symptom:") in known)
+            ]
+            rule_check, reach = rule_urgency_check(
+                extracted, answers, pool, age=age, temperature_c=temperature_c, image_context=image_context,
             )
-            key, _ = smart_question(chances, known=known, answers=answers, duration_known=duration_known)
-        question = _question_for(key) if key else None
+        # Basics first (pregnancy decides several rules), then anything that
+        # could reach an emergency, then the remaining urgency checks.
+        if hand in basics or (hand and reach < SEVERITY_PRIORITY["EMERGENCY"]):
+            rule_check = None
+        key = hand if rule_check is None else rule_check.id
+        urgent_key = key
+        if key is None and not capped:
+            # The doctor's checklist for the patient's own complaints, and
+            # the symptoms that belong with them (loose stools with vomiting).
+            related = {"duration"} | {
+                key for t in active_templates(presenting)
+                for key in (*(q.id for q in t.questions), *(f"symptom:{name}" for name in t.triggers))
+            }
+            key, _ = smart_question(
+                chances, known=known, answers=answers, duration_known=duration_known,
+                sex=answers.get("sex"), age=age, related=related,
+            )
+        question = rule_check if rule_check is not None else (_question_for(key) if key else None)
+        if question is not None and key == urgent_key:
+            question = replace(question, urgency=True)
         if question is not None and (promoted_to_danger(key, symptoms, answers, age)
                                      or not _counts_toward_cap(key, "")):
             # A "yes" here is or completes an emergency sign: it is a danger
@@ -654,6 +925,10 @@ def next_questions(
     if (not smart and can_ask and not insufficient and not candidates and not capped
             and extracted.duration_days is None and "duration" not in answers):
         candidates.append(_BANK["duration"])
+    # Whatever chose a question, it has to fit the patient: no period or
+    # pregnancy question for a man or a child, and the wording for their sex.
+    sex = answers.get("sex")
+    candidates = [worded_for_patient(q, sex) for q in candidates if applies_to_patient(q.id, sex, age)]
     candidates.sort(key=lambda q: (-q.priority, q.id))
     # Preserve the old API parameter while enforcing one question per response.
     selected = candidates[:min(limit, 1)]
@@ -661,6 +936,8 @@ def next_questions(
 
     return {
         "symptoms_detected": sorted(symptoms),
+        # What the note was understood to say, for the patient to check.
+        "symptoms_understood": [_symptom_name(name) | {"id": name} for name in sorted(presenting & set(SYMPTOMS))],
         "safety_flags": [flag["flag"] for flag in flags],
         "modality": modality,
         "invalid_answer_id": invalid_answer_id,
@@ -669,7 +946,11 @@ def next_questions(
             # Past the cap only urgency checks are asked; the count says so
             # instead of reading "6 of up to 5".
             "cap": max(cap, answered + (1 if counts else 0)),
+            # The limit itself: a question past it is an extra safety check.
+            "limit": cap,
             "counts": counts,
+            # A serious illness is in doubt, so a few more questions are asked.
+            "careful": careful,
         },
         "data_driven": True,
         "data_basis": [
@@ -688,6 +969,9 @@ def next_questions(
                 "priority": q.priority,
                 "disease_tags": list(q.disease_tags),
                 "question_basis": _question_basis(q, history_ids),
+                # Asked because its answer could raise the level: never cut by the cap.
+                "urgency_check": q.urgency,
+                **_why(q, presenting, careful),
             }
             for q in selected
         ],

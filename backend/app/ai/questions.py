@@ -15,6 +15,8 @@ class Question:
     trigger: tuple[str, ...] = ()
     disease_tags: tuple[str, ...] = ()
     learned_ranked: bool = False
+    # Asked because its answer could raise the urgency level; never cut by the cap.
+    urgency: bool = False
 
 
 YES_NO = (

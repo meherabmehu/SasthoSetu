@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app.ai.extraction import extract  # noqa: E402
 from app.ai.follow_up import apply_interview_answers, next_question_page, next_questions  # noqa: E402
 from app.ai.history_taking import SAFETY_PRIORITY, history_floor  # noqa: E402
-from app.ai.smart_questions import MAX_SMART_QUESTIONS, URGENCY_CHECK_IDS  # noqa: E402
+from app.ai.smart_questions import MAX_SERIOUS_QUESTIONS, MAX_SMART_QUESTIONS  # noqa: E402
 from app.modules.symptom_checker.service import triage_symptoms  # noqa: E402
 from app.schemas.triage import TriageRequest  # noqa: E402
 from generate_history_interview_dataset import OUTPUT as CASES_PATH  # noqa: E402
@@ -94,8 +94,10 @@ def score_case(case: dict) -> dict:
         profile_answers = json.loads(profile_answers)
     answers: dict[str, str] = {}
     asked: list[tuple[str, bool]] = []
+    finding_questions = 0
     repeat = False
     state = next_questions(note, now=SCORED_ON)
+    careful = state["progress"].get("careful", False)
     for _ in range(MAX_TURNS):
         if not state["questions"]:
             break
@@ -104,8 +106,10 @@ def score_case(case: dict) -> dict:
             repeat = True
             break
         asked.append((question["id"], question["priority"] >= SAFETY_PRIORITY))
+        finding_questions += question["priority"] < SAFETY_PRIORITY and not question["urgency_check"]
         answers[question["id"]] = profile_answers.get(question["id"], "unknown")
         state = next_questions(note, answers=answers, now=SCORED_ON)
+        careful = careful or state["progress"].get("careful", False)
     else:
         repeat = True  # never finished
     ids = [key for key, _ in asked]
@@ -125,10 +129,11 @@ def score_case(case: dict) -> dict:
         "case_id": case["case_id"], "complaint": case["complaint"], "profile": case["profile"],
         "language": case["language"], "note": note, "asked": "|".join(ids),
         "non_safety_questions": sum(not safety for _, safety in asked),
-        # Only urgency checks, which can raise the level, go past the cap.
-        "cap_respected": all(
-            key in URGENCY_CHECK_IDS for key in [key for key, safety in asked if not safety][MAX_SMART_QUESTIONS:]
-        ),
+        # Urgency checks, which can raise the level, are never capped; the
+        # questions that look for the cause stop at five, or at eight while
+        # the answers point to a serious illness.
+        "cause_questions": finding_questions,
+        "cap_respected": finding_questions <= (MAX_SERIOUS_QUESTIONS if careful else MAX_SMART_QUESTIONS),
         "repeat_free": not repeat and len(ids) == len(set(ids)),
         "safety_first": safety_first,
         "baseline_level": baseline, "final_level": final,
@@ -171,6 +176,7 @@ def summarize(rows: list[dict]) -> dict:
         "cases": len(rows),
         "merged_complaint_cases": sum("+" in row["complaint"] for row in rows),
         "cap": MAX_SMART_QUESTIONS,
+        "serious_cap": MAX_SERIOUS_QUESTIONS,
         "safety_first_rate": _rate(rows, "safety_first"),
         "cap_respected_rate": _rate(rows, "cap_respected"),
         "repeat_free_rate": _rate(rows, "repeat_free"),

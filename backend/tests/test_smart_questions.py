@@ -9,7 +9,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-at-least-32-characters-long")
 
 from app.ai.follow_up import next_questions  # noqa: E402
-from app.ai.smart_questions import MAX_SMART_QUESTIONS  # noqa: E402
+from app.ai.smart_questions import MAX_SERIOUS_QUESTIONS, MAX_SMART_QUESTIONS  # noqa: E402
 
 NOW = datetime(2026, 5, 15, tzinfo=timezone.utc)
 SAFETY = 112
@@ -18,14 +18,16 @@ SAFETY = 112
 def _walk(note, profile=None, *, age=None, temperature=None):
     """Answer until the interview ends. Returns [(id, priority)], final state."""
     profile = profile or {}
-    answers, asked = {}, []
+    answers, asked, careful = {}, [], False
     for _ in range(20):
         state = next_questions(note, answers=answers, age_years=age, temperature_c=temperature,
                                use_learned=False, now=NOW)
+        careful = careful or state["progress"].get("careful", False)
         if not state["questions"]:
+            state["careful_seen"] = careful
             return asked, state
         question = state["questions"][0]
-        asked.append((question["id"], question["priority"]))
+        asked.append((question["id"], question["priority"], question["urgency_check"]))
         values = [option["value"] for option in question["options"]]
         default = "no" if "no" in values else "unknown"
         if question["kind"] in {"number", "duration"}:
@@ -35,11 +37,12 @@ def _walk(note, profile=None, *, age=None, temperature=None):
 
 
 def _ids(asked):
-    return [key for key, _ in asked]
+    return [item[0] for item in asked]
 
 
 def _smart(asked):
-    return [key for key, priority in asked if priority < SAFETY]
+    """The questions asked only to find the cause: not danger or urgency checks."""
+    return [key for key, priority, urgency in asked if priority < SAFETY and not urgency]
 
 
 class SmartQuestionTests(unittest.TestCase):
@@ -54,18 +57,21 @@ class SmartQuestionTests(unittest.TestCase):
         child, _ = _walk("pet betha", age=4, temperature=38.8)
         self.assertNotEqual(_ids(adult), _ids(child))
 
-    def test_never_more_than_five_smart_questions(self):
+    def test_never_more_than_five_cause_questions_unless_a_serious_cause_is_suspected(self):
         for note, age, temperature in (
             ("pet betha", 30, None), ("matha betha", 45, None), ("jor", 30, 39.0),
             ("kashi", 60, None), ("chest tightness", 55, None), ("matha ghorano", 70, None),
             ("gaye betha", 25, None), ("dant betha", 30, None),
         ):
-            asked, _ = _walk(note, age=age, temperature=temperature)
-            self.assertLessEqual(len(_smart(asked)), MAX_SMART_QUESTIONS, (note, asked))
+            asked, final = _walk(note, age=age, temperature=temperature)
+            cap = MAX_SERIOUS_QUESTIONS if final["careful_seen"] else MAX_SMART_QUESTIONS
+            self.assertLessEqual(len(_smart(asked)), cap, (note, asked))
 
     def test_far_fewer_questions_than_the_old_interview(self):
         counts = [len(_walk(note, age=30)[0]) for note in ("jor", "pet betha", "matha betha", "kashi")]
-        self.assertLessEqual(sorted(counts)[len(counts) // 2], 6, counts)
+        # The old interview asked 8, 9, 10 and 8 of these; urgency checks are
+        # always asked now, so the bar is the old median less a question or more.
+        self.assertLessEqual(sorted(counts)[len(counts) // 2], 7, counts)
 
     def test_danger_checks_still_come_first(self):
         asked, _ = _walk("chest tightness", age=55)
@@ -187,7 +193,8 @@ class SmartReportTests(unittest.TestCase):
 
     def test_few_questions(self):
         self.assertLessEqual(self.report["median_smart_questions"], MAX_SMART_QUESTIONS)
-        self.assertLessEqual(self.report["max_smart_questions"], MAX_SMART_QUESTIONS)
+        # Only while the answers point to a serious illness may it go past five.
+        self.assertLessEqual(self.report["max_smart_questions"], MAX_SERIOUS_QUESTIONS)
 
     def test_the_questions_find_the_cause_better_than_the_note_alone(self):
         accuracy = self.report["accuracy"]

@@ -1,9 +1,10 @@
 {
   "scope": "synthetic",
   "description": "Synthetic doctor-style interview cases: 15 complaint templates x Bangla, Banglish, English and mixed notes x child, adult and older patients x female and male x benign, worsening and red-flag answers. Scored against the reviewed rules, not against clinicians. The safety measures only: how well the questions find the cause is in smart_question_evaluation.json.",
-  "cases": 1268,
-  "merged_complaint_cases": 340,
+  "cases": 1728,
+  "merged_complaint_cases": 460,
   "cap": 5,
+  "serious_cap": 8,
   "safety_first_rate": 1.0,
   "cap_respected_rate": 1.0,
   "repeat_free_rate": 1.0,
@@ -11,10 +12,10 @@
   "benign_false_emergency_rate": 0.0,
   "never_lowered_rate": 1.0,
   "min_level_met_rate": 1.0,
-  "finding_cases_that_matter": 400,
+  "finding_cases_that_matter": 696,
   "finding_met_rate": 1.0,
   "median_non_safety_questions": 5,
-  "max_non_safety_questions": 6,
+  "max_non_safety_questions": 9,
   "grouped_not_less_urgent_rate": 1.0,
   "grouped_finding_met_rate": 1.0
 }

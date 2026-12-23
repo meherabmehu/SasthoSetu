@@ -14,6 +14,7 @@ table in ``app.ai.safety`` and can only raise severity, never lower it.
 """
 from typing import Optional
 
+from app.ai.conditions import CONDITIONS
 from app.ai.differential import apply_temperature, condition_chances, differential_with_provenance, likely_causes
 from app.ai.differential import is_underdetermined, patient_differential, recommended_specialty
 from app.ai.dialogue import response_evidence
@@ -21,7 +22,7 @@ from app.ai.lexicon import SYMPTOMS
 from app.ai.extraction import extract
 from app.ai.llm_extraction import extract_with_llm, is_enabled as llm_is_enabled
 from app.ai.follow_up import (
-    CURATED_QUESTIONS, age_context_question, apply_interview_answers, interview_safety_flags,
+    CURATED_QUESTIONS, apply_interview_answers, interview_safety_flags, special_rules,
 )
 from app.ai.history_taking import REGISTRY, history_floor, history_summary
 from app.ai.guidance_sources import retrieve_guidance_sources
@@ -202,6 +203,34 @@ def _name_likely_causes(response: TriageResponse, request: TriageRequest, entiti
         response.possible_condition = top["name_en"]
         response.possible_condition_bn = top["name_bn"]
         response.is_underdetermined = False
+        if top["is_red_flag"]:
+            _raise_for_red_flag_cause(response, top)
+        else:
+            # The named cause's own next step: the test that confirms it.
+            entry = CONDITIONS.get(top["condition"], {})
+            if entry.get("advice_en") and entry["advice_en"] not in response.advice:
+                response.advice = f"{response.advice} {entry['advice_en']}".strip()
+                response.advice_bn = f"{response.advice_bn} {entry.get('advice_bn', '')}".strip()
+
+
+def _raise_for_red_flag_cause(response: TriageResponse, top: dict) -> None:
+    """A likely red-flag cause is never left at a wait-and-see level.
+
+    "Most likely appendicitis" next to "teleconsult" reads as permission to
+    wait. The answers stay the same; the level only rises, and the patient
+    is told to be seen in person today.
+    """
+    acuity = CONDITIONS.get(top["condition"], {}).get("acuity", 2)
+    floor = "SPECIALIST" if acuity <= 1 else "GP_VISIT"
+    if SEVERITY_PRIORITY[floor] > SEVERITY_PRIORITY[response.triage_level.value]:
+        response.triage_level = TriageLevel(floor)
+    response.urgent_in_person = True
+    response.needs_doctor = True
+    response.self_care_note = response.self_care_note_bn = ""
+    response.advice = (f"{response.advice} The answers fit {top['name_en'].lower()}: be seen in person today, "
+                       "and go to an emergency department if it gets worse.").strip()
+    response.advice_bn = (f"{response.advice_bn} উত্তরগুলো এই সম্ভাব্য কারণের সঙ্গে মেলে: {top['name_bn']}। "
+                          "আজই সরাসরি চিকিৎসক দেখান; অবস্থা খারাপ হলে জরুরি বিভাগে যান।").strip()
 
 
 def _triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageResponse:
@@ -283,47 +312,10 @@ def _triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageR
         if matched:
             candidates.append((SEVERITY_PRIORITY[rule["severity"]], len(matched), rule, matched))
 
-    if "abdominal_pain" in found_set and found_set & {"fever", "high_fever"}:
-        urgency = request.answers.get("abdominal_progression") == "yes"
-        abdominal_rule = {
-            "code": "ABDOMINAL_PAIN_WITH_FEVER",
-            "severity": "SPECIALIST" if urgency else "GP_VISIT",
-            "condition": "Abdominal pain with fever needs assessment",
-            "condition_bn": "জ্বরের সঙ্গে পেটব্যথা",
-            "specialty": "General Physician",
-            "advice": "Get an in-person assessment today. If the pain becomes severe, seek emergency care.",
-            "advice_bn": "আজই সরাসরি চিকিৎসকের কাছে মূল্যায়ন করান। ব্যথা তীব্র হলে জরুরি বিভাগে যান।",
-        }
-        candidates.insert(0, (SEVERITY_PRIORITY[abdominal_rule["severity"]], 2, abdominal_rule, ["abdominal_pain", "fever"]))
-
-    fever = found_set & {"fever", "high_fever"}
+    # Rules that read the answers as well as the symptoms. The interview
+    # simulates the same function, so its urgency checks match this result.
+    candidates = special_rules(found_set, request.answers, age, result.duration_days) + candidates
     bowel_in_person = bool(found_set & {"bloody_stool"}) or request.answers.get("diarrhea_hydration") == "yes"
-    if "diarrhea" in found_set and (fever or bowel_in_person or (result.duration_days or 0) >= 3):
-        bowel_rule = {
-            "code": "DIARRHEA_NEEDS_REVIEW",
-            "severity": "SPECIALIST" if bowel_in_person else "GP_VISIT",
-            "condition": "Diarrhoea with fever" if fever else "Diarrhoea needs assessment",
-            "condition_bn": "জ্বরের সঙ্গে পাতলা পায়খানা" if fever else "পাতলা পায়খানার মূল্যায়ন প্রয়োজন",
-            "specialty": "Paediatrics" if age is not None and age < 5 else "General Physician",
-            "advice": "Get an in-person assessment today. If you can drink, take small sips of oral rehydration solution.",
-            "advice_bn": "আজই সরাসরি চিকিৎসকের কাছে মূল্যায়ন করান। পান করতে পারলে অল্প অল্প করে খাবার স্যালাইন পান করুন।",
-        }
-        matched = sorted(fever | {"diarrhea"})
-        candidates.insert(0, (SEVERITY_PRIORITY[bowel_rule["severity"]], len(matched), bowel_rule, matched))
-
-    age_question = age_context_question(found_set, age)
-    if age_question and request.answers.get(age_question.id) == "yes":
-        child = age < 5
-        age_rule = {
-            "code": "AGE_SPECIFIC_REVIEW",
-            "severity": "GP_VISIT",
-            "condition": "Reduced fluid intake or urine output" if child else "Respiratory symptoms need clinical review",
-            "condition_bn": "পান করা বা প্রস্রাব কমে গেছে" if child else "শ্বাসতন্ত্রের উপসর্গ চিকিৎসককে জানান",
-            "specialty": "Paediatrics" if child else "General Physician",
-            "advice": "Contact a clinician today and mention this change." if child else "Contact a clinician for an assessment and mention the condition you reported.",
-            "advice_bn": "আজই চিকিৎসকের সঙ্গে যোগাযোগ করে এই পরিবর্তনটি জানান।" if child else "চিকিৎসকের সঙ্গে যোগাযোগ করে আপনার বলা অবস্থার কথাও জানান।",
-        }
-        candidates.insert(0, (SEVERITY_PRIORITY["GP_VISIT"], len(found), age_rule, found))
 
     if candidates:
         _, _, rule, matched = max(candidates, key=lambda c: (c[0], c[1]))

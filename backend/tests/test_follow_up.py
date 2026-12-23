@@ -211,10 +211,15 @@ def test_pain_follow_up_uses_location_and_escalates_confirmed_sudden_severe_onse
 def test_age_and_symptom_context_change_the_next_question():
     breathing = {"symptom:shortness_of_breath": "no"}
     presentation = "জ্বর ও কাশি"
-    for age, question in ((3, "child_fever_intake"), (29, "duration"),
-                          (72, "older_respiratory_context")):
+    age_questions = {"child_fever_intake", "older_respiratory_context"}
+    for age, question in ((3, "child_fever_intake"), (29, None), (72, "older_respiratory_context")):
         response = next_questions(presentation, age_years=age, answers=breathing)
-        assert [item["id"] for item in response["questions"]] == [question]
+        ids = [item["id"] for item in response["questions"]]
+        if question:
+            assert ids == [question]
+        else:
+            # An adult gets no age-specific question.
+            assert len(ids) == 1 and ids[0] not in age_questions
     for modality, context in (("text", None), ("voice", None), ("image", "skin")):
         response = next_questions("পাতলা পায়খানা", age_years=4, modality=modality, image_kind=context,
                                   answers={"symptom:bloody_stool": "no"})

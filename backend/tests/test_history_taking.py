@@ -3,7 +3,7 @@
 import unittest
 
 from app.ai.extraction import extract
-from app.ai.smart_questions import MAX_SMART_QUESTIONS
+from app.ai.smart_questions import MAX_SERIOUS_QUESTIONS, MAX_SMART_QUESTIONS
 
 
 class LexiconAndMappingTests(unittest.TestCase):
@@ -141,9 +141,10 @@ def _journey(note, *, age_years=None, answers=None, observed=None, max_turns=24)
 
 
 def _non_safety(asked):
+    """The questions asked to find the cause: not danger checks, not urgency checks."""
     from app.ai.history_taking import SAFETY_PRIORITY
 
-    return [q for q in asked if q["priority"] < SAFETY_PRIORITY]
+    return [q for q in asked if q["priority"] < SAFETY_PRIORITY and not q.get("urgency_check")]
 
 
 class InterviewFlowTests(unittest.TestCase):
@@ -213,9 +214,13 @@ class InterviewFlowTests(unittest.TestCase):
         # Back pain opens with its danger question, which is not one of the five.
         danger = next_questions("komor betha")
         self.assertEqual("hx:msk:numbness", danger["questions"][0]["id"])
-        self.assertEqual({"asked": 0, "cap": MAX_SMART_QUESTIONS, "counts": False}, danger["progress"])
+        self.assertEqual({"asked": 0, "cap": MAX_SMART_QUESTIONS, "limit": MAX_SMART_QUESTIONS,
+                          "counts": False, "careful": False},
+                         danger["progress"])
         first = next_questions("komor betha", answers={"hx:msk:numbness": "no"})
-        self.assertEqual({"asked": 1, "cap": MAX_SMART_QUESTIONS, "counts": True}, first["progress"])
+        self.assertEqual({"asked": 1, "cap": MAX_SMART_QUESTIONS, "limit": MAX_SMART_QUESTIONS,
+                          "counts": True, "careful": False},
+                         first["progress"])
         key = first["questions"][0]["id"]
         second = next_questions("komor betha", answers={"hx:msk:numbness": "no", key: _default_answer(first["questions"][0])})
         self.assertEqual(2, second["progress"]["asked"])
@@ -325,8 +330,11 @@ class SyntheticEvaluationTests(unittest.TestCase):
         self.assertEqual(0.0, report["benign_false_emergency_rate"])
         self.assertNotIn("essential_coverage", report)
         self.assertEqual(MAX_SMART_QUESTIONS, report["cap"])
-        # Past the cap only urgency checks are asked (cap_respected_rate above).
-        self.assertLessEqual(report["max_non_safety_questions"], MAX_SMART_QUESTIONS + 2)
+        self.assertEqual(MAX_SERIOUS_QUESTIONS, report["serious_cap"])
+        # Cause-finding questions stay within the cap, or the serious cap when a
+        # serious illness is suspected (cap_respected_rate above). Urgency checks
+        # are never capped, but there are only ever a few of them.
+        self.assertLessEqual(report["max_non_safety_questions"], MAX_SERIOUS_QUESTIONS + 2)
         # The web interview asks the danger checks on one page, then one at a time.
         self.assertEqual(1.0, report["grouped_not_less_urgent_rate"])
         self.assertEqual(1.0, report["grouped_finding_met_rate"])

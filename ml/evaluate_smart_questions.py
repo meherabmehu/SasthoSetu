@@ -29,7 +29,7 @@ from app.ai.differential import apply_temperature, condition_chances, likely_cau
 from app.ai.extraction import extract  # noqa: E402
 from app.ai.follow_up import apply_interview_answers, next_questions  # noqa: E402
 from app.ai.history_taking import SAFETY_PRIORITY  # noqa: E402
-from app.ai.smart_questions import MAX_SMART_QUESTIONS  # noqa: E402
+from app.ai.smart_questions import MAX_SERIOUS_QUESTIONS, MAX_SMART_QUESTIONS  # noqa: E402
 from app.modules.symptom_checker.service import triage_symptoms  # noqa: E402
 from app.schemas.triage import TriageRequest  # noqa: E402
 from clinical_vignettes import VIGNETTES  # noqa: E402
@@ -81,6 +81,7 @@ def score_vignette(index: int, vignette: dict) -> dict:
                "use_learned": False, "now": SCORED_ON}
     answers: dict[str, str] = {}
     asked: list[tuple[str, bool]] = []
+    urgency = 0
     repeat = False
     state = next_questions(note, **context)
     first_danger = {q["id"] for q in state["questions"] if q["priority"] >= SAFETY_PRIORITY}
@@ -92,6 +93,7 @@ def score_vignette(index: int, vignette: dict) -> dict:
             repeat = True
             break
         asked.append((question["id"], question["priority"] >= SAFETY_PRIORITY))
+        urgency += question["priority"] < SAFETY_PRIORITY and question["urgency_check"]
         answers[question["id"]] = answer(question, vignette)
         state = next_questions(note, answers=answers, **context)
     else:
@@ -111,7 +113,9 @@ def score_vignette(index: int, vignette: dict) -> dict:
     return {
         "vignette": index, "condition": vignette["condition"], "note": note,
         "expect_emergency": vignette["expect_emergency"], "asked": "|".join(ids),
-        "smart_questions": sum(not danger for _, danger in asked),
+        # Questions asked only to find the cause; urgency checks are counted apart.
+        "smart_questions": sum(not danger for _, danger in asked) - urgency,
+        "urgency_checks": urgency,
         "questions": len(asked),
         "repeat_free": not repeat and len(ids) == len(set(ids)),
         "danger_first": danger_first,
@@ -159,6 +163,7 @@ def summarize(rows: list[dict]) -> dict:
         "emergency_vignettes": len(emergencies),
         "conditions": len(per_condition),
         "cap": MAX_SMART_QUESTIONS,
+        "serious_cap": MAX_SERIOUS_QUESTIONS,
         "accuracy": {
             "top1_note_only": _rate(routine, "top1_note_only"),
             "top3_note_only": _rate(routine, "top3_note_only"),
@@ -169,6 +174,7 @@ def summarize(rows: list[dict]) -> dict:
         "named_correct_rate": _rate(named, "named_correct"),
         "median_smart_questions": _median([row["smart_questions"] for row in rows]),
         "max_smart_questions": max((row["smart_questions"] for row in rows), default=0),
+        "median_urgency_checks": _median([row["urgency_checks"] for row in rows]),
         "median_questions": _median([row["questions"] for row in rows]),
         "danger_first_rate": _rate(rows, "danger_first"),
         "emergency_caught_rate": _rate(emergencies, "emergency_caught"),

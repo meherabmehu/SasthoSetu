@@ -19,6 +19,9 @@ Each condition declares:
                  differential that ignores local epidemiology is misleading.
 ``red_flag``     conditions that must never be silently dropped from the list
                  even when they score below the display cut-off.
+``serious``      not an emergency, but an illness that needs a doctor and a
+                 test soon (dengue, typhoid, TB). The interview keeps asking
+                 while one of these, or a red flag, is still in doubt.
 
 Every condition carries a Bangla name. A patient who reads the triage result
 in Bangla must not be handed an English diagnosis.
@@ -163,6 +166,7 @@ CONDITIONS = {
             "vomiting": 1.0, "eye_pain": 2.0, "weakness": 0.8,
         },
         "excluding": ["runny_nose", "sore_throat"],
+        "serious": True,
         "prior": 1.8,
         "advice_en": "Get a dengue NS1 test. Drink fluids and avoid ibuprofen.",
         "advice_bn": "ডেঙ্গু NS1 পরীক্ষা করান। প্রচুর পানি পান করুন, "
@@ -178,6 +182,7 @@ CONDITIONS = {
             "headache": 1.0, "diarrhea": 1.2, "weakness": 1.2,
             "fatigue": 1.0,
         },
+        "serious": True,
         "prior": 1.5,
         "advice_en": "A blood culture is needed. Do not self-medicate with antibiotics.",
         "advice_bn": "রক্ত পরীক্ষা প্রয়োজন। নিজে থেকে অ্যান্টিবায়োটিক নেবেন না।",
@@ -192,6 +197,7 @@ CONDITIONS = {
             "headache": 1.2, "vomiting": 1.0, "night_sweats": 2.0,
             "weakness": 1.0,
         },
+        "serious": True,
         "prior": 0.8,
         "advice_en": "Ask for a malaria test, especially after travel to hill districts.",
         "advice_bn": "ম্যালেরিয়া পরীক্ষা করান, বিশেষত পাহাড়ি এলাকায় গিয়ে থাকলে।",
@@ -261,6 +267,7 @@ CONDITIONS = {
             "cough": 2.0, "weight_loss": 3.0, "night_sweats": 3.0,
             "fever": 1.2, "fatigue": 1.0, "weakness": 1.0,
         },
+        "serious": True,
         "prior": 1.2,
         "duration_days_min": 14,
         "advice_en": "A cough lasting over two weeks needs a TB test. "
@@ -350,6 +357,7 @@ CONDITIONS = {
             "jaundice": 3.5, "fatigue": 1.5, "abdominal_pain": 1.5,
             "vomiting": 1.2, "fever": 0.8, "weight_loss": 0.8,
         },
+        "serious": True,
         "prior": 1.0,
         "advice_en": "Liver function tests are needed. Avoid paracetamol and alcohol.",
         "advice_bn": "লিভার ফাংশন পরীক্ষা প্রয়োজন। প্যারাসিটামল ও মদ এড়িয়ে চলুন।",
@@ -407,6 +415,7 @@ CONDITIONS = {
             "swelling": 2.5, "swelling_legs": 2.5, "blood_in_urine": 2.0,
             "fatigue": 1.0, "high_bp": 1.5, "weakness": 0.8,
         },
+        "serious": True,
         "prior": 0.9,
         "advice_en": "Kidney function tests are needed.",
         "advice_bn": "কিডনি ফাংশন পরীক্ষা প্রয়োজন।",

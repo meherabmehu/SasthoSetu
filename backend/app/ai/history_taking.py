@@ -287,6 +287,56 @@ for _template in TEMPLATES.values():
     for _position, _question in enumerate(_template.questions):
         REGISTRY.setdefault(_question.id, _priority(_question, _position))
 
+# Questions about periods or pregnancy. Whatever chose them (a template, the
+# smart chooser, the learned ranker), they are never put to a man, and never
+# to a girl or woman outside the childbearing years.
+WOMEN_ONLY = frozenset({
+    "pregnant", "hx:preg:months", "hx:preg:movement",
+    *(f"symptom:{name}" for name in _PREGNANCY_SYMPTOMS),
+})
+_CHILDBEARING_AGES = (12, 50)
+
+
+def applies_to_patient(key: str, sex: str | None, age: int | None) -> bool:
+    """Whether a question can be asked of this patient at all."""
+    if key not in WOMEN_ONLY:
+        return True
+    if sex == "male":
+        return False
+    if age is not None and not _CHILDBEARING_AGES[0] <= age <= _CHILDBEARING_AGES[1]:
+        return False
+    # Pregnancy itself is asked only once the patient said she is a woman.
+    return key != "pregnant" or sex == "female"
+
+
+# The weakness check asks about blood loss. Heavy periods are one cause, but
+# only for a woman: a man is asked about the other kinds of bleeding.
+_BLOOD_LOSS_WORDING = {
+    "female": (
+        "Have you had heavy periods or black, tarry stools?",
+        "মাসিকে অনেক বেশি রক্ত যায়, বা পায়খানা কালো আলকাতরার মতো হয়েছে কি?",
+    ),
+    # Only slow blood loss belongs here: a "yes" means a doctor today. Blood
+    # in vomit or from the gums with fever is an emergency, asked among the
+    # danger checks, so it is never folded into this question.
+    "male": (
+        "Have you had black, tarry stools, or lost a lot of blood recently?",
+        "পায়খানা কালো আলকাতরার মতো হয়েছে, বা সম্প্রতি শরীর থেকে অনেক রক্ত গেছে কি?",
+    ),
+    None: (
+        "Have you had black, tarry stools, lost a lot of blood recently, or (for women) very heavy periods?",
+        "পায়খানা কালো আলকাতরার মতো, সম্প্রতি অনেক রক্ত যাওয়া, বা (নারীদের) মাসিকে অনেক বেশি রক্ত গেছে কি?",
+    ),
+}
+
+
+def worded_for_patient(question: Question, sex: str | None) -> Question:
+    """The question in the wording that fits this patient's sex."""
+    if question.id != "hx:fatigue:blood_loss":
+        return question
+    en, bn = _BLOOD_LOSS_WORDING.get(sex, _BLOOD_LOSS_WORDING[None])
+    return replace(question, text_en=en, text_bn=bn)
+
 
 def active_templates(symptoms: set[str], presenting: set[str] | None = None) -> list[Template]:
     """Templates for the reported complaints, the most acute first.

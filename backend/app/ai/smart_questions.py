@@ -12,8 +12,16 @@ After the danger checks, two kinds of question remain:
   already use the symptoms, age, temperature, duration and every answer, so
   the questions change whenever any of those change.
 
-The interview stops once one cause is clearly ahead, when no question would
-tell the causes apart, or after MAX_SMART_QUESTIONS.
+Seriousness changes how hard it looks. While a serious illness (dengue,
+typhoid, appendicitis, anything the knowledge base marks as a red flag) is
+still in doubt, the chooser also values questions that confirm or rule it
+out, the interview does not stop on a milder leader, and it may ask up to
+MAX_SERIOUS_QUESTIONS. A mild presentation stops after MAX_SMART_QUESTIONS
+at most, and as soon as one cause is clearly ahead.
+
+Questions from the doctor's checklist for the patient's own complaints
+(``related``) are preferred to equally useful questions about something the
+patient never mentioned.
 """
 from __future__ import annotations
 
@@ -22,13 +30,28 @@ from typing import Optional
 
 from .conditions import CONDITIONS
 from .differential import answer_likelihoods, answer_options, symptom_yes
-from .history_taking import REGISTRY, SAFETY_PRIORITY
+from .history_taking import REGISTRY, SAFETY_PRIORITY, applies_to_patient
 
 MAX_SMART_QUESTIONS = 5
+# While a serious illness is in doubt the interview may ask a few more.
+MAX_SERIOUS_QUESTIONS = 8
 STOP_CHANCE = 0.60
 STOP_RATIO = 2.0
 MIN_GAIN_BITS = 0.05
 TOP_CANDIDATES = 6
+# A serious illness with at least this chance is not left unresolved: the
+# interview does not stop on a milder leader while it is open.
+SERIOUS_DOUBT = 0.15
+# Once the answers point to a serious illness (it leads, or reaches this
+# chance, and the answers raised it by RISE over the note alone), the
+# interview may ask up to MAX_SERIOUS_QUESTIONS to be sure. A fever that
+# only starts with dengue ahead because of the season does not qualify.
+SERIOUS_SUSPECT = 0.35
+RISE = 1.25
+# How much settling "serious or not" counts next to telling causes apart.
+SERIOUS_WEIGHT = 1.0
+# A question about the patient's own complaint wins a near tie.
+RELATED_BONUS = 1.25
 
 # Days answered to "how long", in buckets a patient would recognise.
 _DURATION_BUCKETS = (1, 4, 10, 21, 90)
@@ -59,6 +82,50 @@ def settled(chances: list[dict]) -> bool:
     top = chances[0]["chance"]
     second = chances[1]["chance"] if len(chances) > 1 else 0.0
     return top >= STOP_CHANCE and top >= STOP_RATIO * second
+
+
+def is_serious(condition: str) -> bool:
+    """A condition that needs a doctor soon, or is an emergency."""
+    entry = CONDITIONS.get(condition, {})
+    return bool(entry.get("red_flag") or entry.get("serious"))
+
+
+def _confirmed_serious(chances: list[dict]) -> bool:
+    return bool(chances) and settled(chances) and is_serious(chances[0]["condition"])
+
+
+def serious_in_doubt(chances: list[dict]) -> bool:
+    """A serious illness is possible but neither confirmed nor ruled out."""
+    if _confirmed_serious(chances):
+        return False
+    return any(is_serious(item["condition"]) and item["chance"] >= SERIOUS_DOUBT
+               for item in chances[:TOP_CANDIDATES])
+
+
+def serious_suspected(chances: list[dict], before: list[dict] | None = None) -> bool:
+    """The answers point to a serious illness that is not yet confirmed.
+
+    ``before`` are the chances from the note alone; when given, the serious
+    illness must also have risen since, so only the answers can extend the
+    interview.
+    """
+    if not chances or _confirmed_serious(chances):
+        return False
+    earlier = {item["condition"]: item["chance"] for item in before or []}
+
+    def rose(item: dict) -> bool:
+        return before is None or item["chance"] >= RISE * earlier.get(item["condition"], 0.0)
+
+    for rank, item in enumerate(chances[:TOP_CANDIDATES]):
+        threshold = SERIOUS_DOUBT if rank == 0 else SERIOUS_SUSPECT
+        if is_serious(item["condition"]) and item["chance"] >= threshold and rose(item):
+            return True
+    return False
+
+
+def done(chances: list[dict]) -> bool:
+    """Nothing more to find out: one cause leads and no serious one is open."""
+    return settled(chances) and not serious_in_doubt(chances)
 
 
 def _duration_fit(condition: str, days: int) -> float:
@@ -127,7 +194,27 @@ def information_gain(question_id: str, chances: list[dict]) -> float:
     return _entropy(prior) - expected
 
 
-def _candidates(chances: list[dict], known: set[str], answers: dict, duration_known: bool) -> set[str]:
+def serious_gain(question_id: str, chances: list[dict]) -> float:
+    """Expected drop in uncertainty, in bits, about whether the cause is serious."""
+    conditions, prior = _prior(chances)
+    serious = [is_serious(condition) for condition in conditions]
+    if all(serious) or not any(serious):
+        return 0.0
+
+    def uncertainty(dist: list[float]) -> float:
+        mass = sum(p for p, flag in zip(dist, serious, strict=True) if flag)
+        return _entropy([mass, 1 - mass])
+
+    expected = 0.0
+    for likelihood, factors in _answer_model(question_id, conditions).values():
+        answer = sum(p * q for p, q in zip(prior, likelihood, strict=True))
+        if answer > 0:
+            expected += answer * uncertainty(_posterior(prior, factors))
+    return max(0.0, uncertainty(prior) - expected)
+
+
+def _candidates(chances: list[dict], known: set[str], answers: dict, duration_known: bool,
+                sex: str | None = None, age: int | None = None) -> set[str]:
     pool: set[str] = set()
     for item in chances[:TOP_CANDIDATES]:
         entry = CONDITIONS[item["condition"]]
@@ -138,33 +225,43 @@ def _candidates(chances: list[dict], known: set[str], answers: dict, duration_kn
         )
         if entry.get("duration") and not duration_known:
             pool.add("duration")
-    return {key for key in pool if key not in answers}
+    return {key for key in pool if key not in answers and applies_to_patient(key, sex, age)}
 
 
 def smart_question(
     chances: list[dict], *, known: set[str], answers: dict, duration_known: bool,
+    sex: str | None = None, age: int | None = None, related: frozenset[str] | set[str] = frozenset(),
 ) -> tuple[Optional[str], float]:
-    """The most informative question still worth asking, and its gain."""
-    if settled(chances) or len(chances) < 2:
+    """The most useful question still worth asking, and its value in bits."""
+    if done(chances) or len(chances) < 2:
         return None, 0.0
-    scored = sorted(
-        ((information_gain(key, chances), key) for key in _candidates(chances, known, answers, duration_known)),
-        key=lambda pair: (-pair[0], pair[1]),
-    )
-    if not scored or scored[0][0] < MIN_GAIN_BITS:
-        return None, scored[0][0] if scored else 0.0
-    return scored[0][1], scored[0][0]
+    careful = serious_in_doubt(chances)
+    scored = []
+    for key in _candidates(chances, known, answers, duration_known, sex, age):
+        value = information_gain(key, chances)
+        if careful:
+            value += SERIOUS_WEIGHT * serious_gain(key, chances)
+        rank = value * (RELATED_BONUS if key in related else 1.0)
+        scored.append((rank, value, key))
+    useful = sorted((item for item in scored if item[1] >= MIN_GAIN_BITS), key=lambda item: (-item[0], item[2]))
+    if not useful:
+        return None, max((item[1] for item in scored), default=0.0)
+    return useful[0][2], useful[0][1]
 
 
 def urgency_question(
     symptoms: set[str], negated: set[str], answers: dict, *,
-    basics: list[str], duration_known: bool, level: int,
+    basics: list[str], duration_known: bool, level: int, presenting: set[str] | None = None,
+    fever_measured: bool = False,
 ) -> Optional[str]:
     """A question whose answer could complete an urgency rule, in clinical order.
 
     ``basics`` are the age, sex and pregnancy questions the history rules
     still want for this presentation (pregnancy decides several danger rules).
+    ``presenting`` is what the patient came with: an eye injury is asked about
+    for an eye complaint, not for an eye pain agreed to during a fever.
     """
+    presenting = symptoms if presenting is None else presenting
     checks = list(basics)
     fever_known = bool(symptoms & _FEVER)
     if symptoms & (_URINARY | {"blood_in_urine"}):
@@ -174,7 +271,8 @@ def urgency_question(
                 checks.append("symptom:burning_urination")
         elif fever_known:
             checks.append("hx:urine:flank")
-        elif not negated & _FEVER:
+        elif not negated & _FEVER and not fever_measured:
+            # A thermometer reading already decided it.
             checks.append("symptom:fever")
     if "chest_pain" in symptoms:
         # Pressing pain points to the heart, sharp pain to the lungs.
@@ -185,7 +283,7 @@ def urgency_question(
         checks.append("hx:cough:sputum")
     if "sore_throat" in symptoms:
         checks.append("hx:throat:saliva")
-    if symptoms & _EYE:
+    if presenting & _EYE:
         checks.append("hx:eye:injury")
     if symptoms & (_RASH | {"itching"}):
         # Sores in the mouth or eyes with a skin complaint can be a drug reaction.

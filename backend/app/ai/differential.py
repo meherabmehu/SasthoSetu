@@ -478,7 +478,7 @@ _YES_REASONS = {
     "hx:dizzy:fainted": ("fainted", "অজ্ঞান হয়েছিলেন"),
     "hx:throat:white_patches": ("white patches in the throat", "গলার পেছনে সাদা দাগ"),
     "hx:eye:red": ("red eye", "চোখ লাল"),
-    "hx:fatigue:blood_loss": ("heavy periods or black stools", "অতিরিক্ত মাসিক বা কালো পায়খানা"),
+    "hx:fatigue:blood_loss": ("blood loss (black stools or heavy bleeding)", "রক্তক্ষরণ (কালো পায়খানা বা অনেক রক্তপাত)"),
     "pregnant": ("could be pregnant", "গর্ভবতী হতে পারেন"),
 }
 
@@ -577,13 +577,17 @@ def condition_chances(
             "chance": item["score"] / total,
             "reasons": _reasons(item, age=age, duration_days=duration_days, answers=answers,
                                 temperature_c=temperature_c),
+            # Symptoms and answers only: age and days alone name nothing.
+            "clinical_evidence": len(set(item["matched"])) + len(item["answer_hits"]),
         })
     return chances
 
 
 def likely_causes(chances: list[dict]) -> list[dict]:
     """The causes worth naming to the patient, with a rough chance each."""
-    if not chances or len(chances[0]["reasons"]) < LIKELY_CAUSE_MIN_EVIDENCE:
+    # Age and duration sharpen the chances but are no evidence of a cause on
+    # their own: "ear pain" at six is not "middle ear infection, about 90%".
+    if not chances or chances[0].get("clinical_evidence", 0) < LIKELY_CAUSE_MIN_EVIDENCE:
         return []
     causes = []
     for item in chances[:LIKELY_CAUSE_LIMIT]:
