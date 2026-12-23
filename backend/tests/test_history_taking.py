@@ -327,6 +327,11 @@ class SyntheticEvaluationTests(unittest.TestCase):
         self.assertEqual(0.0, report["benign_false_emergency_rate"])
         self.assertGreaterEqual(report["essential_coverage"]["overall"], 0.95)
         self.assertEqual(15, len(report["essential_coverage"]["per_complaint"]))
+        # The web interview asks the same history a page at a time.
+        self.assertEqual(1.0, report["grouped_not_less_urgent_rate"])
+        self.assertEqual(1.0, report["grouped_finding_met_rate"])
+        self.assertLessEqual(report["median_pages"], 3)
+        self.assertLessEqual(report["max_pages"], 5)
 
     def test_fixed_sample_runs_through_the_engine(self):
         """A small slice of the generated cases, scored live, so the engine and report cannot drift apart."""

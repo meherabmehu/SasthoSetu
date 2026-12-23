@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from app.ai.follow_up import next_questions  # noqa: E402
+from app.ai.follow_up import next_question_page, next_questions  # noqa: E402
 from app.ai.history_taking import MAX_HISTORY_QUESTIONS, SAFETY_PRIORITY  # noqa: E402
 from app.modules.symptom_checker.service import triage_symptoms  # noqa: E402
 from app.schemas.triage import TriageRequest  # noqa: E402
@@ -45,6 +45,22 @@ def _note_safety_questions(note: str) -> set[str]:
         question = state["questions"][0]
         answers[question["id"]] = _neutral(question)
     return set(answers)
+
+
+def _walk_pages(note: str, profile_answers: dict) -> tuple[int, dict]:
+    """The web interview: answer each page with the profile's answers."""
+    answers: dict[str, str] = {}
+    pages = 0
+    state = next_question_page(note)
+    for _ in range(MAX_TURNS):
+        fresh = [question for question in state["questions"] if question["id"] not in answers]
+        if not fresh:
+            break
+        pages += 1
+        for question in fresh:
+            answers[question["id"]] = profile_answers.get(question["id"], "unknown")
+        state = next_question_page(note, answers=answers)
+    return pages, answers
 
 
 def score_case(case: dict) -> dict:
@@ -78,6 +94,9 @@ def score_case(case: dict) -> dict:
     final = result.triage_level.value
     findings = {finding["code"] for finding in result.history_findings}
     expected_finding = case.get("expected_finding", "")
+    pages, page_answers = _walk_pages(note, profile_answers)
+    grouped = triage_symptoms(TriageRequest(symptoms=note, answers=page_answers), use_llm=False)
+    grouped_findings = {finding["code"] for finding in grouped.history_findings}
     return {
         "case_id": case["case_id"], "complaint": case["complaint"], "profile": case["profile"],
         "language": case["language"], "note": note, "asked": "|".join(ids),
@@ -96,6 +115,11 @@ def score_case(case: dict) -> dict:
         # An expected urgency floor must fire for its own reason, not just
         # land on the right level by another route.
         "finding_met": not expected_finding or expected_finding in findings,
+        # The same case asked a page at a time, as the web page does.
+        "pages": pages,
+        "grouped_level": grouped.triage_level.value,
+        "grouped_not_less_urgent": RANK[grouped.triage_level.value] >= RANK[final],
+        "grouped_finding_met": not expected_finding or expected_finding in grouped_findings,
     }
 
 
@@ -154,6 +178,10 @@ def summarize(rows: list[dict]) -> dict:
         "min_level_met_rate": _rate(rows, "min_level_met"),
         "finding_met_rate": _rate(rows, "finding_met"),
         "median_non_safety_questions": sorted(row["non_safety_questions"] for row in rows)[len(rows) // 2],
+        "median_pages": sorted(row["pages"] for row in rows)[len(rows) // 2],
+        "max_pages": max(row["pages"] for row in rows),
+        "grouped_not_less_urgent_rate": _rate(rows, "grouped_not_less_urgent"),
+        "grouped_finding_met_rate": _rate(rows, "grouped_finding_met"),
     }
 
 

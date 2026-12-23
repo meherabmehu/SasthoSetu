@@ -55,7 +55,7 @@ retrained imaging models use the grouped research evaluation linked below.
 | Capability | Detail |
 |---|---|
 | **Bilingual triage** | Bangla, Banglish, English and code-switched input. Deterministic red-flag layer plus a calibrated ML classifier |
-| **Doctor-style interview** | Up to 8 follow-up questions from 15 reviewed complaint templates (age, sex and pregnancy when relevant, the complaint's key points, severity and course), danger questions first; answers can only raise urgency. Scored on 1,268 synthetic cases (340 with two complaints) in `backend/app/modules/docs/history_interview_evaluation.json` ([details](docs/adaptive_symptom_interview.md#doctor-style-history)) |
+| **Doctor-style interview** | Up to 8 follow-up questions from 15 reviewed complaint templates (age, sex and pregnancy when relevant, the complaint's key points, severity and course), danger questions first; answers can only raise urgency. The web page asks them in about 3 pages (danger signs, basics, the complaint) instead of one screen each. Scored on 1,268 synthetic cases (340 with two complaints) in `backend/app/modules/docs/history_interview_evaluation.json` ([details](docs/adaptive_symptom_interview.md#doctor-style-history)) |
 | **Clinical safety** | 11 hard-coded red-flag rules that can only escalate, plus deterministic detection of emergencies described as events: poisoning or overdose, suicidal intent, drowning, anaphylaxis, and WHO danger signs in young children and pregnancy. Machine learning never lowers a severity a rule has raised |
 | **Doctor matching** | Ranked by soonest availability, filtered to BMDC-verified doctors |
 | **Consultations** | Notes, diagnosis, two-way messaging between patient and clinician; records become append-only once signed |

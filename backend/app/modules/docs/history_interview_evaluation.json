@@ -32,5 +32,9 @@
   "never_lowered_rate": 1.0,
   "min_level_met_rate": 1.0,
   "finding_met_rate": 1.0,
-  "median_non_safety_questions": 8
+  "median_non_safety_questions": 8,
+  "median_pages": 3,
+  "max_pages": 4,
+  "grouped_not_less_urgent_rate": 1.0,
+  "grouped_finding_met_rate": 1.0
 }

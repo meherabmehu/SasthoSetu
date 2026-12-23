@@ -55,11 +55,31 @@ No question is written by an LLM.
 
 At most **8** non-danger questions are asked. Symptoms the patient already
 confirmed with a chip do not use up a question. Every choice question has a
-"Not sure" answer, which counts as answered. The browser shows "Question 3 of
-up to 8" / "প্রশ্ন ৩ / সর্বোচ্চ ৮" and asks again with a short hint when an
-age or number of months cannot be read. Ages are read from "35", "৩৫",
+"Not sure" answer, which counts as answered. The page asks again with a short
+hint when an age or number of months cannot be read. Ages are read from "35", "৩৫",
 "35 bochor" or "6 mash" (an infant). "2 bochor 6 mash" is read as 2 years, and a
 negative age is refused.
+
+### A page at a time on the web
+
+Asked one by one, the history took 9 screens (up to 11). The web page now asks
+it a page at a time (`grouped: true` on `/triage/follow-up`):
+
+1. Danger signs, with "None of these" / "এগুলোর কোনোটিই নয়", which answers No
+   to all of them. Any "Yes" ends the interview as an emergency.
+2. Age, how long and sex.
+3. The complaint itself: pregnancy when relevant, its key points, severity and
+   course.
+
+A page is the run of questions the one-at-a-time engine would ask next. It is
+found by running the engine ahead with "No" for yes/no checks and "Not sure"
+for the rest, until the stage changes. The engine still decides every question
+and its order, so the rules above are unchanged. Real answers are applied when
+the page comes back, so a question they open arrives as one short extra page.
+For example, pregnancy follows a "female" answer. The page shows "Step 2 of about 3" / "ধাপ ২ /
+আনুমানিক ৩", marks any unanswered question, and says "See my result" /
+"ফলাফল দেখুন" on what should be the last page. SMS, IVR and CHW visits, and
+clients that do not send `grouped`, still get one question per response.
 
 There are 15 templates: fever, headache, chest pain, abdominal pain, cough,
 breathing difficulty, diarrhoea/vomiting, urinary symptoms, back/joint pain,
@@ -118,6 +138,8 @@ both and fails on any difference.
 | Benign answers wrongly ending as an emergency | 0% |
 | Answers lowering the result below the note alone | 0% |
 | Median non-danger questions | 8 |
+| Pages on the web (median, most) | 3, 4 |
+| Paged result at least as urgent as one at a time, with the same findings | 100% |
 
 Building the evaluation and walking the browser found and fixed five
 defects: severity was cut off by the cap in most interviews (so "severe"
