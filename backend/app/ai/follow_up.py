@@ -8,7 +8,7 @@ engine after normalisation.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
@@ -22,6 +22,7 @@ from .differential import differential
 from .emergency_events import detect_emergency_events
 from .extraction import ExtractionResult, extract, normalize
 from .lexicon import SYMPTOMS
+from .questions import YES_NO, Question
 from .safety import check_red_flags
 
 FEVER_EMERGENCY_TEMP_C = 40.0
@@ -112,26 +113,6 @@ def interview_safety_flags(result, answers, age=None, temperature_c=None):
             flags.append(event)
             raised.add(event["flag"])
     return flags
-
-
-@dataclass(frozen=True)
-class Question:
-    id: str
-    text_en: str
-    text_bn: str
-    kind: str = "single_choice"
-    options: tuple[dict[str, str], ...] = ()
-    priority: int = 50
-    trigger: tuple[str, ...] = ()
-    disease_tags: tuple[str, ...] = ()
-    learned_ranked: bool = False
-
-
-YES_NO = (
-    {"value": "yes", "label_en": "Yes", "label_bn": "হ্যাঁ"},
-    {"value": "no", "label_en": "No", "label_bn": "না"},
-    {"value": "unknown", "label_en": "Not sure", "label_bn": "নিশ্চিত নই"},
-)
 
 
 QUESTIONS: tuple[Question, ...] = (

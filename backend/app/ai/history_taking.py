@@ -1,0 +1,322 @@
+# -*- coding: utf-8 -*-
+"""Doctor-style history taking: core questions and complaint templates.
+
+A clinician who hears "my chest hurts" does not ask one question and stop.
+They take a short, ordered history: danger signs first, then who the
+patient is (age, and sex or pregnancy when it matters), then the standard
+points about the complaint itself (where, what it feels like, does it
+spread, what makes it worse, what comes with it), then how bad it is and
+which way it is going, then relevant background.
+
+This module holds that history as reviewed data. It does not choose the
+next question on its own: ``follow_up.next_questions`` merges these
+candidates with the existing safety questions and enforces the cap. The
+wording is plain, Bangla first, and written for a patient rather than a
+clinician. It has not yet been reviewed by a Bangla-speaking clinician;
+see ``docs/adaptive_symptom_interview.md``.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, replace
+
+from .lexicon import SYMPTOMS
+from .questions import YES_NO, Question
+from .safety import check_red_flags
+
+MAX_HISTORY_QUESTIONS = 8
+# Every question at or above this priority is a safety question. Safety
+# questions are asked first and are never removed by the cap.
+SAFETY_PRIORITY = 112
+_TEMPLATE_TOP = 107
+_TEMPLATE_FLOOR = 90
+_RED_FLAG_QUESTION_PRIORITY = 113
+
+
+def _options(*rows: tuple[str, str, str]) -> tuple[dict[str, str], ...]:
+    return tuple({"value": value, "label_en": en, "label_bn": bn} for value, en, bn in rows)
+
+
+def _yes_no(key: str, en: str, bn: str) -> Question:
+    return Question(key, en, bn, options=YES_NO)
+
+
+def _choice(key: str, en: str, bn: str, *rows: tuple[str, str, str]) -> Question:
+    return Question(key, en, bn, options=_options(*rows))
+
+
+CORE: dict[str, Question] = {
+    "age": Question("age", "How old is the patient (in years)?", "রোগীর বয়স কত (বছর)?", "number", priority=111),
+    "sex": _choice(
+        "sex", "Is the patient female or male?", "রোগী নারী না পুরুষ?",
+        ("female", "Female", "নারী"), ("male", "Male", "পুরুষ"), ("other", "Prefer not to say", "বলতে চাই না"),
+    ),
+    "pregnant": _yes_no(
+        "pregnant", "Could you be pregnant, or has your period been missed?",
+        "আপনি কি গর্ভবতী হতে পারেন, বা মাসিক বন্ধ আছে?",
+    ),
+    "severity": _choice(
+        "severity", "How bad is it right now?", "এখন কষ্টটা কতটা বেশি?",
+        ("mild", "Mild — I can do my usual work", "হালকা — স্বাভাবিক কাজ করতে পারছি"),
+        ("moderate", "Moderate — it gets in the way", "মাঝারি — কাজে অসুবিধা হচ্ছে"),
+        ("severe", "Severe — I cannot do my usual work", "তীব্র — স্বাভাবিক কাজ করতে পারছি না"),
+    ),
+    "course": _choice(
+        "course", "Since it started, is it getting better, staying the same or getting worse?",
+        "শুরু হওয়ার পর থেকে এটা কি কমছে, একই আছে, নাকি বাড়ছে?",
+        ("better", "Getting better", "কমছে"), ("same", "About the same", "একই রকম"), ("worse", "Getting worse", "বাড়ছে"),
+    ),
+    "chronic_conditions": _choice(
+        "chronic_conditions", "Do you have a long-term illness?", "আপনার কি দীর্ঘমেয়াদি কোনো রোগ আছে?",
+        ("none", "None", "নেই"), ("diabetes", "Diabetes", "ডায়াবেটিস"),
+        ("high_bp", "High blood pressure", "উচ্চ রক্তচাপ"), ("heart", "Heart disease", "হৃদরোগ"),
+        ("lung", "Asthma or lung disease", "হাঁপানি বা ফুসফুসের রোগ"), ("kidney", "Kidney disease", "কিডনির রোগ"),
+        ("several", "More than one of these", "একাধিক"),
+    ),
+    "medicines": Question(
+        "medicines", "Are you taking any regular medicines? Write their names, or write 'none'.",
+        "নিয়মিত কোনো ওষুধ খান? নাম লিখুন, না খেলে লিখুন 'না'।", "free_text",
+    ),
+}
+_CORE_PRIORITY = {"age": 111, "sex": 109, "pregnant": 108, "severity": 89, "course": 88,
+                  "chronic_conditions": 61, "medicines": 60}
+
+
+def _symptom(key: str, en: str, bn: str) -> Question:
+    if key not in SYMPTOMS:
+        raise ValueError(f"Unknown symptom in a history template: {key}")
+    return _yes_no(f"symptom:{key}", en, bn)
+
+
+@dataclass(frozen=True)
+class Template:
+    complaint: str
+    triggers: frozenset[str]
+    questions: tuple[Question, ...]
+    sex_relevant: bool = False
+
+    @property
+    def essential(self) -> tuple[str, ...]:
+        return tuple(question.id for question in self.questions[:3])
+
+
+_T = Template
+TEMPLATES: dict[str, Template] = {t.complaint: t for t in (
+    _T("fever", frozenset({"fever", "high_fever"}), (
+        _choice("hx:fever:measured", "If you measured it, how high was the temperature?",
+                "থার্মোমিটারে মাপলে জ্বর কত ছিল?",
+                ("below_100", "Below 100°F", "১০০°F এর কম"), ("100_102", "100–102°F", "১০০–১০২°F"),
+                ("above_102", "Above 102°F", "১০২°F এর বেশি"), ("not_measured", "Not measured", "মাপা হয়নি")),
+        _yes_no("hx:fever:chills", "Do you shiver or feel very cold when the fever comes?",
+                "জ্বর আসার সময় কি কাঁপুনি দেয় বা খুব শীত লাগে?"),
+        _choice("hx:fever:pattern", "Is the fever there all the time, or does it come and go?",
+                "জ্বর কি সবসময় থাকে, নাকি আসে-যায়?",
+                ("constant", "All the time", "সবসময়"), ("comes_and_goes", "Comes and goes", "আসে-যায়"),
+                ("night_only", "Mostly at night", "বেশিরভাগ রাতে")),
+        _symptom("body_ache", "Do you have body or muscle aches?", "শরীরে বা মাংসপেশিতে ব্যথা আছে কি?"),
+    )),
+    _T("headache", frozenset({"headache"}), (
+        _choice("hx:headache:site", "Where is the headache?", "মাথার কোথায় ব্যথা?",
+                ("one_side", "One side", "এক পাশে"), ("both_sides", "Both sides", "দুই পাশে"),
+                ("forehead", "Forehead", "কপালে"), ("back_of_head", "Back of the head", "মাথার পেছনে")),
+        _choice("hx:headache:character", "What does the headache feel like?", "ব্যথাটা কেমন লাগে?",
+                ("throbbing", "Throbbing, pulsing", "দপদপ করে"), ("pressing", "Pressing, tight band", "চেপে ধরার মতো"),
+                ("sharp", "Sharp, stabbing", "তীক্ষ্ণ, খোঁচা দেওয়ার মতো")),
+        _symptom("stiff_neck", "Is your neck stiff, so that bending your chin to your chest hurts?",
+                 "ঘাড় কি শক্ত হয়ে গেছে, থুতনি বুকে লাগাতে ব্যথা লাগে?"),
+        _symptom("blurred_vision", "Is your vision blurred or changed?", "চোখে কি ঝাপসা দেখছেন বা দৃষ্টি বদলেছে?"),
+        _symptom("vomiting", "Have you vomited with the headache?", "মাথাব্যথার সঙ্গে বমি হয়েছে কি?"),
+    ), sex_relevant=True),
+    _T("chest_pain", frozenset({"chest_pain"}), (
+        _choice("hx:chest:site", "Where in the chest is the pain?", "বুকের কোথায় ব্যথা?",
+                ("centre", "Centre of the chest", "বুকের মাঝখানে"), ("left", "Left side", "বাম দিকে"),
+                ("right", "Right side", "ডান দিকে"), ("all_over", "All over", "পুরো বুকে")),
+        _choice("hx:chest:character", "What does the pain feel like?", "ব্যথাটা কেমন লাগে?",
+                ("pressure", "Pressure, squeezing or heaviness", "চাপ, চেপে ধরা বা ভারী লাগা"),
+                ("sharp", "Sharp, worse when breathing in", "তীক্ষ্ণ, শ্বাস নিলে বাড়ে"),
+                ("burning", "Burning", "জ্বালাপোড়া")),
+        _yes_no("hx:chest:radiation", "Does the pain spread to your arm, jaw, neck or back?",
+                "ব্যথা কি হাত, চোয়াল, ঘাড় বা পিঠে ছড়িয়ে যায়?"),
+        _yes_no("hx:chest:exertion", "Does it get worse when you walk or climb stairs?",
+                "হাঁটলে বা সিঁড়ি উঠলে কি ব্যথা বাড়ে?"),
+        _symptom("sweating", "Are you sweating heavily with the pain?", "ব্যথার সঙ্গে কি খুব ঘাম হচ্ছে?"),
+    )),
+    _T("abdominal_pain", frozenset({"abdominal_pain"}), (
+        _choice("hx:abdomen:site", "Where in the belly is the pain?", "পেটের কোথায় ব্যথা?",
+                ("upper", "Upper belly", "পেটের উপরের দিকে"), ("around_navel", "Around the navel", "নাভির চারপাশে"),
+                ("lower_right", "Lower right", "নিচে ডান দিকে"), ("lower_left", "Lower left", "নিচে বাম দিকে"),
+                ("lower_middle", "Lower middle", "তলপেটের মাঝখানে"), ("all_over", "All over", "পুরো পেটে")),
+        _choice("hx:abdomen:pattern", "Is the pain constant, or does it come in waves?",
+                "ব্যথা কি একটানা থাকে, নাকি ঢেউয়ের মতো আসে-যায়?",
+                ("constant", "Constant", "একটানা"), ("comes_and_goes", "Comes and goes", "আসে-যায়"),
+                ("cramping", "Cramping, twisting", "মোচড় দেওয়ার মতো")),
+        _symptom("vomiting", "Have you vomited?", "বমি হয়েছে কি?"),
+        _symptom("diarrhea", "Do you have loose or watery stools?", "পাতলা পায়খানা হচ্ছে কি?"),
+    ), sex_relevant=True),
+    _T("cough", frozenset({"cough"}), (
+        _choice("hx:cough:sputum", "Is the cough dry, or does it bring up phlegm?", "কাশি কি শুকনো, নাকি কফ ওঠে?",
+                ("dry", "Dry", "শুকনো"), ("phlegm", "With phlegm", "কফসহ"), ("blood", "With blood", "রক্তসহ")),
+        _symptom("fever", "Do you have a fever?", "জ্বর আছে কি?"),
+        _symptom("night_sweats", "Do you sweat heavily at night?", "রাতে কি খুব ঘাম হয়?"),
+        _symptom("weight_loss", "Have you lost weight without trying?", "চেষ্টা ছাড়াই কি ওজন কমে গেছে?"),
+    )),
+    _T("breathing", frozenset({"shortness_of_breath"}), (
+        _choice("hx:breath:onset", "Did the breathing trouble start suddenly or slowly?",
+                "শ্বাসকষ্ট কি হঠাৎ শুরু হয়েছে, নাকি ধীরে ধীরে?",
+                ("sudden", "Suddenly", "হঠাৎ"), ("gradual", "Slowly", "ধীরে ধীরে")),
+        _yes_no("hx:breath:exertion_only", "Does it happen only when you walk or work?",
+                "শুধু হাঁটলে বা কাজ করলে কি হয়?"),
+        _symptom("chest_pain", "Do you have chest pain?", "বুকে ব্যথা আছে কি?"),
+        _symptom("swelling_legs", "Are your legs or ankles swollen?", "পা বা গোড়ালি ফুলে গেছে কি?"),
+    )),
+    _T("gut", frozenset({"diarrhea", "vomiting"}), (
+        _choice("hx:gut:frequency", "How many times a day is it happening?", "দিনে কতবার হচ্ছে?",
+                ("under_3", "Fewer than 3", "৩ বারের কম"), ("3_to_5", "3 to 5 times", "৩ থেকে ৫ বার"),
+                ("6_plus", "6 or more", "৬ বা তার বেশি")),
+        _yes_no("hx:gut:shared_food", "Did others who ate the same food become ill too?",
+                "একই খাবার খেয়ে অন্য কেউ কি অসুস্থ হয়েছে?"),
+        _symptom("abdominal_pain", "Do you have belly pain?", "পেটে ব্যথা আছে কি?"),
+        _symptom("fever", "Do you have a fever?", "জ্বর আছে কি?"),
+    )),
+    _T("urinary", frozenset({"burning_urination", "frequent_urination", "blood_in_urine"}), (
+        _symptom("burning_urination", "Does it burn or hurt when you pass urine?", "প্রস্রাবের সময় জ্বালা বা ব্যথা করে কি?"),
+        _symptom("frequent_urination", "Do you need to pass urine much more often than usual?",
+                 "স্বাভাবিকের চেয়ে অনেক ঘন ঘন প্রস্রাব হচ্ছে কি?"),
+        _symptom("fever", "Do you have a fever or shivering?", "জ্বর বা কাঁপুনি আছে কি?"),
+        _yes_no("hx:urine:flank", "Do you have pain in your side or back, just below the ribs?",
+                "কোমরের পাশে বা পিঠে, পাঁজরের ঠিক নিচে ব্যথা আছে কি?"),
+        _symptom("blood_in_urine", "Have you seen blood in your urine?", "প্রস্রাবে রক্ত দেখেছেন কি?"),
+    ), sex_relevant=True),
+    _T("musculoskeletal", frozenset({"back_pain", "joint_pain"}), (
+        _yes_no("hx:msk:injury", "Did it start after a fall, injury or lifting something heavy?",
+                "পড়ে যাওয়া, আঘাত বা ভারী কিছু তোলার পর কি শুরু হয়েছে?"),
+        _yes_no("hx:msk:radiation", "Does the pain shoot down your leg or arm?",
+                "ব্যথা কি পা বা হাত বেয়ে নিচে নামে?"),
+        _symptom("swelling", "Is the painful area swollen?", "ব্যথার জায়গাটা কি ফুলে গেছে?"),
+        _yes_no("hx:msk:night", "Is the pain worse at night or when resting?", "রাতে বা বিশ্রামে কি ব্যথা বেশি হয়?"),
+        _yes_no("hx:msk:numbness", "Do you have numbness or weakness in your legs, or trouble controlling urine or stool?",
+                "পায়ে অবশ ভাব বা দুর্বলতা, বা প্রস্রাব-পায়খানা ধরে রাখতে সমস্যা আছে কি?"),
+    )),
+    _T("skin", frozenset({"rash", "skin_rash", "itching"}), (
+        _yes_no("hx:skin:spreading", "Is the rash spreading?", "র‍্যাশ কি ছড়িয়ে পড়ছে?"),
+        _yes_no("hx:skin:new_medicine", "Did it start after a new medicine, food or cream?",
+                "নতুন কোনো ওষুধ, খাবার বা ক্রিম ব্যবহারের পর কি শুরু হয়েছে?"),
+        _yes_no("hx:skin:mucosa", "Are there blisters or sores in your mouth, eyes or private parts?",
+                "মুখে, চোখে বা গোপনাঙ্গে ফোস্কা বা ঘা আছে কি?"),
+        _symptom("fever", "Do you have a fever?", "জ্বর আছে কি?"),
+    )),
+    _T("dizziness", frozenset({"dizziness"}), (
+        _choice("hx:dizzy:type", "What kind of dizziness is it?", "মাথা ঘোরা কেমন?",
+                ("spinning", "The room spins", "চারপাশ ঘুরছে মনে হয়"),
+                ("light_headed", "Light-headed, about to faint", "মাথা হালকা, অজ্ঞান হয়ে যাব মনে হয়"),
+                ("unsteady", "Unsteady when walking", "হাঁটতে গেলে টলমল লাগে")),
+        _yes_no("hx:dizzy:fainted", "Have you fainted?", "অজ্ঞান হয়ে গিয়েছিলেন কি?"),
+        _symptom("palpitations", "Do you feel your heart racing or pounding?", "বুক ধড়ফড় করে কি?"),
+        _symptom("one_sided_numbness", "Is one side of your face, arm or leg numb or weak?",
+                 "মুখ, হাত বা পায়ের এক পাশ কি অবশ বা দুর্বল লাগছে?"),
+    ), sex_relevant=True),
+    _T("sore_throat", frozenset({"sore_throat"}), (
+        _yes_no("hx:throat:saliva", "Is it so painful that you cannot swallow your own saliva?",
+                "এত ব্যথা যে নিজের থুথুও গিলতে পারছেন না?"),
+        _yes_no("hx:throat:white_patches", "Are there white patches at the back of your throat?",
+                "গলার ভেতরে কি সাদা দাগ দেখা যায়?"),
+        _symptom("fever", "Do you have a fever?", "জ্বর আছে কি?"),
+        _symptom("cough", "Do you have a cough?", "কাশি আছে কি?"),
+    )),
+    _T("eye", frozenset({"eye_pain", "blurred_vision"}), (
+        _yes_no("hx:eye:red", "Is the eye red?", "চোখ কি লাল হয়ে আছে?"),
+        _yes_no("hx:eye:injury", "Did something hit the eye, or did a chemical get into it?",
+                "চোখে কি কিছু লেগেছে, বা কোনো রাসায়নিক পড়েছে?"),
+        _yes_no("hx:eye:sudden_loss", "Did you suddenly lose part or all of your vision?",
+                "হঠাৎ কি আংশিক বা পুরো দৃষ্টি চলে গেছে?"),
+        _symptom("headache", "Do you have a headache too?", "সঙ্গে মাথাব্যথা আছে কি?"),
+    )),
+    _T("fatigue", frozenset({"weakness", "fatigue"}), (
+        _symptom("weight_loss", "Have you lost weight without trying?", "চেষ্টা ছাড়াই কি ওজন কমে গেছে?"),
+        _symptom("excessive_thirst", "Are you very thirsty all the time?", "সবসময় কি খুব পিপাসা লাগে?"),
+        _symptom("frequent_urination", "Are you passing urine much more often?", "অনেক ঘন ঘন প্রস্রাব হচ্ছে কি?"),
+        _yes_no("hx:fatigue:blood_loss", "Have you had heavy periods or black, tarry stools?",
+                "মাসিকে অনেক বেশি রক্ত যায়, বা পায়খানা কালো আলকাতরার মতো হয়েছে কি?"),
+        _symptom("low_mood", "Have you been feeling low or lost interest in things?",
+                 "মন খারাপ থাকে বা কোনো কিছুতে আগ্রহ পাচ্ছেন না?"),
+    ), sex_relevant=True),
+    _T("pregnancy", frozenset({"missed_period", "pregnancy_bleeding", "pregnancy_pain"}), (
+        Question("hx:preg:months", "How many months pregnant are you?", "কত মাসের গর্ভবতী?", "number"),
+        _yes_no("hx:preg:movement", "If you are past five months, has the baby been moving less than usual?",
+                "পাঁচ মাস পার হলে, বাচ্চার নড়াচড়া কি স্বাভাবিকের চেয়ে কমে গেছে?"),
+        _symptom("headache", "Do you have a severe headache?", "তীব্র মাথাব্যথা আছে কি?"),
+        _symptom("blurred_vision", "Is your vision blurred?", "চোখে ঝাপসা দেখছেন কি?"),
+        _symptom("swelling_legs", "Are your face, hands or feet swollen?", "মুখ, হাত বা পা ফুলে গেছে কি?"),
+    )),
+)}
+_CONTEXT_TEMPLATES = {"chest_pain", "breathing", "dizziness", "fatigue"}
+_PREGNANCY_SYMPTOMS = {"missed_period", "pregnancy_bleeding", "pregnancy_pain"}
+_PREGNANT_WORDS = re.compile(r"গর্ভবতী|গর্ভাবস্থা|অন্তঃসত্ত্বা|pregnan|pet e baccha|pete baccha|garbhabati|gorbhoboti")
+
+
+def _priority(question: Question, slot: int | None) -> Question:
+    symptom = question.id.removeprefix("symptom:")
+    if question.id.startswith("symptom:") and check_red_flags([symptom]):
+        return replace(question, priority=_RED_FLAG_QUESTION_PRIORITY)
+    if slot is None:
+        return replace(question, priority=_CORE_PRIORITY[question.id])
+    return replace(question, priority=max(_TEMPLATE_FLOOR, _TEMPLATE_TOP - slot))
+
+
+REGISTRY: dict[str, Question] = {key: _priority(question, None) for key, question in CORE.items()}
+for _template in TEMPLATES.values():
+    for _position, _question in enumerate(_template.questions):
+        REGISTRY.setdefault(_question.id, _priority(_question, _position))
+
+
+def active_templates(symptoms: set[str]) -> list[Template]:
+    """Templates for the reported complaints, the most acute first."""
+    matched = [template for template in TEMPLATES.values() if template.triggers & symptoms]
+    return sorted(matched, key=lambda t: (-max(SYMPTOMS[s]["level"] for s in t.triggers & symptoms), t.complaint))
+
+
+def pregnancy_known(symptoms: set[str], note: str) -> bool:
+    return bool(symptoms & _PREGNANCY_SYMPTOMS) or bool(_PREGNANT_WORDS.search(note.lower()))
+
+
+def history_candidates(
+    symptoms: set[str], known: set[str], answers: dict[str, str],
+    age: int | None, sex: str | None, pregnant_known: bool,
+) -> list[Question]:
+    """Applicable, unanswered history questions, in clinical order."""
+    if not symptoms:
+        return []
+    templates = active_templates(symptoms)
+    sex = sex or answers.get("sex")
+    sex_relevant = any(t.sex_relevant for t in templates)
+    asked: list[Question] = []
+
+    def offer(question: Question) -> None:
+        if question.id in answers or any(q.id == question.id for q in asked):
+            return
+        if question.id.startswith("symptom:") and question.id.removeprefix("symptom:") in known:
+            return
+        asked.append(question)
+
+    if age is None:
+        offer(REGISTRY["age"])
+    if sex_relevant and not sex:
+        offer(REGISTRY["sex"])
+    if (sex_relevant and sex == "female" and not pregnant_known
+            and (age is None or 12 <= age <= 50)):
+        offer(REGISTRY["pregnant"])
+    slot = 0
+    for template in templates:
+        for question in template.questions:
+            if question.id in REGISTRY and REGISTRY[question.id].priority >= SAFETY_PRIORITY:
+                offer(REGISTRY[question.id])
+            else:
+                offer(_priority(question, slot))
+            slot += 1
+    offer(REGISTRY["severity"])
+    offer(REGISTRY["course"])
+    if ((age is not None and age >= 40) or answers.get("pregnant") == "yes"
+            or any(t.complaint in _CONTEXT_TEMPLATES for t in templates)):
+        offer(REGISTRY["chronic_conditions"])
+        offer(REGISTRY["medicines"])
+    return asked
