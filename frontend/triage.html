@@ -299,6 +299,7 @@ const SYMPTOM_LABELS_BN = {
   accident_injury: 'দুর্ঘটনায় আঘাত', pregnancy_bleeding: 'গর্ভাবস্থায় রক্তপাত',
   pregnancy_pain: 'গর্ভাবস্থায় ব্যথা', missed_period: 'মাসিক বন্ধ',
   high_bp: 'উচ্চ রক্তচাপ', diabetes_symptoms: 'ডায়াবেটিসের লক্ষণ',
+  sweating: 'অনেক ঘাম', constipation: 'কোষ্ঠকাঠিন্য',
 };
 
 // The API may return either the canonical id ("shortness_of_breath") or its
@@ -704,10 +705,16 @@ function endInterview() {
 function renderFollowUps(payload, requestError) {
   const questions = payload.questions || [];
   if (!questions.length) return false;
+  // A page that comes back because one answer could not be read is the same
+  // step again, not the next one.
+  if (!requestError && !payload.invalid_answer_id) activeInterview.step = (activeInterview.step || 0) + 1;
   activeInterview.prompt = payload;
   form.inert = true;
   const bn = i18n.lang === 'bn';
-  const progress = payload.progress;
+  const progress = payload.progress || {};
+  const step = activeInterview.step || 1;
+  const lastPage = progress.grouped && progress.pages_left <= 1;
+  const steps = Math.max(step, step - 1 + (progress.pages_left || 1));
   const bnDigits = (n) => String(n).replace(/[0-9]/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
   const invalidMessages = {
     duration: ['দিনের সংখ্যা লিখুন, যেমন ২।', 'Enter the number of days, such as 2.'],
@@ -716,33 +723,54 @@ function renderFollowUps(payload, requestError) {
   };
   const invalid = invalidMessages[payload.invalid_answer_id];
   const invalidText = invalid ? (bn ? invalid[0] : invalid[1]) : '';
+  const yesNo = (q) => !['number', 'duration', 'free_text'].includes(q.kind)
+    && (q.options || []).every((o) => ['yes', 'no', 'unknown'].includes(o.value));
+  // Danger signs are asked together, and most people have none of them.
+  const dangerPage = questions.length > 1 && questions.every((q) => q.priority >= 112 && yesNo(q));
+  const heading = dangerPage
+    ? (bn ? 'এগুলোর কোনোটি আছে কি?' : 'Do you have any of these?')
+    : questions.length > 1
+      ? (bn ? 'কয়েকটি প্রশ্ন' : 'A few questions')
+      : (bn ? 'পরবর্তী প্রশ্ন' : 'Follow-up question');
+  const progressText = progress.grouped
+    ? (bn ? `ধাপ ${bnDigits(step)} / আনুমানিক ${bnDigits(steps)}` : `Step ${step} of about ${steps}`)
+    : progress.counts
+      ? (bn ? `প্রশ্ন ${bnDigits(progress.asked)} / সর্বোচ্চ ${bnDigits(progress.cap)}` : `Question ${progress.asked} of up to ${progress.cap}`)
+      : '';
+  const buttonText = lastPage
+    ? (bn ? 'ফলাফল দেখুন' : 'See my result')
+    : questions.length > 1
+      ? (bn ? 'পরের ধাপ' : 'Next')
+      : (bn ? 'উত্তর দিয়ে এগিয়ে যান' : 'Submit answer');
   resultEl.innerHTML = `<div class="card" id="followUpCard">
-    <h3>${bn ? 'পরবর্তী প্রশ্ন' : 'Follow-up question'}</h3>
-    ${progress?.counts ? `<p class="hint" id="followUpProgress">${bn ? `প্রশ্ন ${bnDigits(progress.asked)} / সর্বোচ্চ ${bnDigits(progress.cap)}` : `Question ${progress.asked} of up to ${progress.cap}`}</p>` : ''}
+    <h3>${heading}</h3>
+    ${progressText ? `<p class="hint" id="followUpProgress">${progressText}</p>` : ''}
     <div class="stack mt-4">${questions.map((q) => {
       const options = q.options || [];
+      const missing = q.id === payload.invalid_answer_id ? ' is-missing' : '';
       if (['number', 'duration', 'free_text'].includes(q.kind)) {
-        return `<label class="field"><span class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</span>
+        return `<div class="follow-up-row${missing}" data-row="${escapeHtml(q.id)}"><label class="field"><span class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</span>
           <input class="input follow-up-answer" data-question="${escapeHtml(q.id)}"
             type="text" maxlength="200" ${q.kind === 'duration' ? `placeholder="${bn ? 'যেমন ২' : 'For example, 2'}" aria-describedby="durationHint"` : ''}${q.kind === 'number' ? ` inputmode="numeric" placeholder="${bn ? 'যেমন ৩৫' : 'For example, 35'}"` : ''} /></label>
           ${q.kind === 'duration' ? `<div class="row">
             <button type="button" class="btn btn-sm btn-secondary" data-duration="0 days">${bn ? 'আজ থেকে' : 'Since today'}</button>
             <button type="button" class="btn btn-sm btn-secondary" data-duration="1 day">${bn ? 'গতকাল থেকে' : 'Since yesterday'}</button>
             <button type="button" class="btn btn-sm btn-secondary" data-duration="unknown">${bn ? 'মনে নেই' : 'I don’t remember'}</button>
-          </div><p class="hint" id="durationHint">${bn ? 'শুধু দিনের সংখ্যা লিখুন, যেমন ২। ঘণ্টা হলে লিখুন, যেমন ৫ ঘণ্টা।' : 'Enter the number of days, such as 2. For hours, include the unit, such as 5 hours.'}</p>` : ''}`;
+          </div><p class="hint" id="durationHint">${bn ? 'শুধু দিনের সংখ্যা লিখুন, যেমন ২। ঘণ্টা হলে লিখুন, যেমন ৫ ঘণ্টা।' : 'Enter the number of days, such as 2. For hours, include the unit, such as 5 hours.'}</p>` : ''}</div>`;
       }
       const choices = options.length ? options : [
         { value: 'yes', label_en: 'Yes', label_bn: 'হ্যাঁ' },
         { value: 'no', label_en: 'No', label_bn: 'না' },
         { value: 'unknown', label_en: 'Not sure', label_bn: 'নিশ্চিত নই' },
       ];
-      return `<fieldset class="field" style="border:0;padding:0"><legend class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</legend>
+      return `<fieldset class="field follow-up-row${missing}" data-row="${escapeHtml(q.id)}"><legend class="label">${escapeHtml(bn ? q.text_bn : q.text_en)}</legend>
         <div class="symptom-chips">${choices.map((o) => `<label class="chip"><input type="radio" name="follow-${escapeHtml(q.id)}" data-question="${escapeHtml(q.id)}" value="${escapeHtml(o.value)}"> ${escapeHtml(bn ? o.label_bn : o.label_en)}</label>`).join('')}</div></fieldset>`;
     }).join('')}</div>
     <p id="followUpError" class="error-text" role="alert" ${invalidText ? '' : 'hidden'}>
       ${invalidText}
     </p>
-    <button type="button" class="btn btn-block mt-4" id="continueFollowUp">${bn ? 'উত্তর দিয়ে এগিয়ে যান' : 'Submit answer'}</button>
+    ${dangerPage ? `<button type="button" class="btn btn-block btn-secondary mt-4" id="noneOfThese">${bn ? 'এগুলোর কোনোটিই নয়' : 'None of these'}</button>` : ''}
+    <button type="button" class="btn btn-block mt-4" id="continueFollowUp">${buttonText}</button>
     <button type="button" class="btn btn-secondary mt-2" id="editSymptoms">${bn ? 'উপসর্গ সংশোধন করে আবার শুরু করুন' : 'Edit symptoms and start again'}</button>
   </div>`;
   const hint = document.getElementById('followUpError');
@@ -750,45 +778,76 @@ function renderFollowUps(payload, requestError) {
     hint.textContent = requestError;
     hint.hidden = false;
   }
-  function continueInterview(preset) {
+  const valueOf = (q) => {
+    const field = resultEl.querySelector(`.follow-up-answer[data-question="${CSS.escape(q.id)}"]`);
+    if (field) return (field.dataset.preset || field.value).trim();
+    return resultEl.querySelector(`input[data-question="${CSS.escape(q.id)}"]:checked`)?.value || '';
+  };
+  function continueInterview() {
     if (submitting) return;
-    const answer = resultEl.querySelector('.follow-up-answer, input[data-question]:checked');
-    const value = preset ?? answer?.value.trim();
-    if (!value) {
-      hint.textContent = bn ? 'এগিয়ে যেতে প্রশ্নটির উত্তর দিন।' : 'Answer this question to continue.';
+    const missing = questions.filter((q) => !valueOf(q));
+    resultEl.querySelectorAll('.follow-up-row').forEach((row) => {
+      row.classList.toggle('is-missing', missing.some((q) => q.id === row.dataset.row));
+    });
+    if (missing.length) {
+      hint.textContent = questions.length > 1
+        ? (bn ? 'এগিয়ে যেতে সব প্রশ্নের উত্তর দিন। না জানলে "নিশ্চিত নই" বেছে নিন।' : 'Answer every question to continue. Choose "Not sure" if you don’t know.')
+        : (bn ? 'এগিয়ে যেতে প্রশ্নটির উত্তর দিন।' : 'Answer this question to continue.');
       hint.hidden = false;
-      resultEl.querySelector('input')?.focus();
+      resultEl.querySelector(`[data-row="${CSS.escape(missing[0].id)}"] input`)?.focus();
       return;
     }
-    const normalizedValue = /^(?:not sure|unknown|জানি না|নিশ্চিত নই)$/iu.test(value) ? 'unknown' : value;
-    activeInterview.body.answers[answer.dataset.question] = normalizedValue;
+    for (const q of questions) {
+      const value = valueOf(q);
+      activeInterview.body.answers[q.id] = /^(?:not sure|unknown|জানি না|নিশ্চিত নই)$/iu.test(value) ? 'unknown' : value;
+    }
     submitInterview();
   }
   document.getElementById('continueFollowUp').addEventListener('click', () => continueInterview());
+  document.getElementById('noneOfThese')?.addEventListener('click', () => {
+    resultEl.querySelectorAll('input[type="radio"][value="no"]').forEach((input) => { input.checked = true; });
+    continueInterview();
+  });
   document.getElementById('editSymptoms').addEventListener('click', () => {
     endInterview();
     resultEl.replaceChildren();
     symptomsEl.focus();
   });
   resultEl.querySelectorAll('[data-duration]').forEach((button) => {
-    button.addEventListener('click', () => continueInterview(button.dataset.duration));
+    button.addEventListener('click', () => {
+      const field = button.closest('.follow-up-row').querySelector('.follow-up-answer');
+      // With one question a quick answer is the whole page; on a longer
+      // page it fills the box and waits for the rest.
+      field.value = button.textContent.trim();
+      field.dataset.preset = button.dataset.duration;
+      if (questions.length === 1) continueInterview();
+    });
   });
-  if (requestError) {
-    const lastValue = activeInterview.body.answers[questions[0].id];
-    const fields = resultEl.querySelectorAll('[data-question]');
-    for (const field of fields) {
-      if (field.type === 'radio') field.checked = field.value === lastValue;
-      else field.value = lastValue || '';
+  resultEl.querySelectorAll('.follow-up-answer').forEach((field) => {
+    field.addEventListener('input', () => { delete field.dataset.preset; });
+  });
+  if (requestError || payload.invalid_answer_id) {
+    // Keep what was already answered when the page comes back.
+    for (const q of questions) {
+      const saved = activeInterview.body.answers[q.id];
+      if (!saved || q.id === payload.invalid_answer_id) continue;
+      for (const field of resultEl.querySelectorAll(`[data-question="${CSS.escape(q.id)}"]`)) {
+        if (field.type === 'radio') field.checked = field.value === saved;
+        else field.value = saved;
+      }
     }
   }
-  resultEl.querySelector('.follow-up-answer')?.addEventListener('keydown', (event) => {
+  resultEl.querySelectorAll('.follow-up-answer').forEach((field) => field.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing) {
       event.preventDefault();
       continueInterview();
     }
-  });
+  }));
   resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  resultEl.querySelector('input')?.focus({ preventScroll: true });
+  const focusTarget = payload.invalid_answer_id
+    ? resultEl.querySelector(`[data-question="${CSS.escape(payload.invalid_answer_id)}"]`)
+    : resultEl.querySelector('input');
+  focusTarget?.focus({ preventScroll: true });
   return true;
 }
 
@@ -925,7 +984,7 @@ async function submitInterview() {
       observed_symptoms: reported || [],
       modality,
       image_kind: hasImageContext ? kind || null : null,
-      limit: 1,
+      grouped: true,
     }, { auth: session.isAuthenticated });
     if (hasImageContext && !file && followUp.status !== 'emergency') {
       resultEl.replaceChildren();

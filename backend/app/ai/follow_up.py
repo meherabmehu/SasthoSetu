@@ -668,8 +668,15 @@ def _stage(question: dict) -> str:
     return "basics" if question["id"] in _BASIC_IDS else "complaint"
 
 
+def _stand_in(question: dict) -> str:
+    # Most people answer "no" to a yes/no check; any other answer is applied
+    # when the page comes back and may open a further page.
+    values = {option["value"] for option in question["options"]}
+    return "no" if "no" in values or question["id"].startswith("symptom:") else "unknown"
+
+
 def _run_ahead(note: str, answers: dict, kwargs: dict) -> list[list[dict]]:
-    """The pages left, found by answering "unknown" to each question in turn.
+    """The pages left, found by giving each question a stand-in answer in turn.
 
     The one-at-a-time engine still decides every question and its order; a
     page is the run of its questions that share a stage. Real answers are
@@ -686,7 +693,7 @@ def _run_ahead(note: str, answers: dict, kwargs: dict) -> list[list[dict]]:
             pages[-1].append(question)
         else:
             pages.append([question])
-        simulated[question["id"]] = "unknown"
+        simulated[question["id"]] = _stand_in(question)
     return pages
 
 

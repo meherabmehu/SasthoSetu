@@ -401,6 +401,20 @@ input[type="radio"] {
   margin-top: var(--space-1);
 }
 
+/* An interview question left unanswered on a page of several. The bar and
+   the message beside the button say so, not colour alone. */
+fieldset.follow-up-row {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.follow-up-row.is-missing,
+fieldset.follow-up-row.is-missing {
+  border-left: 4px solid var(--danger);
+  padding-left: var(--space-3);
+}
+
 /* Severity chips - colour plus label plus icon, never colour alone */
 .severity {
   display: inline-flex;

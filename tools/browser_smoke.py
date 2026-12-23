@@ -13,32 +13,41 @@ BASE = os.environ.get("QA_BASE_URL", "http://127.0.0.1:8765")
 NUMBER_ANSWERS = {"age": "30", "hx:preg:months": "4", "duration": "2"}
 
 
-def finish_interview(page, result="#result .severity-banner"):
-    """Answer the doctor-style history until the assessment appears.
+def answer_page(page, overrides=None):
+    """Answer every question on the interview page and press its button.
 
     Yes/no questions get "no", other choices "Not sure", typed questions a
-    plain value. Returns the question ids in the order they were asked.
+    plain value, unless ``overrides`` names the answer. Returns the ids.
     """
-    asked = []
-    for _ in range(16):
+    overrides = overrides or {}
+    keys = []
+    for row in page.locator("#followUpCard [data-row]").all():
+        key = row.get_attribute("data-row")
+        keys.append(key)
+        radios = row.locator('input[type="radio"]')
+        if radios.count():
+            values = radios.evaluate_all("inputs => inputs.map(input => input.value)")
+            choice = overrides.get(key) or ("no" if "no" in values else "unknown")
+            row.locator(f'input[value="{choice}"]').check()
+        else:
+            row.locator("input").fill(overrides.get(key) or NUMBER_ANSWERS.get(key, "না"))
+    with page.expect_response(lambda response: "/triage/" in response.url):
+        page.locator("#continueFollowUp").click()
+    return keys
+
+
+def finish_interview(page, result="#result .severity-banner"):
+    """Answer the interview page by page until the assessment appears.
+
+    Returns the pages, each a list of question ids, in the order asked.
+    """
+    pages = []
+    for _ in range(8):
         page.locator(f"{result}, #followUpCard").first.wait_for()
         if page.locator(result).count():
-            return asked
-        field = page.locator("#followUpCard [data-question]").first
-        key = field.get_attribute("data-question")
-        if key in asked:
-            page.wait_for_timeout(100)
-            continue
-        asked.append(key)
-        if field.get_attribute("type") == "radio":
-            values = page.locator(f'#followUpCard input[data-question="{key}"]').evaluate_all(
-                "inputs => inputs.map(input => input.value)")
-            choice = "no" if "no" in values else "unknown"
-            page.locator(f'#followUpCard input[data-question="{key}"][value="{choice}"]').check()
-        else:
-            field.fill(NUMBER_ANSWERS.get(key, "না"))
-        page.locator("#continueFollowUp").click()
-    raise AssertionError(f"interview did not finish: {asked}")
+            return pages
+        pages.append(answer_page(page))
+    raise AssertionError(f"interview did not finish: {pages}")
 
 
 def run():
@@ -152,29 +161,37 @@ def run():
         page.locator("#followUpError").wait_for()
         assert not page.locator("#result .severity-banner").count()
         page.locator('input[data-question="symptom:shortness_of_breath"][value="no"]').check()
-        # After the breathing check the doctor-style history starts with age.
+        # After the breathing check come the basics, together on one page.
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as asked:
             page.locator("#continueFollowUp").click()
-        assert [q["id"] for q in asked.value.json()["questions"]] == ["age"]
+        assert [q["id"] for q in asked.value.json()["questions"]] == ["age", "duration"]
         progress = page.locator("#followUpProgress").inner_text()
-        assert "8" in progress or "৮" in progress, progress
+        assert ("Step 2" in progress or "ধাপ ২" in progress), progress
         assert page.locator('input[data-question="age"]').get_attribute("inputmode") == "numeric"
         page.locator('input[data-question="age"]').fill("abc")
+        page.locator('input[data-question="duration"]').fill("2")
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")):
             page.locator("#continueFollowUp").click()
         page.locator("#followUpError").wait_for()
         assert page.locator("#followUpError").inner_text().strip()
+        # The readable answer was kept, so only the age is asked again.
+        assert not page.locator('input[data-question="duration"]').count()
+        assert page.locator('[data-row="age"].is-missing').count() == 1
         with page.expect_response(lambda response: urlparse(response.url).path.endswith("/triage/sessions")) as routine:
-            asked_ids = finish_interview(page)
+            pages = finish_interview(page)
         assert routine.value.ok
-        assert "duration" in asked_ids and len(asked_ids) <= 8
+        asked_ids = [key for keys in pages for key in keys]
+        assert "severity" in asked_ids and len(pages) <= 3, pages
+        assert page.locator("#result .severity-banner").count()
 
         page.locator("#symptoms").fill("chest pain, vomiting and diarrhea")
         page.locator("#submitBtn").click()
-        for question in ("shortness_of_breath", "blood_vomiting", "bloody_stool"):
-            page.locator(f'input[data-question="symptom:{question}"][value="no"]').check()
-            page.locator("#continueFollowUp").click()
-        finish_interview(page)
+        page.locator("#noneOfThese").wait_for()
+        assert page.locator("#followUpCard [data-row]").count() >= 3
+        with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")):
+            page.locator("#noneOfThese").click()
+        assert not page.locator("#noneOfThese").count()
+        assert len(finish_interview(page)) <= 3
 
         page.locator("#symptoms").fill("high fever and body ache")
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as interview:
@@ -230,9 +247,6 @@ def run():
         assert not page.locator("#imageResult .card").count()
         page.locator("#symptoms").fill("vomiting")
         page.locator("#submitBtn").click()
-        for question in ("shortness_of_breath", "blood_vomiting"):
-            page.locator(f'input[data-question="symptom:{question}"][value="no"]').check()
-            page.locator("#continueFollowUp").click()
         finish_interview(page)
         page.locator("#imageResult .card h3").wait_for()
         assert uploads[-1] == "xray-check"

@@ -96,3 +96,14 @@ class ServiceWorkerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BanglaSymptomLabelTests(unittest.TestCase):
+    def test_every_symptom_has_a_bangla_name_on_the_triage_page(self):
+        """A symptom without one is shown in English to a Bangla reader."""
+        from app.ai.lexicon import SYMPTOMS
+
+        page = (FRONTEND / "triage.html").read_text(encoding="utf-8")
+        block = page[page.index("const SYMPTOM_LABELS_BN"):page.index("function symptomLabel")]
+        labelled = set(re.findall(r"(\w+):\s*'", block))
+        self.assertEqual([], sorted(set(SYMPTOMS) - labelled))
