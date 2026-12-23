@@ -15,6 +15,9 @@ class FollowUpRequest(BaseModel):
     image_kind: Literal["skin", "xray", "eye", "oral"] | None = None
     language: Literal["auto", "bn", "en"] = "auto"
     limit: int = Field(default=1, ge=1, le=8)
+    # The web interview asks a page of questions at a time; the rural
+    # channels and older clients ask one.
+    grouped: bool = False
 
     @field_validator("temperature_c", mode="before")
     @classmethod
@@ -30,4 +33,10 @@ class FollowUpRequest(BaseModel):
         raise ValueError("Supply a symptom description, observed symptoms, or an image screening type")
 
     def question_arguments(self):
-        return self.model_dump(exclude={"symptoms", "language"})
+        return self.model_dump(exclude={"symptoms", "language", "grouped"})
+
+    def ask(self):
+        from app.ai.follow_up import next_question_page, next_questions
+
+        engine = next_question_page if self.grouped else next_questions
+        return engine(self.symptoms, **self.question_arguments())

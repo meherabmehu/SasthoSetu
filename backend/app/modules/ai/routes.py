@@ -104,7 +104,7 @@ def triage_follow_up(
     ``image`` can supply canonical observations. The modality is retained for
     auditability but never changes the safety rules.
     """
-    return next_questions(request.symptoms, **request.question_arguments())
+    return request.ask()
 
 
 def _record_inference_failure(db, request, *, feature, version, status_code, age_years=None):

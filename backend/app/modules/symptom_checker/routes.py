@@ -19,7 +19,7 @@ from app.modules.symptom_checker.service import (
 )
 from app.ai.care_pathway_graph import build_care_pathway_graph
 from app.ai.extraction import extract
-from app.ai.follow_up import apply_interview_answers, interview_safety_flags, next_questions
+from app.ai.follow_up import apply_interview_answers, interview_safety_flags
 from app.ai.lexicon import SYMPTOMS
 from app.ai.llm_extraction import extract_with_llm
 from app.schemas.follow_up import FollowUpRequest
@@ -65,7 +65,7 @@ def public_triage_follow_up(
     request: FollowUpRequest,
     current_user=Depends(get_current_user),
 ):
-    return next_questions(request.symptoms, **request.question_arguments())
+    return request.ask()
 
 
 @router.post(

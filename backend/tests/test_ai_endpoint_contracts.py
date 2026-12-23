@@ -172,5 +172,18 @@ class AiEndpointContractTests(unittest.TestCase):
         self.assertEqual(422, response.status_code)
 
 
+    def test_the_web_interview_can_ask_a_page_of_questions(self):
+        headers = self._account()
+        for path in ("/api/v1/ai/triage/follow-up", "/api/v1/triage/follow-up"):
+            grouped = self.client.post(path, json={"symptoms": "I have chest tightness", "grouped": True}, headers=headers)
+            single = self.client.post(path, json={"symptoms": "I have chest tightness"}, headers=headers)
+            self.assertEqual(200, grouped.status_code, grouped.text)
+            self.assertEqual(
+                ["symptom:shortness_of_breath", "symptom:sweating"],
+                [question["id"] for question in grouped.json()["questions"]],
+            )
+            self.assertTrue(grouped.json()["progress"]["grouped"])
+            self.assertEqual(1, len(single.json()["questions"]))
+
 if __name__ == "__main__":
     unittest.main()
