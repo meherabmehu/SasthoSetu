@@ -530,3 +530,39 @@ class OperationsDashboardTests(AccessTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AdminUserManagementTests(AccessTestCase):
+    def test_admin_cannot_disable_their_own_account(self):
+        admin_id, headers = self._account("ADMIN")
+        response = self.client.patch(f"/api/v1/admin/users/{admin_id}/disable", headers=headers)
+        self.assertEqual(400, response.status_code, response.text)
+        self.assertEqual(200, self.client.get("/api/v1/admin/users", headers=headers).status_code)
+
+    def test_admin_cannot_delete_their_own_account(self):
+        admin_id, headers = self._account("ADMIN")
+        response = self.client.delete(f"/api/v1/admin/users/{admin_id}", headers=headers)
+        self.assertEqual(400, response.status_code, response.text)
+        self.assertEqual(200, self.client.get("/api/v1/admin/users", headers=headers).status_code)
+
+    def test_a_user_with_records_is_kept_and_should_be_disabled_instead(self):
+        from app.models.triage_session import TriageSession
+
+        _, headers = self._account("ADMIN")
+        user_id, _ = self._account()
+        session = SessionLocal()
+        try:
+            session.add(TriageSession(user_id=user_id, input_text="fever", engine="rules", triage_level="GP_VISIT"))
+            session.commit()
+        finally:
+            session.close()
+        response = self.client.delete(f"/api/v1/admin/users/{user_id}", headers=headers)
+        self.assertEqual(409, response.status_code, response.text)
+        self.assertEqual(200, self.client.get(f"/api/v1/admin/users/{user_id}", headers=headers).status_code)
+
+    def test_a_user_with_no_records_can_be_deleted(self):
+        _, headers = self._account("ADMIN")
+        user_id, _ = self._account()
+        response = self.client.delete(f"/api/v1/admin/users/{user_id}", headers=headers)
+        self.assertEqual(200, response.status_code, response.text)
+        self.assertEqual(404, self.client.get(f"/api/v1/admin/users/{user_id}", headers=headers).status_code)

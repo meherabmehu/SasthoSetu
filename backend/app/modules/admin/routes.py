@@ -98,11 +98,13 @@ def get_user_by_id(
 )
 def disable_user(
     user_id: str,
+    current_user=Depends(require_admin),
     db: Session = Depends(get_db)
 ):
     return disable_user_service(
         user_id=user_id,
-        db=db
+        db=db,
+        acting_user_id=current_user.get("user_id"),
     )
 
 
@@ -126,9 +128,11 @@ def enable_user(
 )
 def delete_user(
     user_id: str,
+    current_user=Depends(require_admin),
     db: Session = Depends(get_db)
 ):
     return delete_user_service(
         user_id=user_id,
-        db=db
+        db=db,
+        acting_user_id=current_user.get("user_id"),
     )
