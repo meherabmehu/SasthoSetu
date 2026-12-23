@@ -1,0 +1,137 @@
+# Smart symptom questions — design
+
+## Why
+A patient gives symptoms, age and temperature. Today the follow-up questions
+come from a fixed list per complaint (how long, how bad, better or worse, sex,
+and the complaint's template), typically 8–10 of them, and:
+
+- the temperature is mostly ignored (a patient at 39.5 °C is asked whether they
+  measured their temperature; 39 °C with a headache is not counted as fever);
+- the answers do not move the likely cause: lower-right stomach pain with fever
+  and vomiting gives the same "common causes for this symptom" as no answers,
+  because the 41 conditions are described only by symptoms. Age is accepted by
+  the ranking but never used.
+
+The owner wants few, important questions, built from everything the patient
+gave, and a closer answer at the end.
+
+## Goals
+- Questions chosen for this patient from their symptoms, age, temperature and
+  earlier answers; they change when any of those change.
+- Few: danger checks, then usually 3–5 questions, never more than 5.
+- Every answer counts toward the likely cause. The result names the top 1–3
+  likely causes with a rough chance and the reasons, in Bangla and English.
+
+## Non-goals
+- No LLM-written questions or answers.
+- SMS, IVR and CHW visits keep today's short interview (danger checks and how
+  long).
+- Not a diagnosis. Wording stays "possible", and the advice stays urgency-led.
+
+## Anti-goals (a failure even if it works)
+- A danger sign missed or asked late, or an urgency lower than today's for the
+  same answers.
+- A named cause shown with a confident chance on thin evidence (one everyday
+  symptom and nothing else).
+
+## Approaches
+- **Smart questions (chosen):** teach each condition what age, temperature,
+  duration and answers point to it; choose each question by how well it
+  separates this patient's top candidates; stop when one is clearly ahead.
+- Trim the current lists: quick, but answers would still not change the cause.
+- AI-written questions: flexible, but unsafe to rely on, needs the internet,
+  and cannot be tested the same way twice.
+
+## Design
+
+### 1. Evidence the ranking uses (`backend/app/ai/conditions.py`, `differential.py`)
+Each condition may gain:
+- `age`: a multiplier per band — child (<12), young adult (12–39), middle
+  (40–59), older (60+). Example: heart attack ×0.1 under 30 and ×1.5 at 60+;
+  ear infection ×2 in children.
+- `duration`: the days in which it typically presents, `{min, max}`. Inside
+  the range ×1.5, outside ×0.4, unknown ×1. This replaces `duration_days_min`
+  (TB: min 14).
+- `answers`: a multiplier per answer to a question. Example: abdomen site
+  lower right → appendicitis ×3, peptic ulcer ×0.4; chest pain pressure-like →
+  heart attack ×2.5; worse on exertion → heart attack ×2; fever pattern rising
+  step by step → typhoid ×2; chills with shaking → malaria ×2, kidney infection
+  ×2.
+- Temperature becomes evidence for every condition: measured ≥ 38.0 °C counts
+  as fever, ≥ 39.5 °C as high fever, and below 37.5 °C as fever denied.
+
+The score stays the same transparent product, with these factors added. Each
+factor that changed a condition's score is recorded as a reason ("lower-right
+pain", "fever 38.6 °C", "age 22").
+
+### 2. Choosing the next question (`backend/app/ai/follow_up.py`)
+1. **Danger checks:** unchanged, and asked first as today (one page on the web,
+   with "None of these").
+1a. **Urgency checks:** a question whose answer would complete an urgency rule
+   for what is already known is asked next. Examples: side pain when burning
+   urine and fever are known (kidney infection), or how long when there is a
+   cough (14 days or more means a TB test). These rules raise urgency even
+   when they barely change the likely cause, so they are not left to
+   information gain. They count toward the 5.
+2. **Smart questions:** the candidates are
+   - the supporting symptoms of the current top 5 conditions not yet known;
+   - questions in the answer tables of those conditions;
+   - how long, when the top candidates' duration ranges differ;
+   - age, sex or pregnancy, when the form did not give them and they change the
+     top candidates or a danger rule;
+   - "how bad" or "getting worse", only when "severe" or "worse" could raise
+     the urgency above its current level.
+
+   Each candidate is scored by the expected information gain over the top
+   candidates' chances. The answer likelihoods come from the multipliers,
+   normalised over that question's answers. The best one is asked.
+3. **Stop** when the top cause has a chance ≥ 60% and at least twice the next
+   one, when no question gains more than 0.05 bits, or after 5 smart questions.
+   Danger checks do not count toward the 5.
+
+What is retired: the fixed per-complaint order, the cap of 8, and the grouped
+complaint pages. The danger page grouping stays.
+
+The question texts and options come from the reviewed question bank (today's
+templates and knowledge-base questions); no new question is written on the
+fly. The doctor's summary (`history`) still lists every question and answer.
+
+### 3. The result
+`likely_causes`: up to 3 conditions with a chance of at least 10%. Each has
+its Bangla and English name, the chance rounded to 5%, and its reasons. It
+stays empty, with the honest "cannot narrow this down yet" message, when the
+evidence is thin (one everyday symptom and nothing else known). The urgency
+level and its floors are computed as today and are never lowered.
+
+### 4. The web page (`frontend/triage.html`)
+- Danger checks: one page, as now.
+- Each smart question on its own short screen. Tapping an answer moves on at
+  once; typed answers (age, days) use a button. The line reads
+  "Question 2 of up to 5" / "প্রশ্ন ২ / সর্বোচ্চ ৫".
+- Result: "Most likely: Appendicitis (about 70%)", the reasons, then
+  "Also possible" with the others.
+
+### 5. Proof (`ml/`)
+- A new set of about 150 clinical vignettes, written independently of the
+  multipliers from standard textbook presentations. Each covers a condition,
+  age, sex, temperature, days, a note (Bangla, Banglish or English), and how
+  the patient would answer each question.
+- The evaluator walks each vignette through the real engine and reports:
+  - top-1 and top-3 accuracy against today's ranking on the same vignettes;
+  - median and largest number of smart questions;
+  - danger questions first (100%) and emergencies caught (100%);
+  - never less urgent than today's result (100%).
+- The existing 1,268 synthetic history cases keep their safety measures:
+  emergencies caught, urgency floors reached for their own reason, and never
+  lowered. They drop the measures of the old design (template points covered,
+  cap of 8).
+- CI regenerates both reports and fails on any difference.
+
+The multipliers, vignettes and Bangla wording are written from standard
+references and must be reviewed by a clinician before clinical use. The docs
+will say so.
+
+## Left to the builder
+- The exact multiplier values, within the rule above.
+- The vignette wording.
+- The visual layout of the result card, following the current styles.
