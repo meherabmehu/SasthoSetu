@@ -17,7 +17,11 @@ CASES = {
         "title": "An interview that stops when it has enough context",
         "note": FEVER_AND_COUGH,
         "language": "bn",
-        "answers": {"symptom:shortness_of_breath": "no", "duration": "২ দিন"},
+        "answers": {
+            "symptom:shortness_of_breath": "no", "age": "২৮", "duration": "২ দিন",
+            "hx:cough:sputum": "dry", "symptom:night_sweats": "no", "severity": "mild",
+            "course": "same", "symptom:weight_loss": "no", "hx:fever:measured": "100_102",
+        },
         "link": "/triage.html",
     },
     "follow-up-escalation": {
@@ -39,7 +43,11 @@ CASES = {
         "note": "vomiting",
         "language": "en",
         "image_kind": "xray",
-        "answers": {"symptom:shortness_of_breath": "no", "symptom:blood_vomiting": "no", "duration": "2 days"},
+        "answers": {
+            "symptom:shortness_of_breath": "no", "symptom:blood_vomiting": "no", "age": "34",
+            "duration": "2 days", "hx:gut:frequency": "3_to_5", "hx:gut:shared_food": "no",
+            "symptom:abdominal_pain": "no", "severity": "moderate", "course": "same", "symptom:fever": "no",
+        },
         "link": "/triage.html?image=xray",
     },
 }

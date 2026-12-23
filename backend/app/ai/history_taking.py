@@ -31,6 +31,15 @@ SAFETY_PRIORITY = 112
 _TEMPLATE_TOP = 107
 _TEMPLATE_FLOOR = 90
 _RED_FLAG_QUESTION_PRIORITY = 113
+# The first three history questions are the complaint's essential points.
+# Severity and course come straight after them, before the remaining
+# template questions, so the cap never cuts the answers that can raise the
+# level ("severe", "getting worse").
+_ESSENTIAL_SLOTS = 3
+_AFTER_SEVERITY_TOP = 102
+# Template questions whose "yes" is an emergency on its own. They are danger
+# questions, so they are asked first and the cap never removes them.
+_DANGER_QUESTIONS = {"hx:msk:numbness", "hx:eye:sudden_loss", "hx:preg:movement"}
 
 
 def _options(*rows: tuple[str, str, str]) -> tuple[dict[str, str], ...]:
@@ -84,7 +93,7 @@ CORE: dict[str, Question] = {
         "নিয়মিত কোনো ওষুধ খান? নাম লিখুন, না খেলে লিখুন 'না'।", "free_text",
     ),
 }
-_CORE_PRIORITY = {"age": 111, "sex": 109, "pregnant": 108, "severity": 89, "course": 88,
+_CORE_PRIORITY = {"age": 111, "sex": 109, "pregnant": 108, "severity": 104, "course": 103,
                   "chronic_conditions": 61, "medicines": 60}
 
 
@@ -185,12 +194,14 @@ TEMPLATES: dict[str, Template] = {t.complaint: t for t in (
         _symptom("fever", "Do you have a fever?", "জ্বর আছে কি?"),
     )),
     _T("urinary", frozenset({"burning_urination", "frequent_urination", "blood_in_urine"}), (
+        # Fever and side pain come early: together with burning they are
+        # what separates a kidney infection from a bladder infection.
         _symptom("burning_urination", "Does it burn or hurt when you pass urine?", "প্রস্রাবের সময় জ্বালা বা ব্যথা করে কি?"),
-        _symptom("frequent_urination", "Do you need to pass urine much more often than usual?",
-                 "স্বাভাবিকের চেয়ে অনেক ঘন ঘন প্রস্রাব হচ্ছে কি?"),
         _symptom("fever", "Do you have a fever or shivering?", "জ্বর বা কাঁপুনি আছে কি?"),
         _yes_no("hx:urine:flank", "Do you have pain in your side or back, just below the ribs?",
                 "কোমরের পাশে বা পিঠে, পাঁজরের ঠিক নিচে ব্যথা আছে কি?"),
+        _symptom("frequent_urination", "Do you need to pass urine much more often than usual?",
+                 "স্বাভাবিকের চেয়ে অনেক ঘন ঘন প্রস্রাব হচ্ছে কি?"),
         _symptom("blood_in_urine", "Have you seen blood in your urine?", "প্রস্রাবে রক্ত দেখেছেন কি?"),
     ), sex_relevant=True),
     _T("musculoskeletal", frozenset({"back_pain", "joint_pain"}), (
@@ -262,11 +273,13 @@ _PREGNANT_WORDS = re.compile(r"গর্ভবতী|গর্ভাবস্থ
 
 def _priority(question: Question, slot: int | None) -> Question:
     symptom = question.id.removeprefix("symptom:")
-    if question.id.startswith("symptom:") and check_red_flags([symptom]):
+    if question.id in _DANGER_QUESTIONS or (question.id.startswith("symptom:") and check_red_flags([symptom])):
         return replace(question, priority=_RED_FLAG_QUESTION_PRIORITY)
     if slot is None:
         return replace(question, priority=_CORE_PRIORITY[question.id])
-    return replace(question, priority=max(_TEMPLATE_FLOOR, _TEMPLATE_TOP - slot))
+    if slot < _ESSENTIAL_SLOTS:
+        return replace(question, priority=_TEMPLATE_TOP - slot)
+    return replace(question, priority=max(_TEMPLATE_FLOOR, _AFTER_SEVERITY_TOP - (slot - _ESSENTIAL_SLOTS)))
 
 
 REGISTRY: dict[str, Question] = {key: _priority(question, None) for key, question in CORE.items()}
@@ -275,10 +288,20 @@ for _template in TEMPLATES.values():
         REGISTRY.setdefault(_question.id, _priority(_question, _position))
 
 
-def active_templates(symptoms: set[str]) -> list[Template]:
-    """Templates for the reported complaints, the most acute first."""
+def active_templates(symptoms: set[str], presenting: set[str] | None = None) -> list[Template]:
+    """Templates for the reported complaints, the most acute first.
+
+    The patient's own complaint (``presenting``, from the note) comes before
+    a template that an interview answer opened: a "yes" to fever during a
+    urinary history adds the fever points after the urinary ones.
+    """
+    presenting = symptoms if presenting is None else presenting
     matched = [template for template in TEMPLATES.values() if template.triggers & symptoms]
-    return sorted(matched, key=lambda t: (-max(SYMPTOMS[s]["level"] for s in t.triggers & symptoms), t.complaint))
+    return sorted(matched, key=lambda t: (
+        not t.triggers & presenting,
+        -max(SYMPTOMS[s]["level"] for s in t.triggers & symptoms),
+        t.complaint,
+    ))
 
 
 def pregnancy_known(symptoms: set[str], note: str) -> bool:
@@ -288,11 +311,12 @@ def pregnancy_known(symptoms: set[str], note: str) -> bool:
 def history_candidates(
     symptoms: set[str], known: set[str], answers: dict[str, str],
     age: int | None, sex: str | None, pregnant_known: bool,
+    presenting: set[str] | None = None,
 ) -> list[Question]:
     """Applicable, unanswered history questions, in clinical order."""
     if not symptoms:
         return []
-    templates = active_templates(symptoms)
+    templates = active_templates(symptoms, presenting)
     sex = sex or answers.get("sex")
     sex_relevant = any(t.sex_relevant for t in templates)
     asked: list[Question] = []
@@ -314,11 +338,17 @@ def history_candidates(
     slot = 0
     for template in templates:
         for question in template.questions:
+            # A point the note already answered ("burning urination") does
+            # not take one of the essential slots, so the next point moves up.
+            told = (question.id not in answers and question.id.startswith("symptom:")
+                    and question.id.removeprefix("symptom:") in known)
+            repeated = question.id not in answers and any(q.id == question.id for q in asked)
             if question.id in REGISTRY and REGISTRY[question.id].priority >= SAFETY_PRIORITY:
                 offer(REGISTRY[question.id])
             else:
                 offer(_priority(question, slot))
-            slot += 1
+            if not told and not repeated:
+                slot += 1
     offer(REGISTRY["severity"])
     offer(REGISTRY["course"])
     if ((age is not None and age >= 40) or answers.get("pregnant") == "yes"

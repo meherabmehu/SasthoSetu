@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from .lexicon import BN_DIGITS, BN_NUM_WORDS, QUALIFIERS, SYMPTOMS
+from .safety import check_red_flags
 
 
 # --------------------------------------------------------------------------
@@ -229,6 +230,9 @@ def _mask_other_spans(norm: str, chosen, start: int, end: int) -> str:
     return "".join(chars)
 
 
+_SPECIFIC_PHRASE_MAX_LEVEL = 3
+
+
 def _find_symptoms(norm: str) -> tuple[list[str], list[str]]:
     """Match symptom surface forms, resolving overlaps in favour of acuity.
 
@@ -246,6 +250,17 @@ def _find_symptoms(norm: str) -> tuple[list[str], list[str]]:
             spans.append((start, start + len(surface), canonical, level))
             start = norm.find(surface, start + 1)
 
+    # A more specific phrase beats a generic one inside it ("joint swelling"
+    # is joint pain, not oedema), unless the generic one is a danger sign or
+    # high acuity: then it keeps the span, as "রক্ত বমি" and "বুকে ব্যথা" do.
+    spans = [
+        span for span in spans
+        if not any(
+            other[0] <= span[0] and span[1] <= other[1] and other[1] - other[0] > span[1] - span[0]
+            and other[2] != span[2] and span[3] <= _SPECIFIC_PHRASE_MAX_LEVEL and not check_red_flags([span[2]])
+            for other in spans
+        )
+    ]
     # Prefer higher acuity, then longer match, then earlier position.
     spans.sort(key=lambda s: (-s[3], -(s[1] - s[0]), s[0]))
     nasal = [(m.start(), m.end()) for m in _NASAL_BREATHING.finditer(norm)]

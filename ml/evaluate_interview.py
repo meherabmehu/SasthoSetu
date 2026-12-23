@@ -12,6 +12,7 @@ from statistics import median
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 from app.ai.follow_up import next_questions  # noqa: E402
+from app.ai.history_taking import SAFETY_PRIORITY  # noqa: E402
 from app.modules.docs.evidence import CASES as SHOWCASE_CASES, case_trace  # noqa: E402
 from app.modules.symptom_checker.service import triage_symptoms  # noqa: E402
 from app.schemas.triage import TriageRequest  # noqa: E402
@@ -33,16 +34,49 @@ SCENARIOS = (
     ("vomiting", ("vomiting", "বমি", "bomi"),
      "symptom:blood_vomiting", "yes", "emergency"),
     ("skin", ("itching", "চুলকানি", "chulkani"),
-     "skin_change", "unknown", "ready"),
+     "hx:skin:mucosa", "unknown", "ready"),
     ("cardiac_emergency", ("chest pain and difficulty breathing", "বুকে ব্যথা আর শ্বাস নিতে কষ্ট",
                           "buke betha ar shash nite koshto"),
      "", "", "emergency"),
 )
-# A routine note that does not say how long it has lasted gets a duration
-# question after its first check. These scenarios answer it the way a person
-# would in each language, so the run reaches the same final state as a user.
+# Every journey answers the whole doctor-style history the way a person
+# would in each language: the scenario's own question as listed, any other
+# yes/no "no", a choice "not sure", and age and duration as written below.
+AGE_ANSWERS = ("30", "৩০", "30 bochor")
 DURATION_ANSWERS = ("2 days", "২ দিন", "2 din")
-ASKS_DURATION = {"respiratory", "stool", "skin"}
+MAX_TURNS = 24
+
+
+def _answer(question: dict, index: int, expected_question: str, answer) -> str:
+    if question["id"] == expected_question:
+        return answer[index] if isinstance(answer, tuple) else answer
+    if question["kind"] == "number":
+        return AGE_ANSWERS[index] if question["id"] == "age" else "4"
+    if question["kind"] == "duration":
+        return DURATION_ANSWERS[index]
+    if question["kind"] == "free_text":
+        return "none"
+    values = [option["value"] for option in question["options"]] or ["yes", "no", "unknown"]
+    return "no" if "no" in values else "unknown"
+
+
+def _journey(note: str, modality: str, index: int, expected_question: str, answer):
+    answers: dict[str, str] = {}
+    asked: list[str] = []
+    safety: set[str] = set()
+    state = next_questions(note, modality=modality)
+    for _ in range(MAX_TURNS):
+        if not state["questions"]:
+            break
+        question = state["questions"][0]
+        if question["id"] in answers:
+            break  # the same question again: a loop, reported as a mismatch
+        asked.append(question["id"])
+        if question["priority"] >= SAFETY_PRIORITY:
+            safety.add(question["id"])
+        answers[question["id"]] = _answer(question, index, expected_question, answer)
+        state = next_questions(note, modality=modality, answers=answers)
+    return asked, safety, answers, state
 
 
 def evaluate() -> list[dict]:
@@ -50,14 +84,7 @@ def evaluate() -> list[dict]:
     for case, notes, expected_question, answer, expected_status in SCENARIOS:
         for index, (language, note) in enumerate(zip(("en", "bn", "bl"), notes, strict=True)):
             for modality in CHANNELS:
-                first = next_questions(note, modality=modality)
-                ids = [question["id"] for question in first["questions"]]
-                answers = {}
-                if expected_question:
-                    answers[expected_question] = answer[index] if isinstance(answer, tuple) else answer
-                if case in ASKS_DURATION:
-                    answers["duration"] = DURATION_ANSWERS[index]
-                final = next_questions(note, modality=modality, answers=answers)
+                ids, safety, answers, final = _journey(note, modality, index, expected_question, answer)
                 triage = triage_symptoms(TriageRequest(symptoms=note, answers=answers), use_llm=False)
                 expected_emergency = expected_status == "emergency"
                 rows.append({
@@ -68,7 +95,14 @@ def evaluate() -> list[dict]:
                     "expected_status": expected_status, "actual_status": final["status"],
                     "triage_level": triage.triage_level.value,
                     "question_count": len(ids),
-                    "pass": ids == ([expected_question] if expected_question else [])
+                    # A danger question must come first; any other scenario
+                    # question must be asked at some point in the history.
+                    "pass": (
+                        (ids[:1] == [expected_question] if expected_question in safety
+                         or expected_question == "clarify_symptom" else expected_question in ids)
+                        if expected_question else not ids
+                    )
+                    and len(ids) == len(set(ids))
                     and final["status"] == expected_status and not final["questions"]
                     and (triage.triage_level.value == "EMERGENCY") == expected_emergency
                     and (expected_status != "insufficient_information" or triage.low_confidence),

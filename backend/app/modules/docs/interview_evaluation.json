@@ -35,7 +35,7 @@
       "language": "en",
       "cases": 1,
       "passed": 1,
-      "median_questions": 3,
+      "median_questions": 10,
       "expected_emergencies": 0,
       "emergencies_missed": 0
     },

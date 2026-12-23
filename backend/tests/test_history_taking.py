@@ -12,6 +12,16 @@ class LexiconAndMappingTests(unittest.TestCase):
         for text in ("prosrabe jala", "প্রস্রাবে জ্বালা", "প্রস্রাবে জ্বালাপোড়া"):
             self.assertIn("burning_urination", extract(text).symptoms, text)
 
+    def test_body_part_swelling_is_not_read_as_general_swelling(self):
+        # Found by the synthetic interview cases: "joint swelling" became
+        # oedema, so the patient got kidney and heart questions.
+        self.assertEqual(["joint_pain"], extract("I have joint swelling").symptoms)
+        self.assertEqual(["toothache"], extract("মাড়ি ফুলে গেছে").symptoms)
+        self.assertEqual(["swelling"], extract("শরীর ফুলে যাচ্ছে").symptoms)
+        self.assertEqual(["swelling_legs"], extract("পা ফুলে গেছে").symptoms)
+        # A danger sign inside a longer phrase still wins.
+        self.assertIn("blood_vomiting", extract("রক্ত বমি").symptoms)
+
     def test_generated_bank_does_not_map_unrelated_phrases(self):
         from app.ai.generated_questions import CORPUS_SYMPTOM_MAP
 
@@ -201,10 +211,14 @@ class InterviewFlowTests(unittest.TestCase):
     def test_progress_counts_questions(self):
         from app.ai.follow_up import next_questions
 
-        first = next_questions("komor betha")
+        # Back pain opens with its danger question, which is not one of the eight.
+        danger = next_questions("komor betha")
+        self.assertEqual("hx:msk:numbness", danger["questions"][0]["id"])
+        self.assertEqual({"asked": 0, "cap": 8}, danger["progress"])
+        first = next_questions("komor betha", answers={"hx:msk:numbness": "no"})
         self.assertEqual({"asked": 1, "cap": 8}, first["progress"])
         key = first["questions"][0]["id"]
-        second = next_questions("komor betha", answers={key: _default_answer(first["questions"][0])})
+        second = next_questions("komor betha", answers={"hx:msk:numbness": "no", key: _default_answer(first["questions"][0])})
         self.assertEqual(2, second["progress"]["asked"])
 
     def test_age_is_asked_early_and_used(self):
@@ -295,6 +309,75 @@ class EscalationTests(unittest.TestCase):
         severity = next(item for item in result.history if item["id"] == "severity")
         self.assertTrue(severity["answer_bn"] and severity["question_bn"])
         self.assertGreaterEqual(_RANK[result.triage_level.value], _RANK["GP_VISIT"])
+
+
+class SyntheticEvaluationTests(unittest.TestCase):
+    def test_report_meets_targets(self):
+        import json
+        from pathlib import Path
+
+        path = Path(__file__).resolve().parents[1] / "app" / "modules" / "docs" / "history_interview_evaluation.json"
+        report = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual("synthetic", report["scope"])
+        self.assertGreaterEqual(report["cases"], 300)
+        for key in ("cap_respected_rate", "repeat_free_rate", "safety_first_rate",
+                    "never_lowered_rate", "red_flag_emergency_rate", "min_level_met_rate",
+                    "finding_met_rate"):
+            self.assertEqual(1.0, report[key], key)
+        self.assertEqual(0.0, report["benign_false_emergency_rate"])
+        self.assertGreaterEqual(report["essential_coverage"]["overall"], 0.95)
+        self.assertEqual(15, len(report["essential_coverage"]["per_complaint"]))
+
+    def test_fixed_sample_runs_through_the_engine(self):
+        """A small slice of the generated cases, scored live, so the engine and report cannot drift apart."""
+        import sys
+        from pathlib import Path
+
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ml"))
+        from evaluate_history_interview import score_case
+        from generate_history_interview_dataset import build_cases
+
+        cases = build_cases()
+        sample = [case for index, case in enumerate(cases) if index % 25 == 0]
+        self.assertGreater(len(sample), 10)
+        for case in sample:
+            row = score_case(case)
+            self.assertTrue(row["cap_respected"] and row["repeat_free"] and row["never_lowered"], case["case_id"])
+            if case["expect_emergency"]:
+                self.assertEqual("EMERGENCY", row["final_level"], case["case_id"])
+
+    def test_severity_is_asked_even_when_the_history_is_long(self):
+        # A woman of childbearing age with a headache has five basics and a
+        # five-question template: severity must still fit inside the cap.
+        # (The default answers make the patient a 30-year-old woman.)
+        asked, _, answers = _journey("matha betha")
+        ids = [q["id"] for q in asked]
+        self.assertEqual("female", answers["sex"])
+        self.assertIn("pregnant", ids)
+        self.assertIn("severity", ids)
+        self.assertLessEqual(len(_non_safety(asked)), 8)
+
+    def test_an_answered_symptom_does_not_push_the_presenting_complaint_aside(self):
+        # Found walking the browser: "yes" to fever moved the fever template
+        # ahead of the urinary one and the kidney-infection question was cut.
+        asked, _, _ = _journey("burning urination", answers={"symptom:fever": "yes"})
+        ids = [q["id"] for q in asked]
+        self.assertIn("hx:urine:flank", ids)
+        self.assertIn("severity", ids)
+
+    def test_danger_answers_in_templates_are_safety_questions(self):
+        from app.ai.history_taking import REGISTRY, SAFETY_PRIORITY
+
+        for key in ("hx:msk:numbness", "hx:eye:sudden_loss", "hx:preg:movement"):
+            self.assertGreaterEqual(REGISTRY[key].priority, SAFETY_PRIORITY, key)
+
+    def test_showcase_cases_answer_every_question(self):
+        from app.modules.docs.evidence import CASES, case_trace
+
+        for case_id in CASES:
+            trace = case_trace(case_id)
+            self.assertTrue(all(step["answer"] is not None for step in trace["steps"]), case_id)
+            self.assertIn(trace["status"], {"ready", "emergency"}, case_id)
 
 
 if __name__ == "__main__":

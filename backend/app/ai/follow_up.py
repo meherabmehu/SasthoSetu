@@ -520,6 +520,7 @@ def next_questions(
             history = history_candidates(
                 symptoms, known, answers, age, answers.get("sex"),
                 pregnancy_known(symptoms, note or "") or "pregnant" in answers,
+                presenting=(set(original.symptoms) | set(observed_symptoms or [])) - denied,
             )
             history_ids = {question.id for question in history}
             bank.extend(history)

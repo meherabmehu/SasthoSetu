@@ -1,0 +1,35 @@
+{
+  "scope": "synthetic",
+  "description": "Synthetic doctor-style interview cases: 15 complaint templates x Bangla, Banglish, English and mixed notes x child, adult and older patients x female and male x benign, worsening and red-flag answers. Scored against the reviewed rules, not against clinicians.",
+  "cases": 928,
+  "cap": 8,
+  "essential_coverage": {
+    "overall": 1.0,
+    "per_complaint": {
+      "abdominal_pain": 1.0,
+      "breathing": null,
+      "chest_pain": 1.0,
+      "cough": 1.0,
+      "dizziness": 1.0,
+      "eye": 1.0,
+      "fatigue": 1.0,
+      "fever": 1.0,
+      "gut": 1.0,
+      "headache": 1.0,
+      "musculoskeletal": 1.0,
+      "pregnancy": 1.0,
+      "skin": 1.0,
+      "sore_throat": 1.0,
+      "urinary": 1.0
+    }
+  },
+  "safety_first_rate": 1.0,
+  "cap_respected_rate": 1.0,
+  "repeat_free_rate": 1.0,
+  "red_flag_emergency_rate": 1.0,
+  "benign_false_emergency_rate": 0.0,
+  "never_lowered_rate": 1.0,
+  "min_level_met_rate": 1.0,
+  "finding_met_rate": 1.0,
+  "median_non_safety_questions": 8
+}
