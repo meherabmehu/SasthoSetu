@@ -1,6 +1,7 @@
 """Reproducible showcase evidence. The examples contain no patient data."""
 
 import json
+from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlencode
@@ -11,6 +12,8 @@ from app.schemas.triage import TriageRequest
 
 ARTIFACTS = Path(__file__).resolve().parents[2] / "ai" / "artifacts"
 FEVER_AND_COUGH = "জ্বর ও কাশি"
+# The interview follows the season's likely causes; the showcase uses one date.
+SHOWCASE_DATE = datetime(2026, 5, 15, tzinfo=timezone.utc)
 
 CASES = {
     "routine": {
@@ -19,8 +22,7 @@ CASES = {
         "language": "bn",
         "answers": {
             "symptom:shortness_of_breath": "no", "age": "২৮", "duration": "২ দিন",
-            "hx:cough:sputum": "dry", "symptom:night_sweats": "no", "severity": "mild",
-            "course": "same", "symptom:weight_loss": "no", "hx:fever:measured": "100_102",
+            "hx:cough:sputum": "dry", "symptom:runny_nose": "yes", "symptom:body_ache": "no",
         },
         "link": "/triage.html",
     },
@@ -45,8 +47,8 @@ CASES = {
         "image_kind": "xray",
         "answers": {
             "symptom:shortness_of_breath": "no", "symptom:blood_vomiting": "no", "age": "34",
-            "duration": "2 days", "hx:gut:frequency": "3_to_5", "hx:gut:shared_food": "no",
-            "symptom:abdominal_pain": "no", "severity": "moderate", "course": "same", "symptom:fever": "no",
+            "severity": "moderate", "symptom:diarrhea": "no", "symptom:heartburn": "no",
+            "symptom:high_fever": "no",
         },
         "link": "/triage.html?image=xray",
     },
@@ -94,7 +96,7 @@ def case_trace(case_id):
     image = case.get("image_kind")
     context = {"modality": "image" if image else "text", "image_kind": image}
     answers = {}
-    first = state = next_questions(note, **context)
+    first = state = next_questions(note, now=SHOWCASE_DATE, **context)
     steps = []
     while state["questions"]:
         question = state["questions"][0]
@@ -107,7 +109,7 @@ def case_trace(case_id):
         if answer is None or question["id"] in answers:
             break
         answers[question["id"]] = answer
-        state = next_questions(note, answers=answers, **context)
+        state = next_questions(note, answers=answers, now=SHOWCASE_DATE, **context)
     baseline = triage_symptoms(TriageRequest(symptoms=note), use_llm=False)
     result = triage_symptoms(TriageRequest(symptoms=note, answers=answers), use_llm=False)
     return {

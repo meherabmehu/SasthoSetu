@@ -18,7 +18,7 @@ from app.modules.symptom_checker.rules import CONDITION_RULES, SEVERITY_PRIORITY
 
 from .conditions import CONDITIONS
 from .dialogue import dialogue_input, scores
-from .differential import differential
+from .differential import apply_temperature, condition_chances, differential
 from .emergency_events import detect_emergency_events
 from .extraction import ExtractionResult, extract, normalize
 from .history_taking import (
@@ -29,6 +29,7 @@ from .history_taking import (
 from .lexicon import SYMPTOMS
 from .questions import YES_NO, Question
 from .safety import check_red_flags
+from .smart_questions import MAX_SMART_QUESTIONS, smart_question, urgency_question
 
 FEVER_EMERGENCY_TEMP_C = 40.0
 IMAGE_QUESTIONS = {
@@ -441,7 +442,7 @@ def _counts_toward_cap(
     if key in REGISTRY:
         return not is_safety_question(key)
     if key.startswith("symptom:"):
-        return not is_safety_question(key) and value != "yes"
+        return not is_safety_question(key)
     return False
 
 
@@ -451,8 +452,16 @@ def _counts_toward_cap(
 _RESERVED_TURNS = {"severity"}
 
 
+def _question_for(key: str) -> Question | None:
+    if key == "duration":
+        return _BANK["duration"]
+    if key.startswith("symptom:"):
+        return _symptom_question(key.removeprefix("symptom:"))
+    return REGISTRY.get(key)
+
+
 def _question_basis(question: Question, history_ids: set[str]) -> str:
-    if question.id in history_ids:
+    if question.id in history_ids or question.id in REGISTRY:
         return "history_template"
     if question.id.startswith("symptom:") and question not in _CURATED_SYMPTOM_QUESTIONS:
         return "condition_knowledge_base"
@@ -509,6 +518,8 @@ def next_questions(
         original, symptoms=list(original.symptoms), negated_symptoms=list(original.negated_symptoms),
     )
     apply_interview_answers(extracted, answers)
+    # A measured temperature is fever (or no fever): it is never asked about.
+    apply_temperature(extracted, temperature_c)
     symptoms = set(extracted.symptoms)
     denied = set(extracted.negated_symptoms)
     for item in observed_symptoms or []:
@@ -523,6 +534,7 @@ def next_questions(
     can_ask = not flags
     bank = _presentation_questions(extracted, image_context) if can_ask else []
     history_ids: set[str] = set()
+    basics: list[str] = []
     presentation_bank = bank
     if can_ask:
         age_question = age_context_question(symptoms, age)
@@ -542,13 +554,19 @@ def next_questions(
                 presenting=(set(original.symptoms) | set(observed_symptoms or [])) - denied,
                 pregnant=pregnancy_stated(note or ""),
             )
-            if history_mode == "safety":
-                # SMS, IVR and CHW visits cannot carry a long history: they
-                # keep the danger questions and the duration only.
-                history = [question for question in history if question.priority >= SAFETY_PRIORITY]
+            # Age, sex and pregnancy where the rules still need them. In the
+            # full interview they are urgency checks, asked before the smart
+            # questions.
+            basics = [question.id for question in history
+                      if question.id in {"age", "sex", "pregnant"} and question.priority < SAFETY_PRIORITY]
+            # Only the danger questions of the history are asked as such. SMS,
+            # IVR and CHW visits add how long; the web interview chooses the
+            # rest below.
+            history = [question for question in history if question.priority >= SAFETY_PRIORITY]
             history_ids = {question.id for question in history}
             bank.extend(history)
-            bank.append(_BANK["duration"])
+            if history_mode == "safety":
+                bank.append(_BANK["duration"])
     insufficient = not symptoms and not flags
     if can_ask and insufficient and not image_context:
         bank = [_BANK["clarify_symptom"]]
@@ -568,18 +586,23 @@ def next_questions(
         if question.id not in unique or question.priority > unique[question.id].priority:
             unique[question.id] = question
     candidates = list(unique.values())
+    smart = history_mode != "safety"
+    if smart:
+        # Outside the danger checks, the smart selection below decides.
+        candidates = [q for q in candidates if q.priority >= SAFETY_PRIORITY or q.id == "clarify_symptom"]
     reported = set(observed_symptoms or [])
     # Questions asked as danger questions here (a stiff neck with fever and
     # headache) were not history turns either.
     danger = {key for key in answers if promoted_to_danger(key, symptoms, answers, age)}
     answered = sum(1 for key, value in answers.items() if _counts_toward_cap(key, value, reported, danger))
-    capped = answered >= MAX_HISTORY_QUESTIONS
+    cap = MAX_SMART_QUESTIONS if smart else MAX_HISTORY_QUESTIONS
+    capped = answered >= cap
     if capped:
         candidates = [q for q in candidates if q.priority >= SAFETY_PRIORITY]
     # Severity can raise the level, so the last turn is kept for it when the
     # history runs long (merged complaints, many basics).
     pending_reserved = {q.id for q in candidates} & _RESERVED_TURNS
-    if pending_reserved and MAX_HISTORY_QUESTIONS - answered <= len(pending_reserved):
+    if pending_reserved and cap - answered <= len(pending_reserved):
         candidates = [q for q in candidates if q.priority >= SAFETY_PRIORITY or q.id in pending_reserved]
     # Once the targeted checks cover a presentation, stop. Otherwise, the
     # differential may ask another question when new information justifies it.
@@ -601,11 +624,34 @@ def next_questions(
         ) if use_learned else ""
         question = _knowledge_question(
             extracted, answers, rank_example=example, now=now,
-            safety_only=bool(symptom_bank) or not informative or capped or bool(active_templates(symptoms)),
+            safety_only=smart or bool(symptom_bank) or not informative or capped or bool(active_templates(symptoms)),
         )
         if question and (not capped or question.priority >= SAFETY_PRIORITY):
             candidates.append(question)
-    if (can_ask and not insufficient and not candidates and not capped
+    duration_known = extracted.duration_days is not None or "duration" in answers
+    if smart and can_ask and not insufficient and not candidates and symptoms:
+        # An urgency check can raise the level, so like a danger check it is
+        # never cut by the cap; the cap limits the questions asked to find
+        # the cause.
+        key = urgency_question(
+            symptoms, denied, answers, basics=basics, duration_known=duration_known,
+            level=_matched_rule_level(symptoms),
+        )
+        if key is None and not capped:
+            chances = condition_chances(
+                extracted.symptoms, extracted.negated_symptoms, age=age,
+                duration_days=extracted.duration_days, answers=answers, temperature_c=temperature_c, now=now,
+            )
+            key, _ = smart_question(chances, known=known, answers=answers, duration_known=duration_known)
+        question = _question_for(key) if key else None
+        if question is not None and (promoted_to_danger(key, symptoms, answers, age)
+                                     or not _counts_toward_cap(key, "")):
+            # A "yes" here is or completes an emergency sign: it is a danger
+            # check, shown and counted as one.
+            question = replace(question, priority=SAFETY_PRIORITY)
+        if question is not None:
+            candidates.append(question)
+    if (not smart and can_ask and not insufficient and not candidates and not capped
             and extracted.duration_days is None and "duration" not in answers):
         candidates.append(_BANK["duration"])
     candidates.sort(key=lambda q: (-q.priority, q.id))
@@ -620,7 +666,9 @@ def next_questions(
         "invalid_answer_id": invalid_answer_id,
         "progress": {
             "asked": answered + (1 if counts else 0),
-            "cap": MAX_HISTORY_QUESTIONS,
+            # Past the cap only urgency checks are asked; the count says so
+            # instead of reading "6 of up to 5".
+            "cap": max(cap, answered + (1 if counts else 0)),
             "counts": counts,
         },
         "data_driven": True,
@@ -656,16 +704,11 @@ def next_questions(
     }
 
 
-# The basics a doctor takes before the complaint itself. Pregnancy waits for
-# the sex answer, so it opens the complaint page instead of adding a page.
-_BASIC_IDS = {"age", "duration", "sex"}
 _MAX_PAGES = 12
 
 
-def _stage(question: dict) -> str:
-    if question["priority"] >= SAFETY_PRIORITY:
-        return "danger"
-    return "basics" if question["id"] in _BASIC_IDS else "complaint"
+def _is_danger(question: dict) -> bool:
+    return question["priority"] >= SAFETY_PRIORITY
 
 
 def _stand_in(question: dict) -> str:
@@ -678,8 +721,9 @@ def _stand_in(question: dict) -> str:
 def _run_ahead(note: str, answers: dict, kwargs: dict) -> list[list[dict]]:
     """The pages left, found by giving each question a stand-in answer in turn.
 
-    The one-at-a-time engine still decides every question and its order; a
-    page is the run of its questions that share a stage. Real answers are
+    The one-at-a-time engine still decides every question and its order. The
+    danger checks share one page; every later question is chosen from the
+    answers before it, so it has a page of its own. Real answers are
     applied when the page comes back, so a question they open (a "yes" to
     fever, pressure-like chest pain) arrives on a later page.
     """
@@ -689,7 +733,7 @@ def _run_ahead(note: str, answers: dict, kwargs: dict) -> list[list[dict]]:
                          if q["id"] not in simulated), None)
         if question is None:
             break
-        if pages and _stage(pages[-1][0]) == _stage(question):
+        if pages and _is_danger(pages[-1][0]) and _is_danger(question):
             pages[-1].append(question)
         else:
             pages.append([question])

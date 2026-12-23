@@ -92,6 +92,10 @@ class TriageResponse(BaseModel):
     # Ranked possible conditions. Always a list of possibilities, never a
     # single asserted diagnosis.
     differential: list[dict] = []
+    # Up to three causes the whole interview points to (symptoms, age,
+    # temperature, days and every answer), each with a rough chance rounded to
+    # 5% and its reasons in both languages. Empty when the evidence is thin.
+    likely_causes: list[dict] = []
     # Which layer contributed what: rules alone, or rules plus model.
     understanding: dict = {}
     # Curated primary-source cards retrieved after triage. These are citations

@@ -6,6 +6,7 @@ import csv
 import json
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
 
@@ -45,6 +46,8 @@ SCENARIOS = (
 AGE_ANSWERS = ("30", "৩০", "30 bochor")
 DURATION_ANSWERS = ("2 days", "২ দিন", "2 din")
 MAX_TURNS = 24
+# The questions follow the season's likely causes; score on one fixed date.
+SCORED_ON = datetime(2026, 5, 15, tzinfo=timezone.utc)
 
 
 def _answer(question: dict, index: int, expected_question: str, answer) -> str:
@@ -64,7 +67,7 @@ def _journey(note: str, modality: str, index: int, expected_question: str, answe
     answers: dict[str, str] = {}
     asked: list[str] = []
     safety: set[str] = set()
-    state = next_questions(note, modality=modality)
+    state = next_questions(note, modality=modality, now=SCORED_ON)
     for _ in range(MAX_TURNS):
         if not state["questions"]:
             break
@@ -75,7 +78,7 @@ def _journey(note: str, modality: str, index: int, expected_question: str, answe
         if question["priority"] >= SAFETY_PRIORITY:
             safety.add(question["id"])
         answers[question["id"]] = _answer(question, index, expected_question, answer)
-        state = next_questions(note, modality=modality, answers=answers)
+        state = next_questions(note, modality=modality, answers=answers, now=SCORED_ON)
     return asked, safety, answers, state
 
 

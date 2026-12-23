@@ -176,6 +176,17 @@ jobs:
           python ml/evaluate_history_interview.py --summary .tmp/history-interview-evaluation.json
           diff -u backend/app/modules/docs/history_interview_evaluation.json .tmp/history-interview-evaluation.json
 
+      - name: Evaluate the smart interview on clinical vignettes
+        # Hand-written textbook vignettes, scored on a fixed date because the
+        # chances follow the season. Fails on any drift from the committed report.
+        env:
+          APP_ENV: test
+          DATABASE_URL: "sqlite:///:memory:"
+          SECRET_KEY: ci-secret-key-at-least-32-characters-long
+        run: |
+          python ml/evaluate_smart_questions.py --summary .tmp/smart-question-evaluation.json
+          diff -u backend/app/modules/docs/smart_question_evaluation.json .tmp/smart-question-evaluation.json
+
       - name: Evaluate multilingual guidance search fixtures
         run: python ml/evaluate_guidance_search.py --output .tmp/guidance-search-evaluation.json
 

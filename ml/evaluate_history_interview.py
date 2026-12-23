@@ -4,6 +4,12 @@ Each case from ``generate_history_interview_dataset.py`` is run through
 ``next_questions`` one question at a time, answered from its profile
 ("unknown" for anything the profile does not cover), and then triaged with
 ``triage_symptoms(..., use_llm=False)``. Writes no patient data.
+
+The interview now chooses its questions from the answers (see
+``evaluate_smart_questions.py`` for how well they find the cause). These cases
+keep the safety measures: danger questions first, emergencies caught, urgency
+floors reached for their own reason, never lowered, and the web page's path
+never less urgent than one question at a time.
 """
 from __future__ import annotations
 
@@ -13,14 +19,16 @@ import gzip
 import json
 import os
 import sys
-from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from app.ai.follow_up import next_question_page, next_questions  # noqa: E402
-from app.ai.history_taking import MAX_HISTORY_QUESTIONS, SAFETY_PRIORITY  # noqa: E402
+from app.ai.extraction import extract  # noqa: E402
+from app.ai.follow_up import apply_interview_answers, next_question_page, next_questions  # noqa: E402
+from app.ai.history_taking import SAFETY_PRIORITY, history_floor  # noqa: E402
+from app.ai.smart_questions import MAX_SMART_QUESTIONS, URGENCY_CHECK_IDS  # noqa: E402
 from app.modules.symptom_checker.service import triage_symptoms  # noqa: E402
 from app.schemas.triage import TriageRequest  # noqa: E402
 from generate_history_interview_dataset import OUTPUT as CASES_PATH  # noqa: E402
@@ -28,6 +36,8 @@ from generate_history_interview_dataset import OUTPUT as CASES_PATH  # noqa: E40
 REPORT = ROOT / "backend" / "app" / "modules" / "docs" / "history_interview_evaluation.json"
 RANK = {"SELF_CARE": 0, "TELECONSULT": 1, "GP_VISIT": 2, "SPECIALIST": 3, "EMERGENCY": 4}
 MAX_TURNS = 30
+# The likely causes follow the season; every case is scored on one fixed date.
+SCORED_ON = datetime(2026, 5, 15, tzinfo=timezone.utc)
 
 
 def _neutral(question: dict) -> str:
@@ -39,7 +49,7 @@ def _note_safety_questions(note: str) -> set[str]:
     """The danger questions the note alone calls for, before any history answer."""
     answers: dict[str, str] = {}
     for _ in range(MAX_TURNS):
-        state = next_questions(note, answers=answers)
+        state = next_questions(note, answers=answers, now=SCORED_ON)
         if not state["questions"] or state["questions"][0]["priority"] < SAFETY_PRIORITY:
             break
         question = state["questions"][0]
@@ -47,20 +57,34 @@ def _note_safety_questions(note: str) -> set[str]:
     return set(answers)
 
 
-def _walk_pages(note: str, profile_answers: dict) -> tuple[int, dict]:
+def _walk_pages(note: str, profile_answers: dict) -> dict:
     """The web interview: answer each page with the profile's answers."""
     answers: dict[str, str] = {}
-    pages = 0
-    state = next_question_page(note)
+    state = next_question_page(note, now=SCORED_ON)
     for _ in range(MAX_TURNS):
         fresh = [question for question in state["questions"] if question["id"] not in answers]
         if not fresh:
             break
-        pages += 1
         for question in fresh:
             answers[question["id"]] = profile_answers.get(question["id"], "unknown")
-        state = next_question_page(note, answers=answers)
-    return pages, answers
+        state = next_question_page(note, answers=answers, now=SCORED_ON)
+    return answers
+
+
+def _finding_matters(note: str, profile_answers: dict, finding: str, baseline: str) -> bool:
+    """Whether the case's floor could change the outcome of the note alone.
+
+    A floor matters when it raises the level or calls for in-person care
+    today. "Severe" or "worse" in a case already at a doctor's visit changes
+    nothing, so the interview no longer asks it there.
+    """
+    if not finding:
+        return False
+    entities = extract(note)
+    apply_interview_answers(entities, profile_answers)
+    floors = {f["code"]: f for f in history_floor(set(entities.symptoms), profile_answers, entities.duration_days)}
+    floor = floors.get(finding)
+    return floor is None or RANK[floor["level"]] > RANK[baseline] or floor["urgent_in_person"]
 
 
 def score_case(case: dict) -> dict:
@@ -71,7 +95,7 @@ def score_case(case: dict) -> dict:
     answers: dict[str, str] = {}
     asked: list[tuple[str, bool]] = []
     repeat = False
-    state = next_questions(note)
+    state = next_questions(note, now=SCORED_ON)
     for _ in range(MAX_TURNS):
         if not state["questions"]:
             break
@@ -81,45 +105,45 @@ def score_case(case: dict) -> dict:
             break
         asked.append((question["id"], question["priority"] >= SAFETY_PRIORITY))
         answers[question["id"]] = profile_answers.get(question["id"], "unknown")
-        state = next_questions(note, answers=answers)
+        state = next_questions(note, answers=answers, now=SCORED_ON)
     else:
         repeat = True  # never finished
     ids = [key for key, _ in asked]
     first_routine = next((index for index, (_, safety) in enumerate(asked) if not safety), len(asked))
     early = _note_safety_questions(note)
     safety_first = all(ids.index(key) < first_routine for key in early if key in ids)
-    expected = [key for key in case["expected_elements"].split("|") if key]
     baseline = triage_symptoms(TriageRequest(symptoms=note), use_llm=False).triage_level.value
     result = triage_symptoms(TriageRequest(symptoms=note, answers=answers), use_llm=False)
     final = result.triage_level.value
     findings = {finding["code"] for finding in result.history_findings}
     expected_finding = case.get("expected_finding", "")
-    pages, page_answers = _walk_pages(note, profile_answers)
+    matters = _finding_matters(note, profile_answers, expected_finding, baseline)
+    page_answers = _walk_pages(note, profile_answers)
     grouped = triage_symptoms(TriageRequest(symptoms=note, answers=page_answers), use_llm=False)
     grouped_findings = {finding["code"] for finding in grouped.history_findings}
     return {
         "case_id": case["case_id"], "complaint": case["complaint"], "profile": case["profile"],
         "language": case["language"], "note": note, "asked": "|".join(ids),
         "non_safety_questions": sum(not safety for _, safety in asked),
-        "cap_respected": sum(not safety for _, safety in asked) <= MAX_HISTORY_QUESTIONS,
+        # Only urgency checks, which can raise the level, go past the cap.
+        "cap_respected": all(
+            key in URGENCY_CHECK_IDS for key in [key for key, safety in asked if not safety][MAX_SMART_QUESTIONS:]
+        ),
         "repeat_free": not repeat and len(ids) == len(set(ids)),
         "safety_first": safety_first,
-        "expected_elements": len(expected),
-        "covered_elements": sum(key in ids for key in expected),
-        "missing_elements": "|".join(key for key in expected if key not in ids),
         "baseline_level": baseline, "final_level": final,
         "never_lowered": RANK[final] >= RANK[baseline],
         "min_level_met": RANK[final] >= RANK[case["expected_min_level"]],
         "expect_emergency": bool(int(case["expect_emergency"])),
         "expected_finding": expected_finding,
-        # An expected urgency floor must fire for its own reason, not just
-        # land on the right level by another route.
-        "finding_met": not expected_finding or expected_finding in findings,
-        # The same case asked a page at a time, as the web page does.
-        "pages": pages,
+        # An expected urgency floor that could change the outcome must fire
+        # for its own reason, not just land on the right level another way.
+        "finding_matters": matters,
+        "finding_met": not matters or expected_finding in findings,
+        # The same case asked as the web page does: danger checks on one page.
         "grouped_level": grouped.triage_level.value,
         "grouped_not_less_urgent": RANK[grouped.triage_level.value] >= RANK[final],
-        "grouped_finding_met": not expected_finding or expected_finding in grouped_findings,
+        "grouped_finding_met": not matters or expected_finding in grouped_findings,
     }
 
 
@@ -133,18 +157,6 @@ def _rate(rows: list[dict], key: str) -> float:
 
 
 def summarize(rows: list[dict]) -> dict:
-    # Essential points are scored where the interview runs its course; a
-    # red-flag answer ends it early by design.
-    history_rows = [row for row in rows if row["profile"] != "red_flag" and row["expected_elements"]]
-    per_complaint = defaultdict(lambda: [0, 0])
-    for row in history_rows:
-        per_complaint[row["complaint"]][0] += row["covered_elements"]
-        per_complaint[row["complaint"]][1] += row["expected_elements"]
-    for row in rows:
-        if "+" not in row["complaint"]:
-            per_complaint.setdefault(row["complaint"], [0, 0])
-    covered = sum(value[0] for value in per_complaint.values())
-    expected = sum(value[1] for value in per_complaint.values())
     emergencies = [row for row in rows if row["expect_emergency"]]
     benign = [row for row in rows if row["profile"] == "benign" and not row["expect_emergency"]
               and row["baseline_level"] != "EMERGENCY"]
@@ -153,18 +165,12 @@ def summarize(rows: list[dict]) -> dict:
         "description": (
             "Synthetic doctor-style interview cases: 15 complaint templates x Bangla, Banglish, English "
             "and mixed notes x child, adult and older patients x female and male x benign, worsening and "
-            "red-flag answers. Scored against the reviewed rules, not against clinicians."
+            "red-flag answers. Scored against the reviewed rules, not against clinicians. The safety "
+            "measures only: how well the questions find the cause is in smart_question_evaluation.json."
         ),
         "cases": len(rows),
         "merged_complaint_cases": sum("+" in row["complaint"] for row in rows),
-        "cap": MAX_HISTORY_QUESTIONS,
-        "essential_coverage": {
-            "overall": round(covered / expected, 4) if expected else 1.0,
-            "per_complaint": {
-                name: round(value[0] / value[1], 4) if value[1] else None
-                for name, value in sorted(per_complaint.items())
-            },
-        },
+        "cap": MAX_SMART_QUESTIONS,
         "safety_first_rate": _rate(rows, "safety_first"),
         "cap_respected_rate": _rate(rows, "cap_respected"),
         "repeat_free_rate": _rate(rows, "repeat_free"),
@@ -176,10 +182,10 @@ def summarize(rows: list[dict]) -> dict:
         ) if benign else 0.0,
         "never_lowered_rate": _rate(rows, "never_lowered"),
         "min_level_met_rate": _rate(rows, "min_level_met"),
+        "finding_cases_that_matter": sum(bool(row["finding_matters"]) for row in rows),
         "finding_met_rate": _rate(rows, "finding_met"),
         "median_non_safety_questions": sorted(row["non_safety_questions"] for row in rows)[len(rows) // 2],
-        "median_pages": sorted(row["pages"] for row in rows)[len(rows) // 2],
-        "max_pages": max(row["pages"] for row in rows),
+        "max_non_safety_questions": max(row["non_safety_questions"] for row in rows),
         "grouped_not_less_urgent_rate": _rate(rows, "grouped_not_less_urgent"),
         "grouped_finding_met_rate": _rate(rows, "grouped_finding_met"),
     }

@@ -81,17 +81,72 @@ AGE_BANDS = ((12, "child"), (40, "young"), (60, "middle"))
 
 # A measured temperature is evidence like any reported symptom.
 FEVER_C = 38.0
-HIGH_FEVER_C = 39.5
+# 102 °F, the line the interview's temperature question also draws.
+HIGH_FEVER_C = 38.9
 NORMAL_C = 37.5
 
 # A factor this large is worth telling the patient as a reason.
 REASON_MIN_FACTOR = 1.3
+# Room for a cause the knowledge base does not hold, in score units: a lone
+# match on one symptom stays "possible", a full picture barely notices it.
+OTHER_CAUSE_SCORE = 0.75
 
 # Likely causes shown to the patient: never more than three, never one below
 # this chance, and never on a single piece of evidence.
 LIKELY_CAUSE_LIMIT = 3
 LIKELY_CAUSE_MIN_CHANCE = 0.10
 LIKELY_CAUSE_MIN_EVIDENCE = 2
+
+
+# How often a patient with the condition has one of its listed symptoms: from
+# 0.1 for a symptom the condition does not list, up to 0.7 for one of its
+# strongest features (weight 3). The interview's question choice uses the
+# same numbers, so a "no" moves the chances as much as it expected.
+SYMPTOM_YES_BASE = 0.1
+SYMPTOM_YES_SPAN = 0.6
+STRONG_WEIGHT = 3.0
+# A symptom the patient has that a condition does not explain counts against
+# it; vague complaints that go with almost any illness count only a little.
+UNEXPLAINED_FACTOR = 0.4
+VAGUE_UNEXPLAINED_FACTOR = 0.85
+VAGUE_SYMPTOMS = frozenset({
+    "fatigue", "weakness", "loss_of_appetite", "body_ache", "headache", "nausea",
+    "dizziness", "sweating", "fever",
+})
+
+
+def answer_options(question_id: str) -> list[str]:
+    """The real answers a history question offers ("unknown" says nothing)."""
+    from .history_taking import REGISTRY
+
+    question = REGISTRY.get(question_id)
+    return [o["value"] for o in question.options if o["value"] != "unknown"] if question else []
+
+
+def answer_likelihoods(table: dict, question_id: str) -> dict[str, float]:
+    """P(answer | condition): the condition's multipliers, normalised over the options."""
+    options = answer_options(question_id)
+    total = sum(table.get(option, 1.0) for option in options)
+    return {option: table.get(option, 1.0) / total for option in options} if total else {}
+
+
+def answer_ratio(table: dict, question_id: str, value: Optional[str]) -> float:
+    """How much an answer moves a condition, against one with no view on it.
+
+    The multipliers say which answers fit the condition; normalised, the
+    answers that do not fit count a little against it, so a "no" to chills
+    counts against malaria as a yes counts for it. The question chooser uses
+    the same numbers, so it expects what the scoring will do.
+    """
+    likelihoods = answer_likelihoods(table, question_id)
+    if value not in likelihoods:
+        return 1.0
+    return likelihoods[value] * len(likelihoods)
+
+
+def symptom_yes(entry: dict, symptom: str) -> float:
+    weight = entry["supporting"].get(symptom, 0.0)
+    return SYMPTOM_YES_BASE + SYMPTOM_YES_SPAN * min(weight / STRONG_WEIGHT, 1.0)
 
 
 def age_band(age: Optional[int]) -> Optional[str]:
@@ -115,11 +170,14 @@ def apply_temperature(result, temperature_c: Optional[float]) -> None:
         if name in result.negated_symptoms:
             result.negated_symptoms.remove(name)
     # A normal reading now does not undo a fever the patient described: it
-    # may have come and gone.
+    # may have come and gone. For the same reason a moderate reading leaves a
+    # high fever open rather than denying it.
+    denied = []
     if temperature_c < NORMAL_C and not set(result.symptoms) & {"fever", "high_fever"}:
-        for name in ("fever", "high_fever"):
-            if name not in result.negated_symptoms:
-                result.negated_symptoms.append(name)
+        denied = ["fever", "high_fever"]
+    for name in denied:
+        if name not in result.negated_symptoms:
+            result.negated_symptoms.append(name)
 
 
 def _seasonal_multiplier(condition_key: str, month: Optional[int]) -> float:
@@ -177,15 +235,22 @@ def _score_condition(
     excluding = entry.get("excluding") or []
     contradictions = [name for name in excluding if name in symptoms]
     # An explicit denial is evidence. Missing answers are simply unknown,
-    # and a denied supporting symptom never rules out a condition by itself.
-    denied_weight = sum(weight for name, weight in supporting.items() if name in absent)
-    penalty = (0.55 ** len(contradictions)) * (1 - 0.65 * denied_weight / total_weight)
+    # and a denied supporting symptom never rules out a condition by itself:
+    # a "no" to one of its strongest features leaves a third of the score.
+    denied_factor = 1.0
+    for name in supporting:
+        if name in absent:
+            denied_factor *= (1 - symptom_yes(entry, name)) / (1 - SYMPTOM_YES_BASE)
+    penalty = (0.55 ** len(contradictions)) * denied_factor
+    for name in symptoms:
+        if name not in supporting:
+            penalty *= VAGUE_UNEXPLAINED_FACTOR if name in VAGUE_SYMPTOMS else UNEXPLAINED_FACTOR
 
     band = age_band(age)
     age_factor = entry.get("age", {}).get(band, 1.0) if band else 1.0
     answer_factor, answer_hits = 1.0, []
     for question, table in entry.get("answers", {}).items():
-        factor = table.get((answers or {}).get(question), 1.0)
+        factor = answer_ratio(table, question, (answers or {}).get(question))
         answer_factor *= factor
         if factor >= REASON_MIN_FACTOR:
             answer_hits.append(question)
@@ -485,7 +550,11 @@ def condition_chances(
     temperature_c: Optional[float] = None,
     now: Optional[datetime] = None,
 ) -> list[dict]:
-    """Every condition the evidence supports, with its share of the total and why."""
+    """Every condition the evidence supports, with its chance and why.
+
+    The chances leave a share for a cause outside the knowledge base, so they
+    add up to a little less than one.
+    """
     symptom_set = set(symptoms)
     absent = set(negated or ()) - symptom_set
     month = (now or datetime.now(timezone.utc)).month
@@ -493,9 +562,9 @@ def condition_chances(
         result for key, entry in CONDITIONS.items()
         if (result := _score_condition(key, entry, symptom_set, duration_days, month, absent, age, answers))
     ]
-    total = sum(item["score"] for item in scored)
-    if not total:
+    if not scored:
         return []
+    total = sum(item["score"] for item in scored) + OTHER_CAUSE_SCORE
     chances = []
     for item in sorted(scored, key=lambda row: -row["score"]):
         entry = CONDITIONS[item["key"]]

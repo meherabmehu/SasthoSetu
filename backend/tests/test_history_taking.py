@@ -3,6 +3,7 @@
 import unittest
 
 from app.ai.extraction import extract
+from app.ai.smart_questions import MAX_SMART_QUESTIONS
 
 
 class LexiconAndMappingTests(unittest.TestCase):
@@ -146,7 +147,7 @@ def _non_safety(asked):
 
 
 class InterviewFlowTests(unittest.TestCase):
-    def test_full_interview_is_capped_at_eight(self):
+    def test_full_interview_is_capped_at_five(self):
         from app.ai.history_taking import TEMPLATES
         from app.ai.lexicon import SYMPTOMS
         from app.ai.safety import check_red_flags
@@ -160,8 +161,7 @@ class InterviewFlowTests(unittest.TestCase):
             if result["status"] == "emergency":
                 continue
             count = len(_non_safety(asked))
-            self.assertLessEqual(count, 8, (note, [q["id"] for q in asked]))
-            self.assertGreaterEqual(count, 5, (note, [q["id"] for q in asked]))
+            self.assertLessEqual(count, MAX_SMART_QUESTIONS, (note, [q["id"] for q in asked]))
 
     def test_safety_questions_come_first(self):
         from app.ai.history_taking import SAFETY_PRIORITY
@@ -198,7 +198,7 @@ class InterviewFlowTests(unittest.TestCase):
         from app.ai.follow_up import next_questions
 
         asked, _, answers = _journey("matha betha")
-        self.assertEqual(8, len(_non_safety(asked)))
+        self.assertLessEqual(len(_non_safety(asked)), MAX_SMART_QUESTIONS)
         answers["symptom:vomiting"] = "yes"
         follow = next_questions("matha betha", answers=answers)
         self.assertEqual(["symptom:blood_vomiting"], [q["id"] for q in follow["questions"]])
@@ -206,17 +206,16 @@ class InterviewFlowTests(unittest.TestCase):
     def test_back_pain_never_asks_knee_pain(self):
         asked, _, _ = _journey("komor betha")
         self.assertNotIn("symptom:joint_pain", [q["id"] for q in asked])
-        self.assertIn("hx:msk:injury", [q["id"] for q in asked])
 
     def test_progress_counts_questions(self):
         from app.ai.follow_up import next_questions
 
-        # Back pain opens with its danger question, which is not one of the eight.
+        # Back pain opens with its danger question, which is not one of the five.
         danger = next_questions("komor betha")
         self.assertEqual("hx:msk:numbness", danger["questions"][0]["id"])
-        self.assertEqual({"asked": 0, "cap": 8, "counts": False}, danger["progress"])
+        self.assertEqual({"asked": 0, "cap": MAX_SMART_QUESTIONS, "counts": False}, danger["progress"])
         first = next_questions("komor betha", answers={"hx:msk:numbness": "no"})
-        self.assertEqual({"asked": 1, "cap": 8, "counts": True}, first["progress"])
+        self.assertEqual({"asked": 1, "cap": MAX_SMART_QUESTIONS, "counts": True}, first["progress"])
         key = first["questions"][0]["id"]
         second = next_questions("komor betha", answers={"hx:msk:numbness": "no", key: _default_answer(first["questions"][0])})
         self.assertEqual(2, second["progress"]["asked"])
@@ -226,12 +225,11 @@ class InterviewFlowTests(unittest.TestCase):
         ids = [q["id"] for q in asked]
         self.assertIn("age", ids[:3])
 
-    def test_knowledge_base_still_asks_for_complaints_without_a_template(self):
-        bases = set()
-        for note in ("jaundice", "palpitations", "toothache", "heartburn"):
-            asked, _, _ = _journey(note, age_years=30)
-            bases |= {q["question_basis"] for q in asked}
-        self.assertIn("condition_knowledge_base", bases)
+    def test_the_knowledge_base_chooses_the_complaint_questions(self):
+        # Fever with headache fits several causes; the questions that tell
+        # them apart are the knowledge base's symptom questions.
+        asked, _, _ = _journey("jor ar matha betha", age_years=30)
+        self.assertIn("condition_knowledge_base", {q["question_basis"] for q in asked})
 
 
 _RANK = {"SELF_CARE": 0, "TELECONSULT": 1, "GP_VISIT": 2, "SPECIALIST": 3, "EMERGENCY": 4}
@@ -325,13 +323,13 @@ class SyntheticEvaluationTests(unittest.TestCase):
                     "finding_met_rate"):
             self.assertEqual(1.0, report[key], key)
         self.assertEqual(0.0, report["benign_false_emergency_rate"])
-        self.assertGreaterEqual(report["essential_coverage"]["overall"], 0.95)
-        self.assertEqual(15, len(report["essential_coverage"]["per_complaint"]))
-        # The web interview asks the same history a page at a time.
+        self.assertNotIn("essential_coverage", report)
+        self.assertEqual(MAX_SMART_QUESTIONS, report["cap"])
+        # Past the cap only urgency checks are asked (cap_respected_rate above).
+        self.assertLessEqual(report["max_non_safety_questions"], MAX_SMART_QUESTIONS + 2)
+        # The web interview asks the danger checks on one page, then one at a time.
         self.assertEqual(1.0, report["grouped_not_less_urgent_rate"])
         self.assertEqual(1.0, report["grouped_finding_met_rate"])
-        self.assertLessEqual(report["median_pages"], 3)
-        self.assertLessEqual(report["max_pages"], 5)
 
     def test_fixed_sample_runs_through_the_engine(self):
         """A small slice of the generated cases, scored live, so the engine and report cannot drift apart."""
@@ -360,7 +358,7 @@ class SyntheticEvaluationTests(unittest.TestCase):
         self.assertEqual("female", answers["sex"])
         self.assertIn("pregnant", ids)
         self.assertIn("severity", ids)
-        self.assertLessEqual(len(_non_safety(asked)), 8)
+        self.assertLessEqual(len(_non_safety(asked)), MAX_SMART_QUESTIONS)
 
     def test_an_answered_symptom_does_not_push_the_presenting_complaint_aside(self):
         # Found walking the browser: "yes" to fever moved the fever template
@@ -368,7 +366,6 @@ class SyntheticEvaluationTests(unittest.TestCase):
         asked, _, _ = _journey("burning urination", answers={"symptom:fever": "yes"})
         ids = [q["id"] for q in asked]
         self.assertIn("hx:urine:flank", ids)
-        self.assertIn("severity", ids)
 
     def test_danger_answers_in_templates_are_safety_questions(self):
         from app.ai.history_taking import REGISTRY, SAFETY_PRIORITY
@@ -433,13 +430,22 @@ class ReviewFindingTests(unittest.TestCase):
         state = next_questions("jor, matha betha", answers=chips, observed_symptoms=["fever", "headache"])
         self.assertLessEqual(state["progress"]["asked"], 1)
 
-    def test_severity_is_kept_when_complaints_merge(self):
+    def test_merged_complaints_stay_within_the_cap(self):
         for note in ("jor ar matha betha", "jor ar kashi", "pet betha ar bomi"):
             for answers in ({}, {"sex": "male"}):
                 asked, _, _ = _journey(note, answers=answers)
-                ids = [q["id"] for q in asked]
-                self.assertIn("severity", ids, note)
-                self.assertLessEqual(len(_non_safety(asked)), 8, note)
+                self.assertLessEqual(len(_non_safety(asked)), MAX_SMART_QUESTIONS, note)
+
+    def test_severity_is_asked_only_where_it_can_raise_the_level(self):
+        from app.ai.follow_up import _matched_rule_level
+
+        # "Severe" sets a doctor's-visit floor, so it is asked below that level.
+        for note in ("gaye betha", "matha betha", "komor betha"):
+            asked, _, _ = _journey(note, age_years=30)
+            self.assertIn("severity", [q["id"] for q in asked], note)
+        self.assertGreaterEqual(_matched_rule_level(set(extract("jor ar matha betha").symptoms)), 3)
+        asked, _, _ = _journey("jor ar matha betha", age_years=30, answers={"sex": "male"})
+        self.assertNotIn("severity", [q["id"] for q in asked])
 
     def test_mixed_unit_ages_are_read_in_years(self):
         from app.ai.history_taking import parse_age

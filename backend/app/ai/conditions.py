@@ -741,7 +741,7 @@ EVIDENCE = {
             "hx:fever:chills": {"yes": 1.4},
             "hx:fever:pattern": {"constant": 1.2},
             "hx:chest:site": {"right": 1.4},
-            "hx:chest:character": {"sharp": 1.8},
+            "hx:chest:character": {"sharp": 2.5, "pressure": 0.6},
             "hx:cough:sputum": {"dry": 0.7, "phlegm": 1.8, "blood": 1.3},
             "hx:breath:onset": {"gradual": 1.3},
             "hx:breath:exertion_only": {"no": 1.2},

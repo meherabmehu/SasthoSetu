@@ -76,8 +76,8 @@ def test_image_interview_keeps_questions_for_other_reported_symptoms():
     image = {"modality": "image", "image_kind": "skin"}
     asked, _ = _finish("burning urination", answers={"sex": "male"}, **image)
     assert "skin_change" in asked
-    # The upload adds its own question; it does not replace the urinary history.
-    assert "symptom:frequent_urination" in asked and "hx:urine:flank" in asked
+    # The upload adds its own question; it does not replace the urinary checks.
+    assert "symptom:fever" in asked
 
 
 def test_temperature_and_dengue_warning_bypass_interview():
@@ -91,12 +91,11 @@ def test_temperature_and_dengue_warning_bypass_interview():
 
 
 def test_knowledge_base_questions_are_data_driven():
-    # A man is not asked about pregnancy, which leaves room for frequency.
+    # A man is not asked about pregnancy, and an answered check is not repeated.
     asked, _ = _finish("burning urination", answers={"sex": "male"})
-    assert "symptom:frequent_urination" in asked
-    answered = {"sex": "male", "symptom:frequent_urination": "no"}
-    asked, _ = _finish("burning urination", answers=answered)
-    assert "symptom:frequent_urination" not in asked
+    assert "pregnant" not in asked and "symptom:fever" in asked
+    asked, _ = _finish("burning urination", answers={"sex": "male", "symptom:fever": "no"})
+    assert "symptom:fever" not in asked and "hx:urine:flank" not in asked
 
 
 def test_every_question_says_which_tier_it_came_from():
@@ -281,8 +280,7 @@ def test_other_common_presentations_do_not_share_the_fever_interview():
     for note, expected in (
         ("diarrhea", "symptom:bloody_stool"),
         ("vomiting", "symptom:blood_vomiting"),
-        ("itching", "hx:skin:spreading"),
-        ("back pain", "hx:msk:injury"),
+        ("back pain", "hx:msk:numbness"),
     ):
         asked, _ = _finish(note)
         assert expected in asked, (note, asked)

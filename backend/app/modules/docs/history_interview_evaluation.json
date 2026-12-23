@@ -1,29 +1,9 @@
 {
   "scope": "synthetic",
-  "description": "Synthetic doctor-style interview cases: 15 complaint templates x Bangla, Banglish, English and mixed notes x child, adult and older patients x female and male x benign, worsening and red-flag answers. Scored against the reviewed rules, not against clinicians.",
+  "description": "Synthetic doctor-style interview cases: 15 complaint templates x Bangla, Banglish, English and mixed notes x child, adult and older patients x female and male x benign, worsening and red-flag answers. Scored against the reviewed rules, not against clinicians. The safety measures only: how well the questions find the cause is in smart_question_evaluation.json.",
   "cases": 1268,
   "merged_complaint_cases": 340,
-  "cap": 8,
-  "essential_coverage": {
-    "overall": 1.0,
-    "per_complaint": {
-      "abdominal_pain": 1.0,
-      "breathing": null,
-      "chest_pain": 1.0,
-      "cough": 1.0,
-      "dizziness": 1.0,
-      "eye": 1.0,
-      "fatigue": 1.0,
-      "fever": 1.0,
-      "gut": 1.0,
-      "headache": 1.0,
-      "musculoskeletal": 1.0,
-      "pregnancy": 1.0,
-      "skin": 1.0,
-      "sore_throat": 1.0,
-      "urinary": 1.0
-    }
-  },
+  "cap": 5,
   "safety_first_rate": 1.0,
   "cap_respected_rate": 1.0,
   "repeat_free_rate": 1.0,
@@ -31,10 +11,10 @@
   "benign_false_emergency_rate": 0.0,
   "never_lowered_rate": 1.0,
   "min_level_met_rate": 1.0,
+  "finding_cases_that_matter": 400,
   "finding_met_rate": 1.0,
-  "median_non_safety_questions": 8,
-  "median_pages": 3,
-  "max_pages": 4,
+  "median_non_safety_questions": 5,
+  "max_non_safety_questions": 6,
   "grouped_not_less_urgent_rate": 1.0,
   "grouped_finding_met_rate": 1.0
 }

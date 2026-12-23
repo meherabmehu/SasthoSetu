@@ -14,7 +14,7 @@ table in ``app.ai.safety`` and can only raise severity, never lower it.
 """
 from typing import Optional
 
-from app.ai.differential import differential_with_provenance
+from app.ai.differential import apply_temperature, condition_chances, differential_with_provenance, likely_causes
 from app.ai.differential import is_underdetermined, patient_differential, recommended_specialty
 from app.ai.dialogue import response_evidence
 from app.ai.lexicon import SYMPTOMS
@@ -165,11 +165,14 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
     response = _triage_symptoms(request, use_llm=use_llm)
     entities = extract(request.symptoms)
     apply_interview_answers(entities, request.answers)
+    # A measured temperature is evidence; floors can only raise the level.
+    apply_temperature(entities, request.temperature_c)
     floors = history_floor(set(entities.symptoms), request.answers, entities.duration_days)
     response.history = history_summary(request.answers, {**REGISTRY, **CURATED_QUESTIONS})
     response.history_findings = floors
     if response.triage_level == TriageLevel.EMERGENCY:
         return response
+    _name_likely_causes(response, request, entities)
     for floor in floors:
         if SEVERITY_PRIORITY[floor["level"]] > SEVERITY_PRIORITY[response.triage_level.value]:
             response.triage_level = TriageLevel(floor["level"])
@@ -180,6 +183,25 @@ def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageRe
         response.needs_doctor = True
         response.self_care_note = response.self_care_note_bn = ""
     return response
+
+
+# A likely cause this far ahead names the result instead of a rule label.
+HEADLINE_CHANCE = 0.5
+
+
+def _name_likely_causes(response: TriageResponse, request: TriageRequest, entities) -> None:
+    """Add the likely causes; they change the wording, never the level."""
+    age = request.age_years if request.age_years is not None else entities.age
+    chances = condition_chances(
+        entities.symptoms, entities.negated_symptoms, age=age, duration_days=entities.duration_days,
+        answers=request.answers, temperature_c=request.temperature_c,
+    )
+    response.likely_causes = likely_causes(chances)
+    top = response.likely_causes[0] if response.likely_causes else None
+    if top and top["chance"] >= HEADLINE_CHANCE:
+        response.possible_condition = top["name_en"]
+        response.possible_condition_bn = top["name_bn"]
+        response.is_underdetermined = False
 
 
 def _triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageResponse:

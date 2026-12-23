@@ -1,0 +1,177 @@
+{
+  "scope": "synthetic",
+  "description": "Hand-written clinical vignettes (textbook presentations in Bangla, Banglish and English) walked through the smart interview, each answered from its own profile. Written independently of the knowledge base's numbers; not patients and not a clinical validation. Needs clinician review before any clinical claim.",
+  "scored_on": "2026-05-15",
+  "vignettes": 137,
+  "routine_vignettes": 126,
+  "emergency_vignettes": 11,
+  "conditions": 30,
+  "cap": 5,
+  "accuracy": {
+    "top1_note_only": 0.7698,
+    "top3_note_only": 0.9206,
+    "top1_after_questions": 0.881,
+    "top3_after_questions": 0.9524
+  },
+  "named_rate": 0.8413,
+  "named_correct_rate": 0.8962,
+  "median_smart_questions": 3,
+  "max_smart_questions": 5,
+  "median_questions": 4,
+  "danger_first_rate": 1.0,
+  "emergency_caught_rate": 1.0,
+  "never_lowered_rate": 1.0,
+  "repeat_free_rate": 1.0,
+  "top1_per_condition": {
+    "acute_gastroenteritis": {
+      "vignettes": 5,
+      "note_only": 0.8,
+      "after_questions": 1.0
+    },
+    "anaemia": {
+      "vignettes": 4,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "anxiety_disorder": {
+      "vignettes": 4,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "appendicitis": {
+      "vignettes": 5,
+      "note_only": 0.6,
+      "after_questions": 0.6
+    },
+    "arthritis": {
+      "vignettes": 4,
+      "note_only": 0.75,
+      "after_questions": 1.0
+    },
+    "chikungunya": {
+      "vignettes": 4,
+      "note_only": 0.25,
+      "after_questions": 0.75
+    },
+    "cholera": {
+      "vignettes": 4,
+      "note_only": 0.0,
+      "after_questions": 0.0
+    },
+    "common_cold": {
+      "vignettes": 4,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "conjunctivitis": {
+      "vignettes": 3,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "dengue": {
+      "vignettes": 5,
+      "note_only": 0.8,
+      "after_questions": 1.0
+    },
+    "dental_infection": {
+      "vignettes": 3,
+      "note_only": 0.67,
+      "after_questions": 0.67
+    },
+    "depression": {
+      "vignettes": 3,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "diabetes": {
+      "vignettes": 4,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "hepatitis": {
+      "vignettes": 4,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "hypertensive_urgency": {
+      "vignettes": 3,
+      "note_only": 0.67,
+      "after_questions": 0.67
+    },
+    "influenza": {
+      "vignettes": 5,
+      "note_only": 0.2,
+      "after_questions": 1.0
+    },
+    "kidney_disease": {
+      "vignettes": 4,
+      "note_only": 1.0,
+      "after_questions": 0.75
+    },
+    "malaria": {
+      "vignettes": 5,
+      "note_only": 0.0,
+      "after_questions": 0.2
+    },
+    "mechanical_back_pain": {
+      "vignettes": 4,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "migraine": {
+      "vignettes": 5,
+      "note_only": 0.8,
+      "after_questions": 0.8
+    },
+    "otitis_media": {
+      "vignettes": 3,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "peptic_ulcer": {
+      "vignettes": 5,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "pharyngitis": {
+      "vignettes": 4,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "pneumonia": {
+      "vignettes": 5,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "possible_pregnancy": {
+      "vignettes": 4,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "skin_infection": {
+      "vignettes": 4,
+      "note_only": 0.75,
+      "after_questions": 1.0
+    },
+    "tension_headache": {
+      "vignettes": 4,
+      "note_only": 0.25,
+      "after_questions": 1.0
+    },
+    "tuberculosis": {
+      "vignettes": 5,
+      "note_only": 0.8,
+      "after_questions": 1.0
+    },
+    "typhoid": {
+      "vignettes": 5,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    },
+    "urinary_tract_infection": {
+      "vignettes": 5,
+      "note_only": 1.0,
+      "after_questions": 1.0
+    }
+  }
+}

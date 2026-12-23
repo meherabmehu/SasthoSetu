@@ -8,6 +8,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-at-least-32-characters-long")
 
 from app.ai.follow_up import next_question_page, next_questions  # noqa: E402
+from app.ai.smart_questions import MAX_SMART_QUESTIONS  # noqa: E402
 
 
 def _ids(result):
@@ -28,17 +29,19 @@ def _walk(note, answer=lambda question: "unknown", age=None, limit=8):
 
 
 class GroupedInterviewTests(unittest.TestCase):
-    def test_chest_pain_is_danger_then_basics_then_the_complaint(self):
+    def test_the_danger_checks_share_a_page_and_the_rest_come_one_at_a_time(self):
         first = next_question_page("I have chest tightness", use_learned=False)
         self.assertEqual(["symptom:shortness_of_breath", "symptom:sweating"], _ids(first))
         answers = {"symptom:shortness_of_breath": "no", "symptom:sweating": "no"}
         second = next_question_page("I have chest tightness", answers=answers, use_learned=False)
-        self.assertEqual(["age", "duration"], _ids(second))
-        answers.update(age="45", duration="2")
-        third = next_question_page("I have chest tightness", answers=answers, use_learned=False)
-        self.assertIn("severity", _ids(third))
-        self.assertIn("course", _ids(third))
-        self.assertIn("hx:chest:site", _ids(third))
+        self.assertEqual(1, len(_ids(second)))
+
+    def test_after_the_danger_page_every_page_has_one_question(self):
+        for note in ("pet betha", "jor ar matha betha", "I have chest tightness"):
+            pages, _ = _walk(note, age=30)
+            for page in pages:
+                if page["questions"][0]["priority"] < 112:
+                    self.assertEqual(1, len(page["questions"]), (note, _ids(page)))
 
     def test_a_page_holds_what_one_at_a_time_would_ask_next(self):
         answers, single = {}, []
@@ -74,7 +77,6 @@ class GroupedInterviewTests(unittest.TestCase):
         self.assertNotIn("pregnant", _ids(basics))
         after = pages[pages.index(basics) + 1]
         self.assertEqual("pregnant", _ids(after)[0])
-        self.assertEqual(3, len(pages))
 
     def test_pages_left_counts_the_pages_still_to_come(self):
         pages, _ = _walk("I have chest tightness")
@@ -82,17 +84,15 @@ class GroupedInterviewTests(unittest.TestCase):
         self.assertEqual(1, pages[-1]["progress"]["pages_left"])
         self.assertTrue(all(page["progress"]["grouped"] for page in pages))
 
-    def test_most_interviews_take_three_pages(self):
+    def test_an_interview_takes_a_danger_page_and_a_few_short_ones(self):
         pages, final = _walk("I have chest tightness")
-        self.assertEqual(3, len(pages))
+        self.assertLessEqual(len(pages), 1 + MAX_SMART_QUESTIONS)
         self.assertEqual("ready", final["status"])
 
     def test_the_cap_still_holds_across_pages(self):
         pages, _ = _walk("jor ar matha betha", age=30)
         routine = [q for page in pages for q in page["questions"] if q["priority"] < 112]
-        self.assertLessEqual(len(routine), 8)
-        self.assertIn("severity", [q["id"] for q in routine])
-
+        self.assertLessEqual(len(routine), MAX_SMART_QUESTIONS)
 
 if __name__ == "__main__":
     unittest.main()
