@@ -23,3 +23,22 @@ class OperationsAlertTests(unittest.TestCase):
         self.assertFalse(status["enabled"])
         result = dispatch_alerts([{"kind": "latency"}], release={"git_commit": "test"})
         self.assertEqual(0, result["sent"])
+
+
+class TelemetryErrorCountTests(unittest.TestCase):
+    def test_a_refused_photo_is_not_counted_as_a_server_error(self):
+        from app.ai.observability import record_failure, telemetry_summary
+        from app.core.database import SessionLocal, engine
+        from app.models.base import Base
+
+        Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            for _ in range(3):
+                record_failure(db, feature="skin-refusal-test", model_version="v", status_code=400)
+            record_failure(db, feature="skin-refusal-test", model_version="v", status_code=503)
+            summary = telemetry_summary(db)
+        finally:
+            db.close()
+        self.assertEqual(1, summary["errors"])
+        self.assertEqual(3, summary["rejected_inputs"])

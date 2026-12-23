@@ -102,7 +102,12 @@ def telemetry_summary(db: Session, hours: int = 24) -> dict:
     low_confidence = base.filter(
         AIInferenceEvent.low_confidence.is_(True)
     ).count()
-    errors = base.filter(AIInferenceEvent.status_code >= 400).count()
+    # A blurry or oversize photo is the patient's to retake, not a fault in
+    # the service, so it is counted apart and never pages anyone.
+    errors = base.filter(AIInferenceEvent.status_code >= 500).count()
+    rejected_inputs = base.filter(
+        AIInferenceEvent.status_code >= 400, AIInferenceEvent.status_code < 500
+    ).count()
     avg_latency = db.query(func.avg(AIInferenceEvent.latency_ms)).filter(
         AIInferenceEvent.created_at >= cutoff
     ).scalar() or 0.0
@@ -136,6 +141,7 @@ def telemetry_summary(db: Session, hours: int = 24) -> dict:
         "fallbacks": fallbacks,
         "low_confidence": low_confidence,
         "errors": errors,
+        "rejected_inputs": rejected_inputs,
         "average_latency_ms": round(float(avg_latency), 2),
         "by_feature": [
             {

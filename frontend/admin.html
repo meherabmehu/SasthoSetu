@@ -299,6 +299,7 @@ async function loadOperations() {
         ${metric(ai.low_confidence ?? 0, BN ? 'কম আত্মবিশ্বাস' : 'Low confidence')}
         ${metric(ai.fallbacks ?? 0, BN ? 'Fallback' : 'Fallbacks')}
         ${metric(ai.errors ?? 0, BN ? 'ত্রুটি' : 'Errors', 'var(--danger)')}
+        ${metric(ai.rejected_inputs ?? 0, BN ? 'ছবি আবার তুলতে বলা হয়েছে' : 'Photos sent back for retake')}
       </div>
       <article class="card mt-4"><h3>${BN ? 'Provider readiness' : 'Provider readiness'}</h3>
         <p class="hint">${escapeHtml(providers.notice || '')}</p>
