@@ -38,56 +38,72 @@ Each question identifies its source in `question_basis`, either the
 curated bank or a missing symptom in the condition knowledge base. The
 generated corpus remains available for offline evaluation.
 
-## Doctor-style history
+## Smart questions
 
-After the danger checks, the interview takes a short history the way a
-doctor would, from reviewed templates in `backend/app/ai/history_taking.py`.
-No question is written by an LLM.
+The questions are chosen for this patient from everything they gave: the
+symptoms in the note, the age and measured temperature from the form, how long
+it has lasted, and every answer so far. Change any of these and the questions
+change. No question is written on the fly: every text and option comes from
+the reviewed bank in `backend/app/ai/history_taking.py` and the curated
+interview, so the Bangla wording is fixed and reviewable. No question is
+written by an LLM.
 
-| Order | Questions | Rule |
-|---|---|---|
-| 1 Danger | red-flag and danger questions (priority ≥ 112) | Asked first and never cut by the cap. A "yes" ends the interview as an emergency. A question that would complete a danger combination counts as one: sweating with chest pain, a stiff neck with headache and fever, and "does it spread" once the chest pain is pressure-like. |
-| 2 Basics | age, how long, sex and pregnancy when they matter | Skipped when the form, the note or an earlier answer gave it. Sex is asked only when it decides the pregnancy question: ages 12–50 or unknown, and the note has not said "pregnant". Pregnancy is asked only of women aged 12–50 (or of unknown age). A note that says "pregnant" (not "not pregnant") counts for the pregnancy danger rules. |
-| 3 Complaint | the template's first three points | For example, chest pain: where, what it feels like, does it spread. A point the note already told is skipped and the next point moves up. |
-| 4 Severity and course | how bad; better, same or worse | Once per interview. Severity keeps a place even when two complaints share the 8 questions; course is asked when there is room. |
-| 5 Complaint, continued | the template's remaining points, then knowledge-base discriminators | As space allows. |
-| 6 Background | long-term illness, regular medicines | When age ≥ 40, pregnant, or the complaint calls for it (chest pain, breathing, dizziness, weakness). |
+1. **Danger checks first**, as before. A "yes" ends the interview as an
+   emergency. A question that would complete a danger combination counts as
+   one: sweating with chest pain, a stiff neck with headache and fever, and
+   "does it spread" once the chest pain is pressure-like. On the web they share
+   one page, with "None of these" / "এগুলোর কোনোটিই নয়".
+2. **Urgency checks** (`urgency_question` in `backend/app/ai/smart_questions.py`):
+   a question whose answer could complete one of the urgency rules below is
+   asked even when it barely changes the likely cause. Age, sex and pregnancy
+   when they decide a danger rule; side pain once burning urine and fever are
+   known; how long a cough has lasted (the TB check); what a chest pain feels
+   like; saliva for a sore throat; injury for an eye problem; sores with a
+   rash; fainting with dizziness; heavy bleeding with tiredness; and severity
+   while the case is below a doctor's visit, the only place "severe" can raise
+   it.
+3. **The most informative question** (`smart_question`): the knowledge base
+   gives every condition the answers, ages and durations that fit it
+   (`EVIDENCE` in `backend/app/ai/conditions.py`). The interview works out each
+   condition's chance from all the evidence, then asks the question expected to
+   tell the six leading causes apart best (expected information gain). It
+   predicts each answer's effect with the same numbers the scoring uses, so it
+   expects what will actually happen.
 
-At most **8** non-danger questions are asked. Symptoms the patient already
-confirmed with a chip do not use up a question. Every choice question has a
-"Not sure" answer, which counts as answered. The page asks again with a short
-hint when an age or number of months cannot be read. Ages are read from "35", "৩৫",
-"35 bochor" or "6 mash" (an infant). "2 bochor 6 mash" is read as 2 years, and a
-negative age is refused.
+The interview stops when one cause is clearly ahead (at least 60% and twice
+the next), when no question would tell the causes apart, or after **5**
+questions beyond the danger checks. Every choice question has a "Not sure"
+answer. Ages are read from "35", "৩৫", "35 bochor" or "6 mash" (an infant);
+"2 bochor 6 mash" is read as 2 years, and a negative age is refused.
 
-### A page at a time on the web
+How the evidence counts:
 
-Asked one by one, the history took 9 screens (up to 11). The web page now asks
-it a page at a time (`grouped: true` on `/triage/follow-up`):
+- A measured temperature is evidence: 38 °C or more is a fever, 38.9 °C
+  (102 °F) or more a high fever, and below 37.5 °C rules out fever unless the
+  patient described one. A moderate reading leaves a high fever open, because
+  a fever that comes and goes may have been higher earlier.
+- Age bands (child, young, middle, older) and the usual duration move a
+  condition up or down.
+- An answer that fits a condition counts for it, and an answer that does not
+  fit counts a little against it ("no chills" against malaria).
+- A symptom a condition does not explain counts against it; vague complaints
+  such as tiredness count only a little.
+- Some room is kept for a cause the knowledge base does not hold, so one
+  symptom that matches one condition never reads as certain.
 
-1. Danger signs, with "None of these" / "এগুলোর কোনোটিই নয়", which answers No
-   to all of them. Any "Yes" ends the interview as an emergency.
-2. Age, how long and sex.
-3. The complaint itself: pregnancy when relevant, its key points, severity and
-   course.
+On the web, the danger checks share a page; each later question has a screen
+of its own, because it is chosen from the answers before it. Tapping an answer
+moves on at once (a keyboard user still presses the button); typed answers use
+the button. The line reads "Question 2 of up to 5" / "প্রশ্ন ২ / সর্বোচ্চ ৫".
+SMS, IVR and CHW visits keep the safety interview with the duration question.
 
-A page is the run of questions the one-at-a-time engine would ask next. It is
-found by running the engine ahead with "No" for yes/no checks and "Not sure"
-for the rest, until the stage changes. The engine still decides every question
-and its order, so the rules above are unchanged. Real answers are applied when
-the page comes back, so a question they open arrives as one short extra page.
-For example, pregnancy follows a "female" answer. The page shows "Step 2 of about 3" / "ধাপ ২ /
-আনুমানিক ৩", marks any unanswered question, and says "See my result" /
-"ফলাফল দেখুন" on what should be the last page. SMS, IVR and CHW visits, and
-clients that do not send `grouped`, still get one question per response.
-
-There are 15 templates: fever, headache, chest pain, abdominal pain, cough,
-breathing difficulty, diarrhoea/vomiting, urinary symptoms, back/joint pain,
-rash/itching, dizziness, sore throat, eye problems, weakness/fatigue and
-pregnancy. When two complaints are present the most acute template goes
-first and shared points are asked once. A complaint the patient wrote comes
-before one an answer opened: a "yes" to fever during a urinary history adds
-the fever points after the urinary ones.
+The result names up to three **likely causes** (`likely_causes` on the triage
+response), each with a rough chance rounded to 5% and its reasons in Bangla and
+English: "Most likely: Appendicitis (about 75%), because of the lower right
+pain, temperature 38.6 °C, age 22…", then "Also possible". It stays empty when
+the evidence is thin (one everyday symptom and nothing else). A likely cause of
+50% or more also names the result. The urgency level and its floors are
+computed as before and are never lowered by the likely cause.
 
 Answers can only raise urgency, never lower it:
 
@@ -113,35 +129,82 @@ above that fired).
 The Bangla wording is short and plain but has **not yet been reviewed by a
 Bangla-speaking clinician**. That review is needed before clinical use.
 
-### Synthetic history evaluation
+The multipliers, the vignettes below and the Bangla wording are written from
+standard references and have **not yet been reviewed by a clinician**. That
+review is needed before clinical use.
+
+### Clinical vignette evaluation
+
+`ml/clinical_vignettes.py` holds 137 hand-written vignettes: textbook
+presentations of 30 everyday conditions (126) and 11 emergencies, in Bangla,
+Banglish and English, each with age, sex, temperature, days and how the patient
+would answer. They were written from standard clinical teaching, not from the
+knowledge base's numbers, and the numbers were not tuned to them afterwards.
+`python ml/evaluate_smart_questions.py` walks each one through the real engine
+and writes `backend/app/modules/docs/smart_question_evaluation.json`. The
+chances follow the season, so every vignette is scored on one fixed date. CI
+regenerates the report and fails on any difference.
+
+| Measure (137 vignettes) | Note, age and temperature only | After the questions |
+|---|---|---|
+| Right cause ranked first (126 everyday vignettes) | 77% | 88% |
+| Right cause in the top three | 92% | 95% |
+
+| Safety and length | Result |
+|---|---|
+| Danger questions asked before any other question | 100% |
+| Emergencies ending as an emergency (11) | 100% |
+| Answers lowering the result below the note alone | 0% |
+| Smart questions (median, most) | 3, 5 |
+| Questions in all, with the danger checks (median) | 4 |
+| A likely cause named / named correctly | 84% / 90% |
+
+Known weak spots: malaria and cholera are rarely ranked first, because the
+knowledge base has no chills or stool-frequency evidence for the conditions
+they are confused with, so those questions seldom win; that needs clinician-set
+numbers, not tuning to these vignettes. Some everyday wordings are not yet read
+by the symptom extractor ("pete khub betha", "matha ek pashe betha",
+"dant betha", "pressure beshi"), and those vignettes are kept as written.
+
+### Synthetic history safety evaluation
 
 `python ml/generate_history_interview_dataset.py` writes 1,268 synthetic cases
 to `data/triage/history_interview_cases.csv.gz`: every template × Bangla,
 Banglish, English and mixed notes × child, adult and older patients × female
 and male × benign, worsening and red-flag answers, plus 340 cases with two
 complaints together (fever with headache or cough, chest pain with fever,
-abdominal pain with vomiting, headache with dizziness). Each case lists the points
-a doctor would expect to be asked and the lowest acceptable result, taken
-from the rules above. `python ml/evaluate_history_interview.py` runs every
-case through the real engine and writes
+abdominal pain with vomiting, headache with dizziness). Each case lists the
+lowest acceptable result and the urgency finding it should reach, taken from
+the rules above. `python ml/evaluate_history_interview.py` runs every case
+through the real engine and writes
 `backend/app/modules/docs/history_interview_evaluation.json`; CI regenerates
-both and fails on any difference.
+both and fails on any difference. With the smart questions these cases keep
+the safety measures only; how well the questions find the cause is measured on
+the vignettes above.
 
 | Measure (1,268 synthetic cases) | Result |
 |---|---|
-| Essential points asked (age, sex when relevant, the template's first three) | 100% |
-| The case's own finding fired (for example kidney infection, TB test) | 100% |
 | Danger questions asked before any other question | 100% |
-| Cap of 8 respected; no question repeated | 100% |
 | Red-flag answers ending as an emergency | 100% |
-| Urgency floors firing for their own reason ("severe"/"worse", coughing blood, kidney infection, sores with a rash, unable to swallow) | 100% |
+| The lowest acceptable result reached | 100% |
+| The case's own finding fired, where it could change the outcome (400 cases: it raises the level or calls for care today) | 100% |
 | Benign answers wrongly ending as an emergency | 0% |
 | Answers lowering the result below the note alone | 0% |
-| Median non-danger questions | 8 |
-| Pages on the web (median, most) | 3, 4 |
-| Paged result at least as urgent as one at a time, with the same findings | 100% |
+| At most 5 questions beyond the danger checks, or only urgency checks past them; no question repeated | 100% |
+| Questions beyond the danger checks (median, most) | 5, 6 |
+| The web page's path at least as urgent as one at a time, with the same findings | 100% |
 
-Building the evaluation and walking the browser found and fixed five
+"Severe" or "getting worse" in a case already at a doctor's visit changes
+nothing, so the interview no longer asks it there; the old design's measures
+(template points covered, cap of 8, pages) are retired.
+
+Running these cases against the smart questions found two safety gaps, both
+fixed: an itchy skin complaint no longer asked about sores in the mouth or
+eyes, and "blood in urine" never reached the kidney-infection side-pain
+question (it now asks burning, fever and side pain, and the cap never cuts
+them).
+
+Under the old design, building the evaluation and walking the browser found and fixed five
 defects: severity was cut off by the cap in most interviews (so "severe"
 could not raise the result); the back-pain numbness question was cut off the
 same way; "joint swelling" was read as general body swelling, which led to

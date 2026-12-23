@@ -135,3 +135,35 @@ will say so.
 - The exact multiplier values, within the rule above.
 - The vignette wording.
 - The visual layout of the result card, following the current styles.
+
+## Calls made during the build
+Each was needed to meet the goals above; each is open to review.
+
+- **Urgency checks are not cut by the cap.** Like danger checks, they can
+  raise the level. The cap of 5 limits the questions asked only to find the
+  cause. A woman of unknown age with blood in her urine otherwise lost the
+  kidney-infection side-pain question. When it happens the line reads
+  "Question 6 of up to 6".
+- **Answers count both ways.** An answer's multiplier is normalised over the
+  question's options, so an answer that does not fit counts a little against
+  the condition, and the question chooser predicts the same update the scoring
+  applies. Without this a question could look as if it added confusion.
+- **A symptom a condition does not explain counts against it** (×0.4, or ×0.85
+  for vague complaints). Without it, flu outranked pneumonia for chest pain
+  with fever.
+- **Room for a cause outside the knowledge base**, so one symptom matching one
+  condition never reads as 100%.
+- **High fever starts at 38.9 °C (102 °F)**, the line the temperature
+  question uses. A moderate reading leaves a high fever open instead of
+  denying it.
+- **Chest pain asks what the pain feels like** as an urgency check: it is
+  what separates a heart attack from the lungs.
+- **A smart-chosen question that is itself a danger sign** (blood in the
+  stool) is shown and counted as a danger check.
+- **"Today's ranking" in the report is the note alone** (symptoms, age and
+  temperature, same engine), since the old ranking ignored the evidence.
+- **The urgency-floor measure counts floors that could change the outcome**:
+  "severe" in a case already at a doctor's visit changes nothing, so it is no
+  longer asked there.
+- **Everything scored on one fixed date**, because the chances follow the
+  season.
