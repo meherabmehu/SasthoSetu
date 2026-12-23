@@ -623,5 +623,287 @@ CONDITIONS = {
 }
 
 
+# What, besides symptoms, points toward or away from each condition. These
+# multiply the condition's score, so every value has to be read as "how many
+# times more (or less) likely than average". Written from standard primary
+# care references; they need review by a clinician before clinical use.
+#
+#   age       a multiplier per band: child < 12, young 12-39, middle 40-59,
+#             older 60+.
+#   duration  the days within which the condition typically presents. Inside
+#             the range x1.5, outside x0.4, unknown x1.
+#   answers   a multiplier per answer to an interview question.
+EVIDENCE = {
+    "acute_coronary_syndrome": {
+        "age": {"child": 0.02, "young": 0.25, "middle": 1.3, "older": 1.6},
+        "duration": (0, 3),
+        "answers": {
+            "hx:chest:site": {"centre": 1.6, "left": 1.2, "right": 0.7},
+            "hx:chest:character": {"pressure": 2.5, "sharp": 0.5, "burning": 0.7},
+            "hx:chest:radiation": {"yes": 2.5, "no": 0.7},
+            "hx:chest:exertion": {"yes": 2.2, "no": 0.6},
+            "hx:breath:onset": {"sudden": 1.4},
+            "hx:dizzy:fainted": {"yes": 1.3},
+            "severity": {"severe": 1.3},
+            "chronic_conditions": {"high_bp": 1.3, "heart": 1.6, "diabetes": 1.3},
+        },
+    },
+    "heart_failure": {
+        "age": {"child": 0.05, "young": 0.3, "older": 1.8},
+        "duration": (3, 365),
+        "answers": {
+            "hx:chest:exertion": {"yes": 1.6},
+            "hx:breath:onset": {"sudden": 0.6, "gradual": 2.0},
+            "hx:breath:exertion_only": {"yes": 1.8},
+            "chronic_conditions": {"heart": 2.0, "high_bp": 1.3},
+        },
+    },
+    "hypertensive_urgency": {
+        "age": {"child": 0.1, "young": 0.5, "middle": 1.2, "older": 1.4},
+        "answers": {
+            "hx:headache:site": {"back_of_head": 1.6},
+            "hx:headache:character": {"throbbing": 1.2},
+            "chronic_conditions": {"high_bp": 2.0},
+        },
+    },
+    "stroke": {
+        "age": {"child": 0.05, "young": 0.3, "middle": 1.2, "older": 1.8},
+        "duration": (0, 2),
+        "answers": {"hx:dizzy:type": {"unsteady": 1.3}, "chronic_conditions": {"high_bp": 1.3}},
+    },
+    "meningitis": {
+        "age": {"child": 1.5, "middle": 0.8, "older": 0.9},
+        "duration": (0, 4),
+        "answers": {"hx:headache:site": {"back_of_head": 1.2}, "severity": {"severe": 1.3}},
+    },
+    "migraine": {
+        "age": {"child": 0.6, "young": 1.4, "older": 0.5},
+        "duration": (0, 3),
+        "answers": {
+            "hx:headache:site": {"one_side": 2.5, "both_sides": 0.7},
+            "hx:headache:character": {"throbbing": 2.0, "pressing": 0.6},
+            "hx:dizzy:type": {"spinning": 1.2},
+        },
+    },
+    "tension_headache": {
+        "age": {"child": 0.7, "young": 1.1, "middle": 1.1, "older": 0.9},
+        "duration": (0, 30),
+        "answers": {
+            "hx:headache:site": {"one_side": 0.6, "both_sides": 1.8, "forehead": 1.3, "back_of_head": 1.4},
+            "hx:headache:character": {"pressing": 2.0, "throbbing": 0.7},
+            "severity": {"mild": 1.2, "severe": 0.7},
+        },
+    },
+    "dengue": {
+        "duration": (1, 7),
+        "answers": {"hx:fever:pattern": {"constant": 1.3, "night_only": 0.5}},
+    },
+    "typhoid": {
+        "age": {"child": 1.2, "young": 1.2, "middle": 0.9, "older": 0.7},
+        "duration": (5, 28),
+        "answers": {
+            "hx:fever:pattern": {"constant": 1.8, "comes_and_goes": 0.7},
+            "hx:abdomen:site": {"all_over": 1.3},
+            "hx:gut:shared_food": {"yes": 1.2},
+        },
+    },
+    "malaria": {
+        "duration": (1, 14),
+        "answers": {
+            "hx:fever:chills": {"yes": 2.5, "no": 0.6},
+            "hx:fever:pattern": {"comes_and_goes": 2.0, "constant": 0.8},
+        },
+    },
+    "chikungunya": {"duration": (1, 10)},
+    "influenza": {
+        "duration": (0, 7),
+        "answers": {
+            "hx:fever:chills": {"yes": 1.3},
+            "hx:cough:sputum": {"dry": 1.4},
+            "hx:throat:white_patches": {"yes": 0.7},
+            "course": {"better": 1.2},
+        },
+    },
+    "common_cold": {
+        "age": {"child": 1.4, "older": 0.8},
+        "duration": (0, 10),
+        "answers": {
+            "hx:cough:sputum": {"dry": 1.2},
+            "hx:throat:white_patches": {"yes": 0.5},
+            "severity": {"mild": 1.3, "severe": 0.5},
+            "course": {"better": 1.3, "worse": 0.7},
+        },
+    },
+    "pneumonia": {
+        "age": {"child": 1.4, "young": 0.8, "older": 1.6},
+        "duration": (1, 14),
+        "answers": {
+            "hx:fever:chills": {"yes": 1.4},
+            "hx:fever:pattern": {"constant": 1.2},
+            "hx:chest:site": {"right": 1.4},
+            "hx:chest:character": {"sharp": 1.8},
+            "hx:cough:sputum": {"dry": 0.7, "phlegm": 1.8, "blood": 1.3},
+            "hx:breath:onset": {"gradual": 1.3},
+            "hx:breath:exertion_only": {"no": 1.2},
+            "course": {"worse": 1.2},
+            "chronic_conditions": {"lung": 1.3},
+        },
+    },
+    "tuberculosis": {
+        "age": {"child": 0.6},
+        "duration": (14, 3650),
+        "answers": {
+            "hx:fever:pattern": {"comes_and_goes": 1.2, "night_only": 2.5},
+            "hx:cough:sputum": {"phlegm": 1.4, "blood": 2.5},
+            "hx:breath:onset": {"gradual": 1.2},
+        },
+    },
+    "asthma_exacerbation": {
+        "age": {"child": 1.3, "older": 0.8},
+        "duration": (0, 3),
+        "answers": {
+            "hx:cough:sputum": {"dry": 1.5},
+            "hx:breath:onset": {"sudden": 1.8},
+            "hx:breath:exertion_only": {"yes": 0.8, "no": 1.3},
+            "hx:chest:exertion": {"yes": 1.3},
+            "chronic_conditions": {"lung": 2.0},
+        },
+    },
+    "acute_gastroenteritis": {
+        "age": {"child": 1.3},
+        "duration": (0, 5),
+        "answers": {
+            "hx:abdomen:site": {"around_navel": 1.5, "lower_right": 0.6, "all_over": 1.8},
+            "hx:abdomen:pattern": {"cramping": 2.0, "comes_and_goes": 1.2},
+            "hx:gut:frequency": {"under_3": 0.8, "3_to_5": 1.3, "6_plus": 1.3},
+            "hx:gut:shared_food": {"yes": 2.0, "no": 0.8},
+        },
+    },
+    "cholera": {
+        "duration": (0, 3),
+        "answers": {
+            "hx:abdomen:site": {"all_over": 1.3},
+            "hx:abdomen:pattern": {"cramping": 1.5},
+            "hx:gut:frequency": {"6_plus": 2.5, "under_3": 0.4},
+            "hx:gut:shared_food": {"yes": 1.5},
+            "hx:dizzy:fainted": {"yes": 1.3},
+        },
+    },
+    "peptic_ulcer": {
+        "age": {"child": 0.2, "young": 0.9, "middle": 1.3, "older": 1.2},
+        "duration": (7, 365),
+        "answers": {
+            "hx:abdomen:site": {"upper": 2.5, "lower_right": 0.3, "lower_middle": 0.5},
+            "hx:abdomen:pattern": {"comes_and_goes": 1.5},
+            "hx:chest:site": {"centre": 1.2},
+            "hx:chest:character": {"burning": 2.5},
+        },
+    },
+    "upper_gi_bleed": {
+        "age": {"child": 0.2, "young": 0.6, "middle": 1.2, "older": 1.5},
+        "duration": (0, 3),
+        "answers": {"hx:abdomen:site": {"upper": 1.5}, "hx:fatigue:blood_loss": {"yes": 1.5}},
+    },
+    "hepatitis": {
+        "duration": (3, 60),
+        "answers": {"hx:abdomen:site": {"upper": 1.8}, "hx:abdomen:pattern": {"constant": 1.2}},
+    },
+    "appendicitis": {
+        "age": {"child": 1.2, "young": 1.5, "middle": 0.7, "older": 0.4},
+        "duration": (0, 3),
+        "answers": {
+            "hx:abdomen:site": {"upper": 0.4, "around_navel": 1.4, "lower_right": 3.5, "lower_left": 0.4,
+                                "lower_middle": 0.5, "all_over": 0.6},
+            "hx:abdomen:pattern": {"constant": 1.8, "cramping": 0.6},
+            "severity": {"severe": 1.4, "mild": 0.7},
+            "course": {"worse": 1.3, "better": 0.6},
+        },
+    },
+    "diabetes": {
+        "age": {"child": 0.3, "young": 0.6, "middle": 1.4, "older": 1.4},
+        "duration": (30, 3650),
+        "answers": {"chronic_conditions": {"diabetes": 2.0}},
+    },
+    "urinary_tract_infection": {
+        "duration": (0, 7),
+        "answers": {
+            "sex": {"female": 1.6, "male": 0.5},
+            "hx:fever:chills": {"yes": 1.6},
+            "hx:fever:pattern": {"comes_and_goes": 1.2},
+            "hx:abdomen:site": {"lower_right": 1.2, "lower_left": 1.2, "lower_middle": 2.0},
+            "hx:urine:flank": {"yes": 1.5},
+            "chronic_conditions": {"diabetes": 1.2},
+        },
+    },
+    "kidney_disease": {
+        "age": {"child": 0.3, "young": 0.6, "middle": 1.2, "older": 1.6},
+        "duration": (30, 3650),
+        "answers": {
+            "hx:urine:flank": {"yes": 1.3},
+            "chronic_conditions": {"kidney": 2.5, "diabetes": 1.4, "high_bp": 1.3},
+        },
+    },
+    "obstetric_emergency": {
+        "age": {"child": 0.05, "young": 1.3, "middle": 0.3, "older": 0.01},
+        "answers": {"sex": {"male": 0.01}, "pregnant": {"yes": 3.0, "no": 0.05},
+                    "hx:abdomen:site": {"lower_middle": 1.3}},
+    },
+    "possible_pregnancy": {
+        "age": {"child": 0.05, "young": 1.3, "middle": 0.4, "older": 0.01},
+        "answers": {"sex": {"male": 0.01}, "pregnant": {"yes": 3.0, "no": 0.1},
+                    "hx:abdomen:site": {"lower_middle": 1.3}},
+    },
+    "arthritis": {
+        "age": {"child": 0.3, "young": 0.6, "middle": 1.3, "older": 1.6},
+        "duration": (14, 3650),
+        "answers": {"hx:msk:injury": {"yes": 0.6}, "hx:msk:night": {"yes": 1.6}},
+    },
+    "mechanical_back_pain": {
+        "age": {"child": 0.3},
+        "duration": (0, 60),
+        "answers": {"hx:msk:injury": {"yes": 2.0, "no": 0.8}, "hx:msk:radiation": {"yes": 1.6},
+                    "hx:msk:night": {"yes": 0.7}},
+    },
+    "anxiety_disorder": {
+        "age": {"child": 0.4},
+        "duration": (14, 3650),
+        "answers": {
+            "hx:chest:site": {"left": 1.2, "all_over": 1.2},
+            "hx:chest:character": {"pressure": 0.8},
+            "hx:breath:onset": {"sudden": 1.3},
+            "hx:dizzy:type": {"light_headed": 1.3},
+        },
+    },
+    "depression": {"age": {"child": 0.4}, "duration": (14, 3650)},
+    "pharyngitis": {
+        "age": {"child": 1.4},
+        "duration": (0, 7),
+        "answers": {"hx:throat:white_patches": {"yes": 2.5, "no": 0.8}},
+    },
+    "otitis_media": {
+        "age": {"child": 2.0, "young": 0.8, "middle": 0.6, "older": 0.5},
+        "duration": (0, 7),
+    },
+    "skin_infection": {"duration": (0, 14), "answers": {"hx:skin:spreading": {"yes": 1.6}}},
+    "anaemia": {
+        "duration": (14, 365),
+        "answers": {
+            "sex": {"female": 1.3},
+            "hx:chest:exertion": {"yes": 1.3},
+            "hx:breath:onset": {"gradual": 1.8},
+            "hx:breath:exertion_only": {"yes": 2.0},
+            "hx:dizzy:type": {"light_headed": 1.8},
+            "hx:dizzy:fainted": {"yes": 1.5},
+            "hx:fatigue:blood_loss": {"yes": 2.5},
+        },
+    },
+    "dental_infection": {"duration": (0, 14)},
+    "conjunctivitis": {"duration": (0, 7), "answers": {"hx:eye:red": {"yes": 2.5, "no": 0.4}}},
+}
+
+for _key, _evidence in EVIDENCE.items():
+    CONDITIONS[_key].update(_evidence)
+
+
 def all_specialties() -> set[str]:
     return {entry["specialty"] for entry in CONDITIONS.values()}

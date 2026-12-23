@@ -76,6 +76,51 @@ def is_underdetermined(symptoms: list[str] | set) -> bool:
 
 MAX_RESULTS = 5
 
+# Age bands used by the knowledge base's age multipliers.
+AGE_BANDS = ((12, "child"), (40, "young"), (60, "middle"))
+
+# A measured temperature is evidence like any reported symptom.
+FEVER_C = 38.0
+HIGH_FEVER_C = 39.5
+NORMAL_C = 37.5
+
+# A factor this large is worth telling the patient as a reason.
+REASON_MIN_FACTOR = 1.3
+
+# Likely causes shown to the patient: never more than three, never one below
+# this chance, and never on a single piece of evidence.
+LIKELY_CAUSE_LIMIT = 3
+LIKELY_CAUSE_MIN_CHANCE = 0.10
+LIKELY_CAUSE_MIN_EVIDENCE = 2
+
+
+def age_band(age: Optional[int]) -> Optional[str]:
+    if age is None:
+        return None
+    return next((name for limit, name in AGE_BANDS if age < limit), "older")
+
+
+def apply_temperature(result, temperature_c: Optional[float]) -> None:
+    """Count a measured temperature as fever, high fever or no fever."""
+    if temperature_c is None:
+        return
+    present = []
+    if temperature_c >= FEVER_C:
+        present.append("fever")
+    if temperature_c >= HIGH_FEVER_C:
+        present.append("high_fever")
+    for name in present:
+        if name not in result.symptoms:
+            result.symptoms.append(name)
+        if name in result.negated_symptoms:
+            result.negated_symptoms.remove(name)
+    # A normal reading now does not undo a fever the patient described: it
+    # may have come and gone.
+    if temperature_c < NORMAL_C and not set(result.symptoms) & {"fever", "high_fever"}:
+        for name in ("fever", "high_fever"):
+            if name not in result.negated_symptoms:
+                result.negated_symptoms.append(name)
+
 
 def _seasonal_multiplier(condition_key: str, month: Optional[int]) -> float:
     if month is None:
@@ -85,6 +130,11 @@ def _seasonal_multiplier(condition_key: str, month: Optional[int]) -> float:
 
 def _duration_factor(entry: dict, duration_days: Optional[int]) -> float:
     """Some conditions are defined partly by how long symptoms have lasted."""
+    span = entry.get("duration")
+    if span:
+        if duration_days is None:
+            return 1.0
+        return 1.5 if span[0] <= duration_days <= span[1] else 0.4
     minimum = entry.get("duration_days_min")
     if minimum is None:
         return 1.0
@@ -104,6 +154,8 @@ def _score_condition(
     duration_days: Optional[int],
     month: Optional[int],
     absent: set[str],
+    age: Optional[int] = None,
+    answers: Optional[dict] = None,
 ) -> Optional[dict]:
     required = entry.get("required") or []
     if required and not any(name in symptoms for name in required):
@@ -129,13 +181,25 @@ def _score_condition(
     denied_weight = sum(weight for name, weight in supporting.items() if name in absent)
     penalty = (0.55 ** len(contradictions)) * (1 - 0.65 * denied_weight / total_weight)
 
+    band = age_band(age)
+    age_factor = entry.get("age", {}).get(band, 1.0) if band else 1.0
+    answer_factor, answer_hits = 1.0, []
+    for question, table in entry.get("answers", {}).items():
+        factor = table.get((answers or {}).get(question), 1.0)
+        answer_factor *= factor
+        if factor >= REASON_MIN_FACTOR:
+            answer_hits.append(question)
+    duration_factor = _duration_factor(entry, duration_days)
+
     score = (
         raw
         * coverage
         * entry.get("prior", 1.0)
         * _seasonal_multiplier(key, month)
-        * _duration_factor(entry, duration_days)
+        * duration_factor
         * penalty
+        * age_factor
+        * answer_factor
     )
 
     return {
@@ -144,6 +208,9 @@ def _score_condition(
         "matched": sorted(matched, key=lambda n: -matched[n]),
         "contradicted_by": contradictions,
         "is_red_flag": bool(entry.get("red_flag")),
+        "age_factor": age_factor,
+        "duration_fit": bool(entry.get("duration")) and duration_factor > 1,
+        "answer_hits": answer_hits,
     }
 
 
@@ -154,6 +221,7 @@ def differential(
     now: Optional[datetime] = None,
     *,
     negated_symptoms: list[str] | None = None,
+    answers: dict | None = None,
 ) -> list[dict]:
     """Rank plausible conditions for a set of extracted symptoms."""
     if not symptoms:
@@ -165,7 +233,7 @@ def differential(
 
     scored = []
     for key, entry in CONDITIONS.items():
-        result = _score_condition(key, entry, symptom_set, duration_days, month, absent)
+        result = _score_condition(key, entry, symptom_set, duration_days, month, absent, age, answers)
         if result:
             scored.append(result)
 
@@ -240,6 +308,7 @@ def differential_with_provenance(
     now: Optional[datetime] = None,
     *,
     negated_symptoms: list[str] | None = None,
+    answers: dict | None = None,
 ) -> tuple[list[dict], dict]:
     """The differential, with the learned ranker's contribution described.
 
@@ -252,7 +321,7 @@ def differential_with_provenance(
     The second element of the returned pair says what the learned layer did,
     so a clinician can tell a rule-derived ranking from a model-assisted one.
     """
-    candidates = differential(symptoms, duration_days, age, now, negated_symptoms=negated_symptoms)
+    candidates = differential(symptoms, duration_days, age, now, negated_symptoms=negated_symptoms, answers=answers)
     if not candidates:
         return candidates, {"model_used": False}
 
@@ -325,3 +394,131 @@ def patient_differential(results: list[dict], symptoms: set[str], duration_days:
         item for item in candidates
         if evidence_counts[frozenset(item["matched_symptoms"])] == 1
     ]
+
+
+_BN_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
+
+# How a yes answer reads as a reason.
+_YES_REASONS = {
+    "hx:chest:radiation": ("the pain spreads to the arm, jaw, neck or back", "ব্যথা হাত, চোয়াল, ঘাড় বা পিঠে ছড়ায়"),
+    "hx:chest:exertion": ("worse when walking or climbing stairs", "হাঁটলে বা সিঁড়ি উঠলে বাড়ে"),
+    "hx:fever:chills": ("shivering with the fever", "জ্বরের সঙ্গে কাঁপুনি"),
+    "hx:breath:exertion_only": ("breathless only on effort", "শুধু পরিশ্রমে শ্বাসকষ্ট"),
+    "hx:gut:shared_food": ("others who ate the same food are ill", "একই খাবার খাওয়া অন্যরাও অসুস্থ"),
+    "hx:urine:flank": ("pain in the side below the ribs", "পাঁজরের নিচে পাশে ব্যথা"),
+    "hx:msk:injury": ("started after an injury or lifting", "আঘাত বা ভারী কিছু তোলার পর শুরু"),
+    "hx:msk:radiation": ("the pain shoots down the leg or arm", "ব্যথা পা বা হাতে নেমে যায়"),
+    "hx:msk:night": ("worse at night or at rest", "রাতে বা বিশ্রামে বাড়ে"),
+    "hx:skin:spreading": ("the rash is spreading", "র‍্যাশ ছড়াচ্ছে"),
+    "hx:dizzy:fainted": ("fainted", "অজ্ঞান হয়েছিলেন"),
+    "hx:throat:white_patches": ("white patches in the throat", "গলার পেছনে সাদা দাগ"),
+    "hx:eye:red": ("red eye", "চোখ লাল"),
+    "hx:fatigue:blood_loss": ("heavy periods or black stools", "অতিরিক্ত মাসিক বা কালো পায়খানা"),
+    "pregnant": ("could be pregnant", "গর্ভবতী হতে পারেন"),
+}
+
+# What a choice answer is about, so "lower right" reads as belly pain.
+_CHOICE_SUBJECTS = {
+    "hx:abdomen:site": ("belly pain", "পেটে ব্যথা"),
+    "hx:abdomen:pattern": ("belly pain", "পেটে ব্যথা"),
+    "hx:chest:site": ("chest pain", "বুকে ব্যথা"),
+    "hx:chest:character": ("chest pain", "বুকে ব্যথা"),
+    "hx:headache:site": ("headache", "মাথাব্যথা"),
+    "hx:headache:character": ("headache", "মাথাব্যথা"),
+    "hx:fever:pattern": ("fever", "জ্বর"),
+    "hx:cough:sputum": ("cough", "কাশি"),
+    "hx:breath:onset": ("breathlessness", "শ্বাসকষ্ট"),
+    "hx:gut:frequency": ("times a day", "দিনে কতবার"),
+    "hx:dizzy:type": ("dizziness", "মাথা ঘোরা"),
+    "severity": ("how bad", "কষ্টের মাত্রা"),
+    "course": ("since it started", "শুরুর পর থেকে"),
+    "sex": ("sex", "লিঙ্গ"),
+    "chronic_conditions": ("long-term illness", "দীর্ঘমেয়াদি রোগ"),
+}
+
+
+def _answer_reason(question_id: str, value: str) -> dict:
+    from .history_taking import REGISTRY
+
+    if question_id in _YES_REASONS and value == "yes":
+        en, bn = _YES_REASONS[question_id]
+        return {"en": en, "bn": bn}
+    question = REGISTRY.get(question_id)
+    option = next((o for o in (question.options if question else ()) if o["value"] == value), None)
+    label_en = option["label_en"] if option else value.replace("_", " ")
+    label_bn = option["label_bn"] if option else value
+    subject_en, subject_bn = _CHOICE_SUBJECTS.get(question_id, ("", ""))
+    if not subject_en:
+        return {"en": label_en, "bn": label_bn}
+    return {"en": f"{subject_en}: {label_en.lower()}", "bn": f"{subject_bn}: {label_bn}"}
+
+
+def _reasons(item: dict, *, age, duration_days, answers, temperature_c) -> list[dict]:
+    reasons = []
+    measured = temperature_c is not None and temperature_c >= FEVER_C
+    for name in item["matched"]:
+        if name in {"fever", "high_fever"} and measured:
+            text = f"{temperature_c:g}"
+            reason = {"en": f"temperature {text} °C", "bn": f"তাপমাত্রা {text.translate(_BN_DIGITS)} °সে"}
+        else:
+            labels = SYMPTOMS.get(name, {})
+            reason = {"en": (labels.get("en") or [name.replace("_", " ")])[0],
+                      "bn": (labels.get("bn") or [name])[0]}
+        if reason not in reasons:
+            reasons.append(reason)
+    if age is not None and item["age_factor"] >= REASON_MIN_FACTOR:
+        reasons.append({"en": f"age {age}", "bn": f"বয়স {str(age).translate(_BN_DIGITS)}"})
+    if item["duration_fit"]:
+        reasons.append({"en": f"{duration_days} days", "bn": f"{str(duration_days).translate(_BN_DIGITS)} দিন"})
+    for question_id in item["answer_hits"]:
+        reasons.append(_answer_reason(question_id, (answers or {})[question_id]))
+    return reasons
+
+
+def condition_chances(
+    symptoms,
+    negated=None,
+    *,
+    age: Optional[int] = None,
+    duration_days: Optional[int] = None,
+    answers: Optional[dict] = None,
+    temperature_c: Optional[float] = None,
+    now: Optional[datetime] = None,
+) -> list[dict]:
+    """Every condition the evidence supports, with its share of the total and why."""
+    symptom_set = set(symptoms)
+    absent = set(negated or ()) - symptom_set
+    month = (now or datetime.now(timezone.utc)).month
+    scored = [
+        result for key, entry in CONDITIONS.items()
+        if (result := _score_condition(key, entry, symptom_set, duration_days, month, absent, age, answers))
+    ]
+    total = sum(item["score"] for item in scored)
+    if not total:
+        return []
+    chances = []
+    for item in sorted(scored, key=lambda row: -row["score"]):
+        entry = CONDITIONS[item["key"]]
+        chances.append({
+            "condition": item["key"],
+            "name_en": entry["en"],
+            "name_bn": entry["bn"],
+            "specialty": entry["specialty"],
+            "is_red_flag": item["is_red_flag"],
+            "chance": item["score"] / total,
+            "reasons": _reasons(item, age=age, duration_days=duration_days, answers=answers,
+                                temperature_c=temperature_c),
+        })
+    return chances
+
+
+def likely_causes(chances: list[dict]) -> list[dict]:
+    """The causes worth naming to the patient, with a rough chance each."""
+    if not chances or len(chances[0]["reasons"]) < LIKELY_CAUSE_MIN_EVIDENCE:
+        return []
+    causes = []
+    for item in chances[:LIKELY_CAUSE_LIMIT]:
+        if item["chance"] < LIKELY_CAUSE_MIN_CHANCE:
+            break
+        causes.append({**item, "chance": max(LIKELY_CAUSE_MIN_CHANCE, round(item["chance"] * 20) / 20)})
+    return causes
