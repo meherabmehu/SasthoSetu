@@ -43,12 +43,19 @@ CSV = ROOT / "data" / "triage" / "symptom_triage_dataset.csv"
 ARTIFACTS = ROOT / "backend" / "app" / "ai" / "artifacts"
 METRICS = ARTIFACTS / "triage_metrics.json"
 MODEL = ARTIFACTS / "triage_model.joblib"
+# Everything the training writes. A rejected retrain puts all of them back, so
+# the scores and thresholds always describe the model that is served.
+MODEL_FILES = (
+    MODEL, METRICS, ARTIFACTS / "triage_decision.json", ARTIFACTS / "triage_confusion.csv",
+)
 
 # A retrain may lose this much overall macro-F1 before it is rejected.
 MACRO_F1_TOLERANCE = 0.01
 # Emergency recall may not fall at all: under-triaging a red flag is the one
 # failure mode with irreversible consequences.
 LEVEL5_RECALL_TOLERANCE = 0.0
+# Nor may more urgent cases be rated too low.
+UNDER_TRIAGE_TOLERANCE = 0
 
 
 def collect_corrections(min_rows: int) -> pd.DataFrame:
@@ -92,18 +99,44 @@ def read_metrics() -> dict:
     return json.loads(METRICS.read_text(encoding="utf-8"))
 
 
-def _restore(corpus_backup: Path, model_backup: Path) -> None:
-    """Put the previous corpus and model back, leaving no stray files."""
-    if corpus_backup.exists():
-        shutil.copy2(corpus_backup, CSV)
-    if model_backup.exists():
-        shutil.copy2(model_backup, MODEL)
-    _discard(corpus_backup, model_backup)
+def _backup() -> dict[Path, Path]:
+    """Copy the corpus and every model file aside; returns original -> copy."""
+    backups = {}
+    for path in (CSV, *MODEL_FILES):
+        if path.exists():
+            copy = path.with_name(path.name + ".bak")
+            shutil.copy2(path, copy)
+            backups[path] = copy
+    return backups
 
 
-def _discard(corpus_backup: Path, model_backup: Path) -> None:
-    corpus_backup.unlink(missing_ok=True)
-    model_backup.unlink(missing_ok=True)
+def _restore(backups: dict[Path, Path]) -> None:
+    """Put the previous corpus and model files back, leaving no stray files."""
+    for original, copy in backups.items():
+        if copy.exists():
+            shutil.copy2(copy, original)
+    _discard(backups)
+
+
+def _discard(backups: dict[Path, Path]) -> None:
+    for copy in backups.values():
+        copy.unlink(missing_ok=True)
+
+
+def rejections(baseline: dict, updated: dict) -> list[str]:
+    """Why a retrained model may not replace the served one (empty: it may)."""
+    reasons = []
+    if updated.get("test_macro_f1", 0.0) < baseline.get("test_macro_f1", 0.0) - MACRO_F1_TOLERANCE:
+        reasons.append(f"macro-F1 fell by more than {MACRO_F1_TOLERANCE}")
+    if updated.get("level5_recall", 0.0) < baseline.get("level5_recall", 0.0) - LEVEL5_RECALL_TOLERANCE:
+        reasons.append("emergency recall regressed")
+    before_under = baseline.get("under_triage_count")
+    after_under = updated.get("under_triage_count")
+    if before_under is not None and after_under is not None and (
+        after_under > before_under + UNDER_TRIAGE_TOLERANCE
+    ):
+        reasons.append("more urgent cases were rated too low")
+    return reasons
 
 
 def main(min_rows: int, dry_run: bool) -> None:
@@ -136,11 +169,7 @@ def main(min_rows: int, dry_run: bool) -> None:
         return
 
     baseline = read_metrics()
-    corpus_backup = CSV.with_suffix(".csv.bak")
-    model_backup = MODEL.with_suffix(".joblib.bak")
-    shutil.copy2(CSV, corpus_backup)
-    if MODEL.exists():
-        shutil.copy2(MODEL, model_backup)
+    backups = _backup()
 
     additions = pd.DataFrame(
         {
@@ -166,7 +195,7 @@ def main(min_rows: int, dry_run: bool) -> None:
             check=True,
         )
     except subprocess.CalledProcessError:
-        _restore(corpus_backup, model_backup)
+        _restore(backups)
         raise SystemExit("Training failed; corpus and model restored.")
 
     updated = read_metrics()
@@ -179,22 +208,17 @@ def main(min_rows: int, dry_run: bool) -> None:
     print(f"\nmacro-F1       {before_f1:.4f} -> {after_f1:.4f}")
     print(f"L5 recall      {before_recall:.4f} -> {after_recall:.4f}")
 
-    rejected = []
-    if after_f1 < before_f1 - MACRO_F1_TOLERANCE:
-        rejected.append(
-            f"macro-F1 fell by more than {MACRO_F1_TOLERANCE}"
-        )
-    if after_recall < before_recall - LEVEL5_RECALL_TOLERANCE:
-        rejected.append("emergency recall regressed")
+    print(f"under-rated    {baseline.get('under_triage_count')} -> {updated.get('under_triage_count')}")
 
+    rejected = rejections(baseline, updated)
     if rejected:
-        _restore(corpus_backup, model_backup)
+        _restore(backups)
         print("\nREJECTED: " + "; ".join(rejected))
         print("Corpus and previous model restored. Review the corrections "
               "before retrying.")
         raise SystemExit(1)
 
-    _discard(corpus_backup, model_backup)
+    _discard(backups)
     print("\nAccepted: new model promoted.")
 
 

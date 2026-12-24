@@ -1,15 +1,34 @@
 {
   "selected_model": "logreg",
   "validation_macro_f1": {
-    "logreg": 0.9539,
-    "linearsvc": 0.9144,
-    "random_forest": 0.7075
+    "logreg": 0.9568,
+    "linearsvc": 0.9152,
+    "random_forest": 0.7032
   },
-  "test_macro_f1": 0.9464,
-  "test_accuracy": 0.9354,
+  "test_macro_f1": 0.9377,
+  "test_accuracy": 0.9223,
   "level5_recall": 1.0,
   "severe_band_errors": 0,
-  "under_triage_count": 100,
+  "under_triage_count": 36,
+  "over_triage_count": 160,
+  "decision": "cautious: a higher level when its tail probability reaches the threshold",
+  "decision_thresholds": {
+    "3": 0.2,
+    "4": 0.2,
+    "5": 0.3
+  },
+  "validation_tuning": {
+    "macro_f1": 0.9593,
+    "under_triage": 23,
+    "over_triage": 81,
+    "argmax_macro_f1": 0.9467,
+    "argmax_under_triage": 113
+  },
+  "most_likely_level_rule": {
+    "test_macro_f1": 0.9469,
+    "under_triage_count": 97,
+    "over_triage_count": 64
+  },
   "test_size": 2523,
   "labels": [
     1,

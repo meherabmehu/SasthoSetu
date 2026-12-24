@@ -7,7 +7,9 @@ End-to-end pipeline implementing POST /v1/triage from the platform document
     raw note (bn/en/banglish/mixed)
       -> entity extraction (symptoms, duration, qualifier, age)
       -> deterministic emergency gate
-      -> ML severity classification with calibrated confidence
+      -> ML severity classification with calibrated confidence, leaning to
+         the more urgent level when unsure (thresholds saved with the model)
+      -> the reviewed condition rules as a floor
       -> care pathway + specialty recommendation + bilingual disclaimer
 
 The model file is loaded once at import and reused across requests.
@@ -16,6 +18,7 @@ BanglaMed-AI is decision support, never autonomous care direction.
 """
 from __future__ import annotations
 
+import json
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
@@ -24,6 +27,7 @@ from .artifact_loading import load_artifact
 import pandas as pd
 
 from .extraction import extract
+from .triage_decision import cautious_level
 from .lexicon import CARE_PATHWAYS, SYMPTOMS, TRIAGE_LABELS
 
 _ART = Path(__file__).resolve().parent / "artifacts"
@@ -59,6 +63,16 @@ def _model():
     return load_artifact(path, ModelArtifactError)
 
 
+@lru_cache(maxsize=1)
+def decision_thresholds() -> dict[int, float]:
+    """The cautious-decision thresholds tuned with the model, if saved."""
+    path = _ART / "triage_decision.json"
+    if not path.exists():
+        return {}
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    return {int(level): float(value) for level, value in saved["thresholds"].items()}
+
+
 def _specialties(symptoms: list[str], flags: list[dict]) -> list[str]:
     if flags:
         return ["Emergency"]
@@ -74,7 +88,7 @@ def _specialties(symptoms: list[str], flags: list[dict]) -> list[str]:
 def triage(notes: str, age: Optional[int] = None,
            language_hint: Optional[str] = None, *, answers=None, temperature_c=None) -> dict:
     """Run the full BanglaMed-AI triage pipeline on a free-text note."""
-    from .follow_up import apply_interview_answers, interview_safety_flags
+    from .follow_up import _matched_rule_level, apply_interview_answers, interview_safety_flags
 
     ents = extract(notes or "")
     answers = answers or {}
@@ -118,11 +132,14 @@ def triage(notes: str, age: Optional[int] = None,
             f"lexicon and can no longer score requests ({exc}). "
             + _REBUILD_HINT
         ) from exc
-    classes = list(model.classes_)
-    ml_level = int(classes[int(proba.argmax())])
+    classes = [int(c) for c in model.classes_]
+    most_likely = int(classes[int(proba.argmax())])
+    ml_level = cautious_level([float(p) for p in proba], classes, decision_thresholds())
     confidence = float(proba.max())
 
-    level = ml_level
+    # The reviewed rules the main checker uses are a floor.
+    rule_floor = _matched_rule_level(set(ents.symptoms))
+    level = max(ml_level, rule_floor)
     if not ents.symptoms:
         level = max(level, 2)
         confidence = 0.0
@@ -140,6 +157,8 @@ def triage(notes: str, age: Optional[int] = None,
         "severity_level": level,
         "severity_label": TRIAGE_LABELS[level],
         "ml_predicted_level": ml_level,
+        "ml_most_likely_level": most_likely,
+        "rule_floor_applied": level > ml_level,
         "safety_override_applied": False,
         "recommended_pathway": CARE_PATHWAYS[level],
         "matched_specialties": _specialties(ents.symptoms, flags),

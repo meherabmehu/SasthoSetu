@@ -1,0 +1,9 @@
+{
+  "thresholds": {
+    "3": 0.2,
+    "4": 0.2,
+    "5": 0.3
+  },
+  "tuned_on": "validation split, model fitted on the training split only",
+  "rule": "app/ai/triage_decision.py:cautious_level"
+}

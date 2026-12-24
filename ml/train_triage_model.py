@@ -10,11 +10,17 @@ character features matter more than usual here: Bangla input arrives with
 inconsistent spelling and romanisation, and char_wb n-grams degrade gracefully
 where a word-level vocabulary would miss entirely.
 
+The served decision is not the most likely level. A higher level is chosen
+when its probability, with the levels above it, reaches a threshold tuned on
+the validation cases with a model fitted on the training cases only; the test
+cases are never used to tune it (``app/ai/triage_decision.py``).
+
 Deterministic: seed 42.
 
 Output:
     backend/app/ai/artifacts/triage_model.joblib
     backend/app/ai/artifacts/triage_metrics.json
+    backend/app/ai/artifacts/triage_decision.json
     backend/app/ai/artifacts/triage_confusion.csv
 """
 from __future__ import annotations
@@ -24,6 +30,7 @@ import sys
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 import sklearn
 from sklearn.calibration import CalibratedClassifierCV
@@ -53,6 +60,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from app.ai.extraction import normalize  # noqa: E402
 from app.ai.features import clinical_feature_matrix, text_column  # noqa: E402
+from app.ai.triage_decision import cautious_level, choose_thresholds  # noqa: E402
 
 SEED = 42
 DATA = ROOT / "data" / "triage" / "symptom_triage_dataset.csv"
@@ -153,6 +161,18 @@ def main() -> None:
 
     best_name = max(scores, key=scores.get)
     print(f"selected: {best_name}")
+    method = "sigmoid" if best_name == "linearsvc" else "isotonic"
+
+    # Tune the cautious decision on the validation cases, with a model that
+    # has seen only the training cases.
+    tuning = CalibratedClassifierCV(
+        Pipeline([("features", _features()), ("clf", CANDIDATES[best_name])]), method=method, cv=3,
+    )
+    tuning.fit(x_train, y_train)
+    thresholds, tuning_report = choose_thresholds(
+        tuning.predict_proba(x_val).tolist(), y_val.tolist(), [int(c) for c in tuning.classes_],
+    )
+    print(f"cautious thresholds {thresholds}: validation {tuning_report}")
 
     # Refit the winner on train+val, then calibrate so the served confidence
     # score is meaningful rather than an uncalibrated margin.
@@ -160,11 +180,14 @@ def main() -> None:
     y_full = pd.concat([y_train, y_val])
 
     base = Pipeline([("features", _features()), ("clf", CANDIDATES[best_name])])
-    method = "sigmoid" if best_name == "linearsvc" else "isotonic"
     model = CalibratedClassifierCV(base, method=method, cv=3)
     model.fit(x_full, y_full)
 
-    predicted = model.predict(x_test)
+    classes = [int(c) for c in model.classes_]
+    probabilities = model.predict_proba(x_test).tolist()
+    most_likely = model.predict(x_test)
+    predicted = np.array([cautious_level(p, classes, thresholds) for p in probabilities])
+    plain_matrix = confusion_matrix(y_test, most_likely, labels=[1, 2, 3, 4, 5])
     macro_f1 = f1_score(y_test, predicted, average="macro")
     accuracy = accuracy_score(y_test, predicted)
 
@@ -208,12 +231,36 @@ def main() -> None:
         "level5_recall": round(float(level5_recall), 4),
         "severe_band_errors": severe_errors,
         "under_triage_count": under_triage,
+        "over_triage_count": int(
+            sum(matrix[i][j] for i in range(5) for j in range(5) if j > i)
+        ),
+        "decision": "cautious: a higher level when its tail probability reaches the threshold",
+        "decision_thresholds": {str(level): value for level, value in sorted(thresholds.items())},
+        "validation_tuning": tuning_report,
+        "most_likely_level_rule": {
+            "test_macro_f1": round(float(f1_score(y_test, most_likely, average="macro")), 4),
+            "under_triage_count": int(
+                sum(plain_matrix[i][j] for i in range(5) for j in range(5) if j < i)
+            ),
+            "over_triage_count": int(
+                sum(plain_matrix[i][j] for i in range(5) for j in range(5) if j > i)
+            ),
+        },
         "test_size": int(len(test)),
         "labels": [1, 2, 3, 4, 5],
         "seed": SEED,
     }
     (ART / "triage_metrics.json").write_text(
         json.dumps(metrics, indent=2), encoding="utf-8"
+    )
+
+    (ART / "triage_decision.json").write_text(
+        json.dumps({
+            "thresholds": {str(level): value for level, value in sorted(thresholds.items())},
+            "tuned_on": "validation split, model fitted on the training split only",
+            "rule": "app/ai/triage_decision.py:cautious_level",
+        }, indent=2),
+        encoding="utf-8",
     )
 
     pd.DataFrame(
