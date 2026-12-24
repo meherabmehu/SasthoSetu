@@ -181,6 +181,12 @@ def per_condition_calibration(
 def main() -> None:
     frame = pd.read_csv(DATA).dropna(subset=["symptoms", "condition"])
     frame["bucket"] = frame.symptoms.map(symptom_bucket)
+    # A condition whose every symptom combination hashes out of the training
+    # buckets (a burn has only one) would never be learned: it is trained on
+    # and has no held-out score, which the metrics say.
+    trained_conditions = set(frame[frame.bucket < 8].condition)
+    no_holdout = sorted(set(frame.condition) - trained_conditions)
+    frame.loc[frame.condition.isin(no_holdout), "bucket"] = 0
     train = frame[frame.bucket < 8]
     validation = frame[frame.bucket == 8]
     test = frame[frame.bucket == 9]
@@ -250,6 +256,7 @@ def main() -> None:
         "split_rule": "sha256 of the sorted symptom combination",
         "conditions": int(len(classes)),
         "conditions_absent_from_training": absent,
+        "conditions_without_held_out_cases": no_holdout,
         "symptom_features": int(len(binarizer.classes_)),
         "temperature": temperature,
         "validation_log_loss_at_temperature": validation_loss,

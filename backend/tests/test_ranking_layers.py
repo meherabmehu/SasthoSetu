@@ -199,3 +199,22 @@ class DiscoveryCalibrationTests(unittest.TestCase):
                      "fever with body ache and pain behind the eyes"):
             labels = [item["label"] for item in discovery_tier(note)["candidates"]]
             self.assertIn("ডেঙ্গু", labels, note)
+
+
+class EveryConditionIsTrainedTests(unittest.TestCase):
+    """A condition with a single symptom combination was split out of training."""
+
+    def test_the_ranker_was_trained_on_every_condition(self):
+        import json
+        from pathlib import Path
+
+        metrics = json.loads((Path(__file__).resolve().parents[1] / "app" / "ai" / "artifacts"
+                              / "condition_ranker_metrics.json").read_text(encoding="utf-8"))
+        self.assertEqual([], metrics["conditions_absent_from_training"])
+
+    def test_a_burn_is_ranked_as_a_burn(self):
+        from app.ai.ranking import condition_probabilities
+
+        probabilities = condition_probabilities(["burn_injury"])
+        self.assertIsNotNone(probabilities)
+        self.assertEqual("burn_injury", max(probabilities, key=probabilities.get))
