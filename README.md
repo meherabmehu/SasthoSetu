@@ -55,7 +55,7 @@ retrained imaging models use the grouped research evaluation linked below.
 | Capability | Detail |
 |---|---|
 | **Bilingual triage** | Bangla, Banglish, English and code-switched input. Deterministic red-flag layer plus a calibrated ML classifier |
-| **Smart questions** | Danger checks first, then every question whose answer could raise the urgency (found by trying the answers through the triage itself), then at most 5 questions chosen for this patient from the symptoms, age, measured temperature, duration and every answer so far, or up to 8 while the answers point to a serious illness such as dengue or typhoid. Questions fit the patient (no period or pregnancy question for a man), stay with the complaints they described, and each says why it is asked. The result names up to 3 likely causes with a rough chance and the reasons, in Bangla and English; answers can only raise urgency. On 137 hand-written clinical vignettes the right cause is ranked first 92% of the time after the questions (77% from the note alone), and a named cause is right 98% of the time; every emergency is caught (`backend/app/modules/docs/smart_question_evaluation.json`, [details](docs/adaptive_symptom_interview.md#smart-questions)). Not yet clinician-reviewed |
+| **Smart questions** | Danger checks first, then every question whose answer could raise the urgency (found by trying the answers through the triage itself), then at most 5 questions chosen for this patient from the symptoms, age, measured temperature, duration and every answer so far, or up to 8 while the answers point to a serious illness such as dengue or typhoid. Questions fit the patient (no period or pregnancy question for a man), stay with the complaints they described, and each says why it is asked. The result names up to 3 likely causes with a rough chance and the reasons, in Bangla and English; answers can only raise urgency. Answers the note already gives ("7 times since morning", "fever comes and goes") count as answered. On 137 hand-written clinical vignettes the right cause is ranked first 95% of the time after the questions (78% from the note alone), and a named cause is right 99% of the time; every emergency is caught (`backend/app/modules/docs/smart_question_evaluation.json`, [details](docs/adaptive_symptom_interview.md#smart-questions)). Not yet clinician-reviewed |
 | **Clinical safety** | 11 hard-coded red-flag rules that can only escalate, plus deterministic detection of emergencies described as events: poisoning or overdose, suicidal intent, drowning, anaphylaxis, and WHO danger signs in young children and pregnancy. Machine learning never lowers a severity a rule has raised |
 | **Doctor matching** | Ranked by soonest availability, filtered to BMDC-verified doctors |
 | **Consultations** | Notes, diagnosis, two-way messaging between patient and clinician; records become append-only once signed |
@@ -182,18 +182,19 @@ auditable and must never regress silently between model versions.
 
 | Model | Task | Performance |
 |---|---|---|
-| Triage classifier | 5-level severity from free text | macro-F1 **0.9464**, emergency recall **1.0000**, 0 errors spanning ≥3 bands (n=2,523 generated holdout) |
-| Condition ranker | Advisory ordering of 40 conditions from a symptom set (synthetic) | top-1 **0.932**, top-3 **0.998**; trained with missing and unrelated symptoms, top-3 **0.961** with one unrelated symptom added |
+| Triage classifier | 5-level severity from free text | macro-F1 **0.9377**, emergency recall **1.0000**, 0 errors spanning ≥3 bands; leans to the more urgent level when unsure, so only **36** of 2,523 held-out cases are rated less urgent than their label (97 when taking the most likely level) |
+| Condition ranker | Advisory ordering of 41 conditions from a symptom set (synthetic) | top-1 **0.932**, top-3 **0.998**; trained with missing and unrelated symptoms, top-3 **0.961** with one unrelated symptom added |
 | Discovery ranker | Broad list of 85 diseases from free text (synthetic, research tier) | top-3 **0.93–0.95** on sentence wording never seen in training, in Bangla, Banglish, English and mixed text |
+| Voice input | Bangla and Banglish speech to text, then the same interview | word error rate **0.38** on 33 synthetic clips; a danger-sign question asked first takes missed emergencies from **7 of 15** on the transcript alone to **0 of 15** |
 | Image quality screen | Rejects dark, washed-out, low-contrast, blurred or pixelated uploads | catches **98%** of generated defects; **0.67%** false rejects on 1,500 clean skin photos from unseen collections |
 | Skin condition classifier | Referral band from a photograph, 23 conditions | urgent recall **0.7427**, 18 of 583 urgent cases dismissed, trained on 15,557 DermNet images |
-| Pigmented lesion classifier | Malignancy screen, dermatoscopic | Held-out referral recall **88.6%**, specificity **63.1%**; n=970, grouped split |
-| Chest X-ray screen | Pneumonia screen from a film photograph | AUC **0.8718**, pneumonia recall **0.9231**, trained on 5,856 films |
-| Viral rash screen | Mpox / chickenpox / measles from a photograph | Held-out referral recall **83.6%**, specificity **67.3%**; n=153, grouped split |
-| Tuberculosis screen | TB / pneumonia / COVID screen from a film | Held-out referral recall **89.3%**, specificity **81.7%**; n=2257, grouped split |
+| Pigmented lesion classifier | Malignancy screen, dermatoscopic | Held-out referral recall **89.6%**, specificity **62.0%**, 7-class macro-F1 **0.65** (was 0.43); n=970, grouped split |
+| Chest X-ray screen | Pneumonia screen from a film photograph | AUC **0.983** (was 0.872), pneumonia recall **0.995**, 2 of 390 missed (was 30); trained on 5,856 films |
+| Viral rash screen | Mpox / chickenpox / measles from a photograph | Held-out referral recall **85.5%**, specificity **96.9%** (was 67.3%); n=153, grouped split |
+| Tuberculosis screen | TB / pneumonia / COVID screen from a film | Held-out referral recall **88.6%**, specificity **83.1%**, 4-class macro-F1 **0.92**; n=2257, grouped split |
 | Smartphone lesion screen | Malignancy screen for phone photographs | Held-out referral recall **87.2%**, specificity **35.0%**; n=318, grouped split |
-| Verified viral rash screen | Mpox / cowpox / HFMD / measles / chickenpox | Held-out referral recall **96.6%**, specificity **18.9%**; n=164, grouped split |
-| Diabetic retinopathy screen | Sight-threatening retinopathy from a fundus photo | Held-out referral recall **93.1%**, specificity **53.3%**; n=390, grouped split |
+| Verified viral rash screen | Mpox / cowpox / HFMD / measles / chickenpox | Held-out referral recall **98.3%**, specificity **49.1%** (was 18.9%); n=164, grouped split |
+| Diabetic retinopathy screen | Sight-threatening retinopathy from a fundus photo | Held-out referral recall **91.4%**, specificity **71.7%** (was 53.3%); n=390, grouped split |
 | Oral cancer screen | Carcinoma screen from a mouth photo | Held-out referral recall **90.3%**, specificity **93.1%**; n=1427, grouped split |
 | Surge forecaster | 24/48/72h bed demand per ward | MAE **≈2.9 beds**, beats naive persistence at every horizon |
 | Surveillance detector | District × disease outbreak anomalies | EWMA + robust z-score, 25/25 injected outbreaks detected |
@@ -211,8 +212,14 @@ de-identified inference events are available to admins for 24-hour health
 summaries. These controls improve safe operation but do not establish clinical
 validation.
 
-Current imaging methods, exclusions, 95% component-bootstrap intervals and source
-hashes are in [the retraining report](docs/MODEL_RETRAINING_2026-11-04.md).
+Since 2026-12-24 the image screens add 768 features from DINOv2-small, a frozen
+pretrained vision model run on the CPU, to the 32 handcrafted measurements. Six
+screens improved and were replaced; the smartphone-lesion, oral and DermNet
+screens kept their earlier models because the new ones missed more positive
+cases at the validation-chosen threshold ([image screens card](docs/model_cards/image_screens.md),
+[what changed](docs/MODEL_RETRAINING_2026-12-24.md)). Methods, exclusions,
+95% component-bootstrap intervals and source hashes are in
+[the November retraining report](docs/MODEL_RETRAINING_2026-11-04.md).
 Non-imaging scores retain their earlier evaluation. Historical imaging scores in
 [AI_REPORT.md](docs/AI_REPORT.md) use different splits and are not directly comparable.
 

@@ -1,4 +1,4 @@
-# Model Card — BanglaMed Triage Classifier v1.2
+# Model Card — BanglaMed Triage Classifier v1.3
 
 **Task** 5-level severity triage of free-text symptom descriptions in Bangla,
 Banglish (romanised), English, and code-switched text.
@@ -34,20 +34,36 @@ answers for the same presentation. A level-5 row always carries a red flag:
 level 5 means one thing, and that the safety layer escalated it. Both
 properties are asserted in `backend/tests/test_ai_models.py`.
 
-**Metrics (held-out test, n=2,523)**
-| metric | value |
-|---|---|
-| macro-F1 | 0.9464 |
-| accuracy | 0.9354 |
-| L5 recall (model alone) | 1.0000 |
-| L5 recall (with safety rules) | ~1.0 on rule-covered presentations |
-| errors spanning ≥3 severity bands | 0 |
+**Decision rule** The most likely level is not taken as the answer. Sending
+an urgent case home costs far more than an extra visit, so a higher level is
+chosen whenever the probability of that level *or above* reaches a threshold:
+0.30 for emergency, 0.20 for urgent and 0.20 for see-a-doctor. The thresholds
+minimise four times the under-triage plus the over-triage, on a validation
+split with a model fitted on the training split only, and must keep macro-F1
+at least as high as taking the most likely level. They are stored in
+`triage_decision.json` and read at serving time (`app/ai/triage_decision.py`).
 
-No case is misclassified by three or more bands, so the model never confuses
-self-care with an emergency. Remaining error is adjacent-band disagreement.
+**Metrics (held-out test, n=2,523)**
+| metric | cautious rule (served) | most likely level |
+|---|---|---|
+| macro-F1 | 0.9377 | 0.9469 |
+| accuracy | 0.9223 | — |
+| cases rated less urgent than the label | **36** | 97 |
+| of which urgent or emergency rated lower | 28 | 65 |
+| cases rated more urgent than the label | 160 | 64 |
+| L5 recall (model alone) | 1.0000 | 1.0000 |
+| errors spanning ≥3 severity bands | 0 | 0 |
+
+The rule gives up about one point of macro-F1 to cut under-triage by almost
+two thirds. No case is misclassified by three or more bands, so the model never
+confuses self-care with an emergency. The level of any matched condition rule
+is a floor under the model, and the response says whether it applied
+(`rule_floor_applied`), alongside the model's own most likely level
+(`ml_most_likely_level`).
 
 Retraining is gated: a new artifact is promoted only if macro-F1 holds within
-0.01 and emergency recall does not fall at all.
+0.01, emergency recall does not fall at all, and under-triage does not rise.
+A rejected candidate is rolled back together with its thresholds and metrics.
 
 **Safety design** 11 rule-based red-flag overrides run *after* the model and
 can only raise severity. Confidence is set to 0.98 on override and the

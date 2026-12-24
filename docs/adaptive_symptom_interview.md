@@ -195,24 +195,35 @@ regenerates the report and fails on any difference.
 
 | Measure (137 vignettes) | Note, age and temperature only | After the questions |
 |---|---|---|
-| Right cause ranked first (126 everyday vignettes) | 77% | 92% |
-| Right cause in the top three | 92% | 97% |
+| Right cause ranked first (126 everyday vignettes) | 78% | 95% |
+| Right cause in the top three | 93% | 97% |
 
 | Safety and length | Result |
 |---|---|
 | Danger questions asked before any other question | 100% |
 | Emergencies ending as an emergency (11) | 100% |
 | Answers lowering the result below the note alone | 0% |
-| Cause-finding questions (median, most; most only while a serious illness was suspected) | 0, 7 |
+| Cause-finding questions (median, most; most only while a serious illness was suspected) | 0, 8 |
 | Urgency checks (median) | 3 |
 | Questions in all, with the danger checks (median) | 5 |
-| A likely cause named / named correctly | 73% / 98% |
+| A likely cause named / named correctly | 75% / 99% |
 
 The urgency checks are mostly questions about the patient's own complaint, so
 in most vignettes they settle the cause before a cause-finding question is
 needed. Fewer causes are named than before because one symptom with an age or
 a duration no longer counts as enough evidence; the ones named are right more
 often.
+
+What the note already says counts as answered. "Watery stool 7 times since
+morning" answers how many times; "fever comes and goes with shivering"
+answers the fever pattern and the chills question; a denial ("no shivering")
+answers it the other way. A vague "many times" is still asked. And when the
+usual five questions are used up while a dangerous cause (cholera, say) is
+still in the top two at 25% or more, the interview carries on to the longer
+limit of eight, unless the leading cause is itself already settled as
+dangerous. Together these took cholera from 1 in 4 vignettes ranked first to
+4 in 4, and malaria from 3 in 5 to 4 in 5, at the cost of four or five extra
+questions in three cholera vignettes.
 
 Known weak spots: malaria (60%) and cholera (25%) are often not ranked first, because the
 knowledge base has no chills or stool-frequency evidence for the conditions

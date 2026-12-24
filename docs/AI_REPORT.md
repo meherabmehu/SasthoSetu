@@ -4,6 +4,13 @@
 > grouped retraining. Current results, exclusions, uncertainty and source hashes
 > are in [the 2026-11-04 retraining report](MODEL_RETRAINING_2026-11-04.md).
 > The old and new splits differ, so their scores are not directly comparable.
+> The 2026-12-24 changes (pretrained image features, cautious triage, the voice
+> danger screen, burns in the likely-cause ranker) are in
+> [MODEL_RETRAINING_2026-12-24.md](MODEL_RETRAINING_2026-12-24.md), and every
+> served model has a card in [model_cards/](model_cards/).
+>
+> ঐতিহাসিক প্রতিবেদন: নিচের ছবি-মডেলের সংখ্যাগুলো পুরোনো। ২০২৬-১২-২৪-এর
+> পরিবর্তন ও বর্তমান ফল ওপরের দুটি নথিতে আছে।
 
 **১১টি প্রশিক্ষিত মডেল · ১৩টি বাস্তব ডেটাসেট · ৩৫৯টি স্বয়ংক্রিয় পরীক্ষা**
 

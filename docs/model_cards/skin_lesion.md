@@ -1,19 +1,23 @@
-# Model Card — Skin Lesion Referral Classifier (2026-11-04 grouped release)
+# Model Card — Skin Lesion Referral Classifier (2026-12-24 release)
 
 **Task** Decide, from a photograph of a skin lesion, whether it should be seen
 by a dermatologist. Seven diagnoses are scored internally; what the patient is
 shown is a referral band.
 
-**Architecture** 32 handcrafted features → HistGradientBoosting (balanced class
-weights). Validation macro-F1 0.4812, compared with 0.4726 for balanced extra
-trees and 0.3545 for multinomial logistic regression.
+**Architecture** 32 handcrafted features followed by 768 DINOv2-small
+features → multinomial logistic regression (standardised, balanced class
+weights). Validation macro-F1 0.6537, compared with 0.6044 for histogram
+gradient boosting and 0.3414 for balanced extra trees. The previous release
+used the handcrafted features alone (validation macro-F1 0.4812).
 
-The features are deliberately handcrafted rather than learned. A dermatologist
-assessing a mole looks at asymmetry, border irregularity, colour variation and
-diameter — the ABCD rule — and a model built on those same measurements can be
-shown to a clinician and argued with. A convolutional network would score
-higher and could not be interrogated the same way. For a tool that must be
-reviewed before it is trusted, that trade is worth making.
+The handcrafted block is kept first and unchanged. A dermatologist assessing a
+mole looks at asymmetry, border irregularity, colour variation and diameter —
+the ABCD rule — and those measurements can be shown to a clinician and argued
+with. On their own they miss the texture and structure a learned model sees,
+so the features of DINOv2-small, a frozen pretrained vision model (Meta,
+Apache-2.0, not trained here), follow them. See
+[image_screens.md](image_screens.md#shared-design) for how they are computed
+and checked.
 
 Measured per image: colour statistics in RGB and HSV over the lesion and the
 surrounding skin, lesion-to-skin contrast, colour variegation, asymmetry across
@@ -39,21 +43,24 @@ lesion separation does not establish patient-independent evaluation.
 
 **Metrics (frozen grouped test, n=970)**
 
-| metric | value |
-|---|---|
-| macro AUC | 0.9009 |
-| accuracy | 0.7309 |
-| macro-F1 (7-class) | 0.4326 |
-| **malignant / precancerous recall** | **0.8860** |
-| malignant / precancerous precision | 0.3734 |
-| specificity | 0.6306 |
+| metric | 2026-11-04 | this release |
+|---|---|---|
+| macro AUC (7-class) | 0.9009 | 0.9434 |
+| accuracy | 0.7309 | 0.7742 |
+| macro-F1 (7-class) | 0.4326 | 0.6485 |
+| **malignant / precancerous recall** | **0.8860** | **0.8964** |
+| malignant / precancerous precision | 0.3734 | 0.3697 |
+| specificity | 0.6306 | 0.6203 |
+| missed malignant / precancerous (of 193) | 22 | 20 |
 
 The referral decision sums probability across malignant and precancerous
 classes, using a threshold chosen on validation for at least 90% recall.
-Observed test recall is 88.6%, with a 95% component-bootstrap interval of
-83.6%–93.3%. Validation calibration does not guarantee the same recall on new cases.
+Observed test recall is 89.6%, with a 95% component-bootstrap interval of
+84.7%–94.2%. Validation calibration does not guarantee the same recall on new cases.
 
-About 63% of flagged test images have benign source labels. Over-referral and
+The gain is mostly in telling the seven diagnoses apart (macro-F1 0.43 →
+0.65); the referral decision itself barely moves. About 63% of flagged test
+images have benign source labels. Over-referral and
 missed positives both need clinician review. The
 [retraining report](../MODEL_RETRAINING_2026-11-04.md) records the complete protocol,
 uncertainty and exclusions. Historical scores used a different split and are
