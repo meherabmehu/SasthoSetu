@@ -98,7 +98,7 @@
       "language": "bl",
       "cases": 9,
       "passed": 9,
-      "median_questions": 1,
+      "median_questions": 2,
       "expected_emergencies": 5,
       "emergencies_missed": 0
     },
@@ -107,7 +107,7 @@
       "language": "bn",
       "cases": 9,
       "passed": 9,
-      "median_questions": 1,
+      "median_questions": 2,
       "expected_emergencies": 5,
       "emergencies_missed": 0
     },
@@ -116,7 +116,7 @@
       "language": "en",
       "cases": 9,
       "passed": 9,
-      "median_questions": 1,
+      "median_questions": 2,
       "expected_emergencies": 5,
       "emergencies_missed": 0
     }

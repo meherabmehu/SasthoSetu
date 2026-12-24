@@ -12,7 +12,7 @@ from statistics import median
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
-from app.ai.follow_up import next_questions  # noqa: E402
+from app.ai.follow_up import VOICE_DANGER_SCREEN, next_questions  # noqa: E402
 from app.ai.history_taking import SAFETY_PRIORITY  # noqa: E402
 from app.modules.docs.evidence import CASES as SHOWCASE_CASES, case_trace  # noqa: E402
 from app.modules.symptom_checker.service import triage_symptoms  # noqa: E402
@@ -88,6 +88,10 @@ def evaluate() -> list[dict]:
         for index, (language, note) in enumerate(zip(("en", "bn", "bl"), notes, strict=True)):
             for modality in CHANNELS:
                 ids, safety, answers, final = _journey(note, modality, index, expected_question, answer)
+                # A voice note is asked the danger signs first (speech can be
+                # misheard); the scenario's own danger question comes next.
+                heard = [key for key in ids if key != VOICE_DANGER_SCREEN.id]
+                voice_first = modality != "voice" or not ids or ids[0] == VOICE_DANGER_SCREEN.id
                 triage = triage_symptoms(TriageRequest(symptoms=note, answers=answers), use_llm=False)
                 expected_emergency = expected_status == "emergency"
                 rows.append({
@@ -100,9 +104,9 @@ def evaluate() -> list[dict]:
                     "question_count": len(ids),
                     # A danger question must come first; any other scenario
                     # question must be asked at some point in the history.
-                    "pass": (
-                        (ids[:1] == [expected_question] if expected_question in safety
-                         or expected_question == "clarify_symptom" else expected_question in ids)
+                    "pass": voice_first and (
+                        (heard[:1] == [expected_question] if expected_question in safety
+                         or expected_question == "clarify_symptom" else expected_question in heard)
                         if expected_question else not ids
                     )
                     and len(ids) == len(set(ids))

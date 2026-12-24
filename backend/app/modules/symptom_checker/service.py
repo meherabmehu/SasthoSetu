@@ -24,7 +24,7 @@ from app.ai.llm_extraction import extract_with_llm, is_enabled as llm_is_enabled
 from app.ai.follow_up import (
     CURATED_QUESTIONS, apply_interview_answers, interview_safety_flags, special_rules,
 )
-from app.ai.history_taking import REGISTRY, history_floor, history_summary
+from app.ai.history_taking import REGISTRY, history_floor, history_summary, note_answers
 from app.ai.guidance_sources import retrieve_guidance_sources
 from app.ai.ranking import discovery_tier
 from app.modules.symptom_checker.rules import (
@@ -163,6 +163,10 @@ def _uncertainty(confidence: int, matched_count: int, thin: bool = False) -> tup
 
 def triage_symptoms(request: TriageRequest, *, use_llm: bool = True) -> TriageResponse:
     """Triage the note, then let the interview history raise (never lower) it."""
+    # What the note already says counts as answered; an answer given wins.
+    from_note = note_answers(request.symptoms)
+    if set(from_note) - set(request.answers):
+        request = request.model_copy(update={"answers": {**from_note, **request.answers}})
     response = _triage_symptoms(request, use_llm=use_llm)
     entities = extract(request.symptoms)
     apply_interview_answers(entities, request.answers)

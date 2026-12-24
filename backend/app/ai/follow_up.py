@@ -25,14 +25,15 @@ from .emergency_events import detect_emergency_events
 from .extraction import ExtractionResult, extract, normalize
 from .history_taking import (
     MAX_HISTORY_QUESTIONS, REGISTRY, SAFETY_PRIORITY, TEMPLATES, history_floor, active_templates, applies_to_patient,
-    history_candidates, history_flags, interview_age, is_safety_question, parse_age, pregnancy_known,
+    history_candidates, history_flags, interview_age, is_safety_question, note_answers, parse_age, pregnancy_known,
     pregnancy_stated, promoted_to_danger, worded_for_patient,
 )
 from .lexicon import SYMPTOMS
 from .questions import YES_NO, Question
 from .safety import check_red_flags
 from .smart_questions import (
-    MAX_SERIOUS_QUESTIONS, MAX_SMART_QUESTIONS, serious_suspected, smart_question, urgency_question,
+    MAX_SERIOUS_QUESTIONS, MAX_SMART_QUESTIONS, emergency_in_doubt, serious_suspected, smart_question,
+    urgency_question,
 )
 
 FEVER_EMERGENCY_TEMP_C = 40.0
@@ -785,6 +786,10 @@ def next_questions(
     if months and months != "unknown" and (parse_age(months) is None or parse_age(months) > 10):
         del answers["hx:preg:months"]
         invalid_answer_id = invalid_answer_id or "hx:preg:months"
+    # What the note already says (shivering, a fever that comes and goes) is
+    # an answer: it is not asked again and does not use up a question.
+    from_note = {key: value for key, value in note_answers(note or "").items() if key not in answers}
+    answers = {**from_note, **answers}
     original = extract(note or "")
     extracted = replace(
         original, symptoms=list(original.symptoms), negated_symptoms=list(original.negated_symptoms),
@@ -883,7 +888,10 @@ def next_questions(
     # Questions asked as danger questions here (a stiff neck with fever and
     # headache) were not history turns either.
     danger = {key for key in answers if promoted_to_danger(key, symptoms, answers, age)}
-    answered = sum(1 for key, value in answers.items() if _counts_toward_cap(key, value, reported, danger))
+    answered = sum(
+        1 for key, value in answers.items()
+        if key not in from_note and _counts_toward_cap(key, value, reported, danger)
+    )
     chances: list[dict] = []
     careful = False
     if smart and can_ask and not insufficient and symptoms:
@@ -894,9 +902,13 @@ def next_questions(
         # Answers that point to a serious illness earn a few more questions.
         before = condition_chances(
             sorted(presenting), original.negated_symptoms, age=age,
-            duration_days=original.duration_days, answers={}, temperature_c=temperature_c, now=now,
-        ) if answers else chances
-        careful = serious_suspected(chances, before)
+            duration_days=original.duration_days, answers=from_note, temperature_c=temperature_c, now=now,
+        ) if set(answers) - set(from_note) else chances
+        # An emergency-type cause still open when the usual questions run out
+        # (cholera behind gastroenteritis) earns the longer budget too.
+        careful = serious_suspected(chances, before) or (
+            answered >= MAX_SMART_QUESTIONS and emergency_in_doubt(chances)
+        )
     cap = (MAX_SERIOUS_QUESTIONS if careful else MAX_SMART_QUESTIONS) if smart else MAX_HISTORY_QUESTIONS
     capped = answered >= cap
     if capped:

@@ -330,6 +330,57 @@ _BLOOD_LOSS_WORDING = {
 }
 
 
+_NFC = __import__("unicodedata").normalize
+_BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+
+
+def _pattern(*alternatives: str) -> re.Pattern:
+    return re.compile("|".join(_NFC("NFC", item) for item in alternatives), re.IGNORECASE)
+
+
+_CHILLS = _pattern(r"কাঁপুনি", r"কাপুনি", r"কাঁপিয়ে", r"শীত করে", r"শীত শীত", r"\bkap(?:u|o)ni\b", r"\bkapiye\b",
+                   r"\bshe?e?t kore\b", r"\bchills?\b", r"\bshiver(?:ing|s)?\b", r"\brigou?rs?\b")
+_NO_CHILLS = _pattern(r"(?:কাঁপুনি|কাপুনি)\s*(?:নেই|নাই|নেই|হয় না|দেয় না)", r"\bkap(?:u|o)ni\s*(?:nai|nei|nay|hoy na|dey na)\b",
+                      r"\bno\s+(?:chills?|shivering)\b", r"\bwithout\s+(?:chills?|shivering)\b",
+                      r"\bnot\s+shivering\b")
+_COMES_AND_GOES = _pattern(r"আসে\s*(?:আর\s*|-\s*)?যায়", r"থেমে থেমে জ্বর", r"\ba(?:s|sh)e\s*(?:ar\s*)?ja(?:y|i)\b",
+                           r"\btheme theme\b", r"\bcomes? and goes?\b", r"\bon and off\b", r"\boff and on\b",
+                           r"\bintermittent\b")
+_CONSTANT = _pattern(r"সবসময় জ্বর", r"সারাক্ষণ জ্বর", r"জ্বর সবসময়", r"\bsob ?shomoy jor\b", r"\bjor sob ?shomoy\b",
+                     r"\ball the time\b", r"\bconstant fever\b", r"\bcontinuous fever\b", r"\bfever (?:is )?constant\b")
+_FEVER_WORDS = _pattern(r"জ্বর", r"\bj(?:w|o)ou?r\b", r"\bjor\b", r"\bfever", r"\bfebrile\b", r"\bpyrexia\b", r"\btemperature\b")
+_STOOL_COUNT = _pattern(r"(\d{1,2})\s*(?:বার|bar|baar|times?|x)\b")
+_STOOL_WORDS = _pattern(r"পায়খানা", r"পাতলা", r"\bpaykhana\b", r"\bpatla\b", r"\bdiarr?h?o?ea\b", r"\bloose\b",
+                        r"\bstools?\b", r"\bmotions?\b", r"\bdaira\b")
+
+
+def note_answers(note: str) -> dict[str, str]:
+    """History answers the patient already gave in their own words.
+
+    Only what is said plainly is read: "many times" is not a number of
+    stools, so that question is still asked. A question answered here is
+    neither asked again nor counted as one of the interview's questions.
+    """
+    text = _NFC("NFC", note or "").translate(_BN_DIGITS)
+    answers: dict[str, str] = {}
+    if _FEVER_WORDS.search(text) or _CHILLS.search(text):
+        if _NO_CHILLS.search(text):
+            answers["hx:fever:chills"] = "no"
+        elif _CHILLS.search(text):
+            answers["hx:fever:chills"] = "yes"
+    if _FEVER_WORDS.search(text):
+        if _COMES_AND_GOES.search(text):
+            answers["hx:fever:pattern"] = "comes_and_goes"
+        elif _CONSTANT.search(text):
+            answers["hx:fever:pattern"] = "constant"
+    if _STOOL_WORDS.search(text):
+        count = _STOOL_COUNT.search(text)
+        if count:
+            times = int(count.group(1))
+            answers["hx:gut:frequency"] = "under_3" if times < 3 else ("3_to_5" if times <= 5 else "6_plus")
+    return {key: value for key, value in answers.items() if key in REGISTRY}
+
+
 def worded_for_patient(question: Question, sex: str | None) -> Question:
     """The question in the wording that fits this patient's sex."""
     if question.id != "hx:fatigue:blood_loss":

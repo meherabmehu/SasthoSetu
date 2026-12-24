@@ -48,6 +48,9 @@ SERIOUS_DOUBT = 0.15
 # only starts with dengue ahead because of the season does not qualify.
 SERIOUS_SUSPECT = 0.35
 RISE = 1.25
+# An emergency-type cause (cholera, appendicitis, pneumonia...) that is one of
+# the top two at this chance or more is not left unresolved by the cap.
+EMERGENCY_DOUBT = 0.25
 # How much settling "serious or not" counts next to telling causes apart.
 SERIOUS_WEIGHT = 1.0
 # A question about the patient's own complaint wins a near tie.
@@ -121,6 +124,20 @@ def serious_suspected(chances: list[dict], before: list[dict] | None = None) -> 
         if is_serious(item["condition"]) and item["chance"] >= threshold and rose(item):
             return True
     return False
+
+
+def emergency_in_doubt(chances: list[dict]) -> bool:
+    """An emergency-type cause is a close contender but not settled.
+
+    Cholera at 28% behind gastroenteritis was left there by the five-question
+    cap; a doctor would ask how often and how much before stopping.
+    """
+    if not chances or (settled(chances) and CONDITIONS.get(chances[0]["condition"], {}).get("red_flag")):
+        return False
+    return any(
+        CONDITIONS.get(item["condition"], {}).get("red_flag") and item["chance"] >= EMERGENCY_DOUBT
+        for item in chances[:2]
+    )
 
 
 def done(chances: list[dict]) -> bool:

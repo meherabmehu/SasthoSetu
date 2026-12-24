@@ -134,10 +134,15 @@ def test_the_data_basis_lists_only_the_sources_that_contributed():
 def test_simple_fever_and_cough_check_breathing_then_missing_duration_across_modalities():
     for note, modality in (("fever and cough", "text"), ("জ্বর ও কাশি", "voice"),
                            ("jor ar kashi", "record"), ("three days of fever and cough", "form")):
-        result = next_questions(note, modality=modality, limit=8)
+        # A voice note is asked the danger signs first, since speech can be misheard.
+        heard = {"voice_danger_screen": "no"} if modality == "voice" else {}
+        if heard:
+            first = next_questions(note, modality=modality, limit=8)
+            assert first["questions"][0]["id"] == "voice_danger_screen"
+        result = next_questions(note, modality=modality, answers=heard, limit=8)
         assert [q["id"] for q in result["questions"]] == ["symptom:shortness_of_breath"]
         for answer in ("no", "unknown"):
-            answers = {"symptom:shortness_of_breath": answer}
+            answers = {**heard, "symptom:shortness_of_breath": answer}
             result = next_questions(note, modality=modality, answers=answers)
             assert [q["id"] for q in result["questions"]] == ["age"]
             if modality != "form":
@@ -221,8 +226,9 @@ def test_age_and_symptom_context_change_the_next_question():
             # An adult gets no age-specific question.
             assert len(ids) == 1 and ids[0] not in age_questions
     for modality, context in (("text", None), ("voice", None), ("image", "skin")):
+        heard = {"voice_danger_screen": "no"} if modality == "voice" else {}
         response = next_questions("পাতলা পায়খানা", age_years=4, modality=modality, image_kind=context,
-                                  answers={"symptom:bloody_stool": "no"})
+                                  answers={**heard, "symptom:bloody_stool": "no"})
         assert response["questions"][0]["id"] == "child_gut_intake"
 
 

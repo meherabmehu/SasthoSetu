@@ -143,8 +143,11 @@ def main() -> None:
         help="Score the transcripts already in voice_evaluation.csv instead of transcribing again.",
     )
     args = parser.parse_args()
-    cached = {}
+    cached, reused_model = {}, None
     if args.reuse_transcripts:
+        previous_report = args.output_dir / "voice_evaluation.json"
+        if previous_report.exists():
+            reused_model = json.loads(previous_report.read_text(encoding="utf-8")).get("speech_model")
         cached = {
             row["file"]: row for row in csv.DictReader(
                 (args.output_dir / "voice_evaluation.csv").open(encoding="utf-8"))
@@ -294,7 +297,7 @@ def main() -> None:
         "human_speech": False,
         "corpus": "data/voice/manifest.csv",
         "triage_path": "reviewed_interview",
-        "speech_model": os.environ.get("SPEECH_LOCAL_MODEL") or os.environ.get("SPEECH_MODEL"),
+        "speech_model": reused_model or os.environ.get("SPEECH_LOCAL_MODEL") or os.environ.get("SPEECH_MODEL"),
         "clips": len(manifest),
         "accepted_by_quality_gate": accepted + unavailable,
         "transcribed": accepted,

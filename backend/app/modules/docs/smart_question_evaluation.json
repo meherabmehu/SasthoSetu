@@ -9,15 +9,15 @@
   "cap": 5,
   "serious_cap": 8,
   "accuracy": {
-    "top1_note_only": 0.7698,
-    "top3_note_only": 0.9206,
-    "top1_after_questions": 0.9206,
+    "top1_note_only": 0.7778,
+    "top3_note_only": 0.9286,
+    "top1_after_questions": 0.9524,
     "top3_after_questions": 0.9683
   },
-  "named_rate": 0.7302,
-  "named_correct_rate": 0.9783,
+  "named_rate": 0.754,
+  "named_correct_rate": 0.9895,
   "median_smart_questions": 0,
-  "max_smart_questions": 7,
+  "max_smart_questions": 8,
   "median_urgency_checks": 3,
   "median_questions": 5,
   "danger_first_rate": 1.0,
@@ -58,7 +58,7 @@
     "cholera": {
       "vignettes": 4,
       "note_only": 0.0,
-      "after_questions": 0.25
+      "after_questions": 1.0
     },
     "common_cold": {
       "vignettes": 4,
@@ -112,8 +112,8 @@
     },
     "malaria": {
       "vignettes": 5,
-      "note_only": 0.0,
-      "after_questions": 0.6
+      "note_only": 0.2,
+      "after_questions": 0.8
     },
     "mechanical_back_pain": {
       "vignettes": 4,

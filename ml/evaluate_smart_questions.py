@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app.ai.differential import apply_temperature, condition_chances, likely_causes  # noqa: E402
 from app.ai.extraction import extract  # noqa: E402
 from app.ai.follow_up import apply_interview_answers, next_questions  # noqa: E402
-from app.ai.history_taking import SAFETY_PRIORITY  # noqa: E402
+from app.ai.history_taking import SAFETY_PRIORITY, note_answers  # noqa: E402
 from app.ai.smart_questions import MAX_SERIOUS_QUESTIONS, MAX_SMART_QUESTIONS  # noqa: E402
 from app.modules.symptom_checker.service import triage_symptoms  # noqa: E402
 from app.schemas.triage import TriageRequest  # noqa: E402
@@ -62,6 +62,8 @@ def answer(question: dict, vignette: dict) -> str:
 
 
 def _chances(note: str, vignette: dict, answers: dict) -> list[dict]:
+    # As the triage does: what the note already says counts as answered.
+    answers = {**note_answers(note), **answers}
     found = extract(note)
     apply_interview_answers(found, answers)
     apply_temperature(found, vignette["temperature_c"])
