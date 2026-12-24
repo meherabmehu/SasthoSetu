@@ -234,7 +234,10 @@ def run():
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")):
             page.locator("#noneOfThese").click()
         assert not page.locator("#noneOfThese").count()
-        assert len(finish_interview(page)) <= 5
+        # Five questions, and here one more: with watery stool and vomiting,
+        # cholera is still possible behind gastroenteritis after the fifth.
+        mixed = finish_interview(page)
+        assert len(mixed) <= 6, mixed
 
         page.locator("#symptoms").fill("high fever and body ache")
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as interview:
