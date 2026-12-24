@@ -8,6 +8,8 @@ engine after normalisation.
 """
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import replace
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -107,6 +109,9 @@ def interview_safety_flags(result, answers, age=None, temperature_c=None):
     if answers.get("dengue_warning_abdomen") == "yes":
         flags.append({"flag": "reported_warning_sign", "en": "Reported warning sign requiring urgent assessment",
                       "bn": "জরুরি মূল্যায়ন দরকার এমন সতর্কসংকেত জানানো হয়েছে"})
+    if answers.get(VOICE_DANGER_SCREEN.id) == "yes":
+        flags.append({"flag": "reported_danger_sign", "en": "A danger sign reported on the voice check",
+                      "bn": "ভয়েস যাচাইয়ে বিপদের লক্ষণ জানানো হয়েছে"})
     if answers.get("headache_rapid_onset") == "yes":
         flags.append({"flag": "sudden_severe_headache", "en": "Sudden, very severe headache",
                       "bn": "হঠাৎ শুরু হওয়া খুব তীব্র মাথাব্যথা"})
@@ -219,8 +224,52 @@ _OLDER_RESPIRATORY_CONTEXT = Question(
     "আপনার কি দীর্ঘদিনের ফুসফুসের রোগ আছে, রোগ প্রতিরোধ ক্ষমতা কম, অথবা দুর্বলতার কারণে দৈনন্দিন কাজে সাহায্য লাগে?",
     options=YES_NO, priority=112,
 )
+# Speech can be misheard: on the voice corpus the recogniser turned
+# "সাপে কামড়েছে" (a snake bite) into "চাপে কান বেছে", which reads as nothing
+# urgent. A voice note is therefore asked the danger signs directly, once, and
+# a yes is an emergency. Guessing them from sound-alike words was tried and
+# dropped: it suspected a danger sign in 11% of ordinary notes.
+VOICE_DANGER_SCREEN = Question(
+    "voice_danger_screen",
+    "Is any of these happening now: trouble breathing, chest pain, a fit or fainting, vomiting blood "
+    "or heavy bleeding, a snake bite or poisoning, or a baby with a high fever?",
+    "এখন কি এর কোনোটি হচ্ছে: শ্বাসকষ্ট, বুকে ব্যথা, খিঁচুনি বা অজ্ঞান হওয়া, রক্তবমি বা অনেক রক্তপাত, "
+    "সাপে কামড় বা বিষ খাওয়া, অথবা শিশুর খুব জ্বর?",
+    "single_choice", YES_NO, 140,
+)
+# A bite with no animal named may be a snake bite, which is an emergency.
+_SNAKE_BITE_CHECK = Question(
+    "symptom:snake_bite", "Was it a snake bite?", "সাপে কামড়েছে কি?", "single_choice", YES_NO, 125,
+)
+_BITE = re.compile(unicodedata.normalize("NFC", (
+    r"কামড়(?!া)|\bkamor\b|\bkamo?r(?:e|i)?(?:che|se|dise|diyeche)\b"
+    r"|\bbitten\b|\bbit (?:me|my|him|her|his|on|the)\b|\bbites?\b"
+)))
+_OTHER_ANIMAL = re.compile(unicodedata.normalize("NFC", (
+    r"কুকুর|বিড়াল|বিড়াল|বানর|ইঁদুর|পোকা|মৌমাছি|মশা|পিঁপড়|বোলতা|ভিমরুল|শিয়াল"
+    r"|\b(?:dog|cat|monkey|rat|insect|bee|mosquito|ant|wasp|hornet|spider|fox|kukur|biral|bidal|bandor"
+    r"|idur|poka|moumachi|mosha|pipra|bolta)s?\b"
+)))
+
+
+def _unheard_danger(extracted: ExtractionResult, modality: str) -> list[Question]:
+    """Danger checks for a note the text alone may not show.
+
+    A voice transcript may have lost a danger sign, and "something bit me"
+    names no animal. Both are asked even when nothing else was understood.
+    """
+    questions = [VOICE_DANGER_SCREEN] if modality == "voice" else []
+    text = unicodedata.normalize("NFC", extracted.normalized_text or "")
+    if (
+        not {"snake_bite", "dog_bite"} & (set(extracted.symptoms) | set(extracted.negated_symptoms))
+        and _BITE.search(text) and not _OTHER_ANIMAL.search(text)
+    ):
+        questions.append(_SNAKE_BITE_CHECK)
+    return questions
+
+
 _CHOICE_IDS = {
-    "dengue_warning_abdomen", _ABDOMINAL_ONSET.id, _ABDOMINAL_PROGRESSION.id, _HEADACHE_ONSET.id,
+    VOICE_DANGER_SCREEN.id, "dengue_warning_abdomen", _ABDOMINAL_ONSET.id, _ABDOMINAL_PROGRESSION.id, _HEADACHE_ONSET.id,
     _CHILD_FEVER_INTAKE.id, _CHILD_GUT_INTAKE.id, _OLDER_RESPIRATORY_CONTEXT.id, _DIARRHEA_HYDRATION.id,
 }
 
@@ -562,6 +611,7 @@ def _confirmed_new_information(
 CURATED_QUESTIONS = {question.id: question for question in (
     *QUESTIONS, _BREATHING, _HEADACHE_ONSET, _ABDOMINAL_ONSET, _ABDOMINAL_PROGRESSION, *_GUT_CHECKS.values(),
     _CHILD_FEVER_INTAKE, _CHILD_GUT_INTAKE, _DIARRHEA_HYDRATION, _OLDER_RESPIRATORY_CONTEXT,
+    VOICE_DANGER_SCREEN,
 )}
 
 
@@ -648,11 +698,18 @@ _FIXED_REASONS = {
     "clarify_symptom": ("We could not tell the main problem from the description.",
                         "লেখা থেকে মূল সমস্যাটি বোঝা যায়নি।"),
 }
+_UNHEARD_REASONS = {
+    VOICE_DANGER_SCREEN.id: ("Speech can be misheard, so we ask the danger signs directly.",
+                             "কথা যন্ত্রে ভুল শোনা যেতে পারে, তাই বিপদের লক্ষণগুলো সরাসরি জিজ্ঞেস করছি।"),
+    _SNAKE_BITE_CHECK.id: ("A snake bite needs emergency care.", "সাপে কামড়ালে জরুরি চিকিৎসা দরকার।"),
+}
 
 
 def _why(question: Question, presenting: set[str], careful: bool) -> dict[str, str]:
     """Why this question is asked, in terms of what the patient said."""
-    if question.priority >= SAFETY_PRIORITY:
+    if question.id in _UNHEARD_REASONS:
+        en, bn = _UNHEARD_REASONS[question.id]
+    elif question.priority >= SAFETY_PRIORITY:
         en, bn = "To make sure there is no emergency sign.", "জরুরি কোনো লক্ষণ আছে কিনা নিশ্চিত হতে।"
     elif question.id in _FIXED_REASONS:
         en, bn = _FIXED_REASONS[question.id]
@@ -800,6 +857,8 @@ def next_questions(
     insufficient = not (stated - denied) and not flags
     if can_ask and insufficient and not image_context:
         bank = [_BANK["clarify_symptom"]]
+    if can_ask:
+        bank = [*bank, *_unheard_danger(extracted, modality)]
     # A negative answer to the reviewed fever warning question already
     # covers both kinds of bleeding. An uncertain answer covers neither.
     covered = _FEVER_WARNING_QUESTIONS if answers.get("dengue_warning_abdomen") == "no" else set()

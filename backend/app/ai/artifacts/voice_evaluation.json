@@ -15,6 +15,14 @@
   "expected_denials_in_transcribed_clips": 0,
   "severity_agreement": 0.4194,
   "missed_emergencies": 7,
+  "after_interview": {
+    "answers": "each question answered from what the clip said",
+    "severity_agreement": 0.6774,
+    "missed_emergencies": 0,
+    "false_emergencies": 0,
+    "under_triaged": 6,
+    "median_questions": 2
+  },
   "false_emergencies": 0,
   "by_language": {
     "bl": {
