@@ -1,53 +1,221 @@
 <!DOCTYPE html>
-<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#1b817d"><title>Provider workspace · SasthoSetu</title><link rel="icon" href="assets/icons/favicon-32.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="assets/css/design-system.css"><link rel="stylesheet" href="assets/css/layout.css"><meta name="referrer" content="no-referrer"></head><body><main id="main" class="container"><div class="page-head"><h1>Lab workspace / ল্যাব পরিচালনা</h1><p>Only assigned providers are shown / শুধু আপনার দায়িত্বপ্রাপ্ত প্রতিষ্ঠান দেখাবে।</p></div><section class="card"><label class="label" for="provider">Provider / প্রতিষ্ঠান</label><select class="input" id="provider"><option value="">Select / বেছে নিন</option></select><p id="status" role="status"></p></section><section class="card"><h2>Catalogue / পরীক্ষার তালিকা</h2><form id="testForm"><label class="label" for="testCode">Code</label><input class="input" id="testCode" required maxlength="32"><label class="label" for="testName">Name / নাম</label><input class="input" id="testName" required minlength="2" maxlength="200"><label class="label" for="price">Price / মূল্য</label><input class="input" id="price" type="number" min="0" max="1000000" step="0.01" required><label class="label" for="sample">Sample / নমুনা</label><input class="input" id="sample" maxlength="64"><button class="btn" type="submit">Save test / সংরক্ষণ</button></form></section><h2>Orders / অর্ডার</h2><div id="orders" aria-live="polite"></div><section class="card hidden" id="resultCard"><h2>Report / রিপোর্ট</h2><form id="resultForm"><input id="orderId" type="hidden"><label class="label" for="summary">Result summary / ফলাফল</label><textarea class="input" id="summary" required maxlength="4000"></textarea><label><input type="checkbox" id="abnormal"> Abnormal / অস্বাভাবিক</label><button class="btn" type="submit">Publish report / রিপোর্ট প্রকাশ</button></form></section></main><script type="module">
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#006b62">
+<meta name="referrer" content="no-referrer">
+<title>ল্যাব পরিচালনা · সাস্থ্যসেতু</title>
+<link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/css/design-system.css">
+<link rel="stylesheet" href="assets/css/layout.css">
+</head>
+<body>
+<main id="main" class="container provider-page">
+  <div class="page-head">
+    <span class="provider-eyebrow" id="providerEyebrow">LAB WORKSPACE</span>
+    <h1 id="providerTitle">ল্যাব পরিচালনা</h1>
+    <p class="muted" id="providerIntro"></p>
+  </div>
+
+  <section class="card provider-select-card">
+    <div class="provider-section-heading"><div><h2 id="facilityTitle"></h2><p class="small muted" id="facilityIntro"></p></div></div>
+    <label class="label" for="provider" id="providerLabel"></label>
+    <select class="input" id="provider"><option value=""></option></select>
+    <p id="status" class="provider-status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card provider-section" id="catalogueSection">
+    <div class="provider-section-heading"><div><span class="provider-eyebrow" id="catalogueEyebrow"></span><h2 id="catalogueTitle"></h2><p class="small muted" id="catalogueIntro"></p></div></div>
+    <form id="testForm" class="provider-form">
+      <div class="field"><label class="label" for="testCode" id="codeLabel"></label><input class="input" id="testCode" required maxlength="32" autocomplete="off"></div>
+      <div class="field"><label class="label" for="testName" id="testNameLabel"></label><input class="input" id="testName" required minlength="2" maxlength="200"></div>
+      <div class="field"><label class="label" for="price" id="priceLabel"></label><input class="input" id="price" type="number" min="0" max="1000000" step="0.01" required inputmode="decimal"></div>
+      <div class="field"><label class="label" for="sample" id="sampleLabel"></label><input class="input" id="sample" maxlength="64"></div>
+      <p id="catalogueError" class="error-text hidden" role="alert"></p>
+      <button class="btn" type="submit" id="saveTest"></button>
+    </form>
+  </section>
+
+  <section class="provider-section">
+    <div class="provider-section-heading"><div><span class="provider-eyebrow" id="ordersEyebrow"></span><h2 id="ordersTitle"></h2><p class="small muted" id="ordersIntro"></p></div></div>
+    <div id="orders" class="provider-orders" aria-live="polite"></div>
+  </section>
+
+  <section class="card provider-section hidden" id="resultCard">
+    <span class="provider-eyebrow" id="resultEyebrow"></span><h2 id="resultTitle"></h2>
+    <p class="small muted" id="resultIntro"></p>
+    <form id="resultForm">
+      <input id="orderId" type="hidden">
+      <div class="field"><label class="label" for="summary" id="summaryLabel"></label><textarea class="textarea" id="summary" required maxlength="4000"></textarea></div>
+      <label class="provider-checkbox"><input type="checkbox" id="abnormal"><span id="abnormalLabel"></span></label>
+      <p id="resultError" class="error-text hidden" role="alert"></p>
+      <div class="provider-actions"><button class="btn" type="submit" id="publishResult"></button><button class="btn btn-secondary" type="button" id="closeResult"></button></div>
+    </form>
+  </section>
+</main>
+<script type="module">
 import { api, session } from './assets/js/api.js';
 import { i18n } from './assets/js/i18n.js';
 import { bootstrap } from './assets/js/page.js';
-import { escapeHtml, requireAuth, toast, formatBdt } from './assets/js/ui.js';
+import { escapeHtml, requireAuth, toast, formatBdt, skeletonList, errorState, setBusy } from './assets/js/ui.js';
+
 const BN = i18n.lang === 'bn';
 bootstrap('provider.html');
 if (!requireAuth()) throw new Error('unauthenticated');
-if (session.user?.role === 'ADMIN') {
-  const panel = document.createElement('section'); panel.className = 'card';
-  panel.innerHTML = `<h2>Operator assignment / দায়িত্ব প্রদান</h2><form id="ownerForm"><label class="label" for="ownerEmail">Operator email / পরিচালকের ইমেইল</label><input class="input" id="ownerEmail" type="email" required><button class="btn" type="submit">Assign selected lab / নির্বাচিত ল্যাবের দায়িত্ব দিন</button></form>`;
-  document.getElementById('main').appendChild(panel);
-  document.getElementById('ownerForm').addEventListener('submit', async event => {
-    event.preventDefault(); const provider = document.getElementById('provider').value;
-    if (!provider) return;
-    try { await api.put(`/providers/${encodeURIComponent(provider)}/owner`, { email: document.getElementById('ownerEmail').value }); toast('Assigned / দায়িত্ব দেওয়া হয়েছে', 'success'); }
-    catch(error) { toast(error.message, 'danger'); }
-  });
-}
+
+const text = {
+  providerTitle: BN ? 'ল্যাব পরিচালনা' : 'Lab workspace',
+  providerIntro: BN ? 'আপনার বরাদ্দকৃত প্রতিষ্ঠানের পরীক্ষার তালিকা ও অর্ডার পরিচালনা করুন।' : 'Manage the test catalogue and orders for your assigned facility.',
+  facilityTitle: BN ? 'প্রতিষ্ঠান' : 'Facility',
+  facilityIntro: BN ? 'কাজের আগে সঠিক প্রতিষ্ঠান নির্বাচন করুন।' : 'Select the correct facility before making changes.',
+  providerLabel: BN ? 'ল্যাব' : 'Laboratory',
+  select: BN ? 'ল্যাব নির্বাচন করুন' : 'Select a laboratory',
+  catalogueTitle: BN ? 'পরীক্ষার তালিকা' : 'Test catalogue',
+  catalogueIntro: BN ? 'পরীক্ষা, নমুনা ও মূল্য হালনাগাদ করুন।' : 'Add or update tests, sample types and prices.',
+  code: BN ? 'পরীক্ষার কোড' : 'Test code',
+  name: BN ? 'পরীক্ষার নাম' : 'Test name',
+  price: BN ? 'মূল্য (৳)' : 'Price (BDT)',
+  sample: BN ? 'নমুনার ধরন' : 'Sample type',
+  saveTest: BN ? 'পরীক্ষা সংরক্ষণ করুন' : 'Save test',
+  ordersTitle: BN ? 'ল্যাব অর্ডার' : 'Lab orders',
+  ordersIntro: BN ? 'প্রতিটি অর্ডারের অবস্থা পর্যালোচনা করে পরবর্তী ধাপ নিন।' : 'Review each order status and take its next step.',
+  resultTitle: BN ? 'রিপোর্ট প্রকাশ' : 'Publish report',
+  resultIntro: BN ? 'রোগীর রেকর্ডে যোগ করার আগে ফলাফল সাবধানে যাচাই করুন।' : 'Check the result carefully before adding it to the patient record.',
+};
+Object.entries({
+  providerEyebrow: BN ? 'ল্যাব কর্মক্ষেত্র' : 'LAB WORKSPACE', providerTitle: text.providerTitle,
+  providerIntro: text.providerIntro, facilityTitle: text.facilityTitle,
+  facilityIntro: text.facilityIntro, providerLabel: text.providerLabel,
+  catalogueEyebrow: BN ? 'পরীক্ষা ব্যবস্থাপনা' : 'TEST MANAGEMENT', catalogueTitle: text.catalogueTitle,
+  catalogueIntro: text.catalogueIntro, codeLabel: text.code, testNameLabel: text.name,
+  priceLabel: text.price, sampleLabel: text.sample, saveTest: text.saveTest,
+  ordersEyebrow: BN ? 'অর্ডার কিউ' : 'ORDER QUEUE', ordersTitle: text.ordersTitle,
+  ordersIntro: text.ordersIntro, resultEyebrow: BN ? 'রোগীর রিপোর্ট' : 'PATIENT REPORT',
+  resultTitle: text.resultTitle, resultIntro: text.resultIntro,
+  summaryLabel: BN ? 'ফলাফলের সারাংশ' : 'Result summary',
+  abnormalLabel: BN ? 'অস্বাভাবিক ফল' : 'Abnormal result',
+  publishResult: BN ? 'রিপোর্ট প্রকাশ করুন' : 'Publish report',
+  closeResult: BN ? 'বন্ধ করুন' : 'Close',
+}).forEach(([id, value]) => { document.getElementById(id).textContent = value; });
+document.querySelector('#provider option').textContent = text.select;
+
 const select = document.getElementById('provider');
 const status = document.getElementById('status');
 const host = document.getElementById('orders');
+const resultCard = document.getElementById('resultCard');
 const next = { REQUESTED: 'ACCEPTED', ACCEPTED: 'SAMPLE_COLLECTED', SAMPLE_COLLECTED: 'PROCESSING' };
+const statusLabel = {
+  REQUESTED: BN ? 'অনুরোধ করা হয়েছে' : 'Requested',
+  ACCEPTED: BN ? 'গ্রহণ করা হয়েছে' : 'Accepted',
+  SAMPLE_COLLECTED: BN ? 'নমুনা সংগ্রহ হয়েছে' : 'Sample collected',
+  PROCESSING: BN ? 'প্রক্রিয়াধীন' : 'Processing',
+  REPORTED: BN ? 'রিপোর্ট প্রকাশিত' : 'Reported',
+  CANCELLED: BN ? 'বাতিল' : 'Cancelled',
+};
+
 async function loadOrders() {
-  document.getElementById('resultCard').classList.add('hidden');
-  if (!select.value) { host.textContent = ''; return; }
+  resultCard.classList.add('hidden');
+  if (!select.value) { host.innerHTML = ''; return; }
+  host.innerHTML = skeletonList(2);
   try {
     const rows = await api.get(`/lab-orders/provider/${encodeURIComponent(select.value)}`);
-    host.innerHTML = rows.map(row => `<article class="card"><h3>${escapeHtml(row.test_name)}</h3><p>${escapeHtml(row.order_code)} · ${escapeHtml(row.status)}</p>${next[row.status] ? `<button class="btn" data-id="${escapeHtml(row.id)}" data-next="${next[row.status]}">${escapeHtml(next[row.status])}</button>` : ''}${!['REPORTED','CANCELLED'].includes(row.status) ? `<button class="btn btn-secondary" data-result="${escapeHtml(row.id)}">Report / রিপোর্ট</button><button class="btn btn-secondary" data-id="${escapeHtml(row.id)}" data-next="CANCELLED">Cancel / বাতিল</button>` : ''}${row.result_summary ? `<p>${escapeHtml(row.result_summary)}</p>` : ''}</article>`).join('') || (BN ? 'অর্ডার নেই।' : 'No orders.');
-  } catch (error) { host.textContent = error.message; }
+    host.innerHTML = rows.length ? rows.map((row) => `<article class="card provider-order">
+      <div class="provider-order-heading"><div><h3>${escapeHtml(row.test_name)}</h3><p class="small muted">${BN ? 'অর্ডার' : 'Order'} ${escapeHtml(row.order_code)}</p></div>
+        <span class="badge ${row.status === 'REPORTED' ? 'badge-success' : row.status === 'CANCELLED' ? 'badge-danger' : 'badge-info'}">${escapeHtml(statusLabel[row.status] || row.status)}</span></div>
+      ${row.result_summary ? `<p class="provider-result-summary">${escapeHtml(row.result_summary)}</p>` : ''}
+      <div class="provider-actions">
+        ${next[row.status] ? `<button class="btn btn-sm" data-id="${escapeHtml(row.id)}" data-next="${next[row.status]}">${BN ? 'অবস্থা হালনাগাদ' : 'Update status'}</button>` : ''}
+        ${!['REPORTED','CANCELLED'].includes(row.status) ? `<button class="btn btn-secondary btn-sm" data-result="${escapeHtml(row.id)}">${BN ? 'রিপোর্ট লিখুন' : 'Write report'}</button><button class="btn btn-ghost btn-sm" data-id="${escapeHtml(row.id)}" data-next="CANCELLED">${BN ? 'অর্ডার বাতিল' : 'Cancel order'}</button>` : ''}
+      </div>
+    </article>`).join('') : `<div class="empty"><p>${BN ? 'এখন কোনো ল্যাব অর্ডার নেই।' : 'There are no lab orders right now.'}</p></div>`;
+  } catch (error) {
+    host.innerHTML = `${errorState(error.message)}<button class="btn btn-secondary mt-4" id="retryOrders" type="button">${BN ? 'আবার চেষ্টা করুন' : 'Try again'}</button>`;
+  }
 }
+
+if (session.user?.role === 'ADMIN') {
+  const panel = document.createElement('section');
+  panel.className = 'card provider-section';
+  panel.innerHTML = `<span class="provider-eyebrow">${BN ? 'প্রশাসনিক কাজ' : 'ADMINISTRATION'}</span><h2>${BN ? 'ল্যাব পরিচালকের দায়িত্ব দিন' : 'Assign a lab operator'}</h2><form id="ownerForm" class="provider-form"><div class="field"><label class="label" for="ownerEmail">${BN ? 'পরিচালকের ইমেইল' : 'Operator email'}</label><input class="input" id="ownerEmail" type="email" required autocomplete="email"></div><button class="btn" type="submit">${BN ? 'দায়িত্ব দিন' : 'Assign operator'}</button></form>`;
+  document.querySelector('.provider-page').appendChild(panel);
+  panel.querySelector('#ownerForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!select.value) { toast(BN ? 'আগে একটি ল্যাব বেছে নিন।' : 'Select a laboratory first.', 'danger'); return; }
+    const button = event.submitter;
+    setBusy(button, true);
+    try {
+      await api.put(`/providers/${encodeURIComponent(select.value)}/owner`, { email: panel.querySelector('#ownerEmail').value.trim() });
+      toast(BN ? 'দায়িত্ব দেওয়া হয়েছে।' : 'Operator assigned.', 'success');
+      event.target.reset();
+    } catch (error) { toast(error.message, 'danger'); }
+    finally { setBusy(button, false); }
+  });
+}
+
 try {
-  const rows = (await api.get('/providers/mine')).filter(row => row.provider_type === 'LAB');
-  for (const row of rows) { const option = document.createElement('option'); option.value = row.id; option.textContent = row.name; select.appendChild(option); }
-  if (!rows.length) status.textContent = BN ? 'প্রশাসককে আপনার ল্যাবের দায়িত্ব দিতে বলুন।' : 'Ask an administrator to assign your provider account.';
-} catch (error) { status.textContent = error.message; }
+  const rows = (await api.get('/providers/mine')).filter((row) => row.provider_type === 'LAB');
+  for (const row of rows) {
+    const option = document.createElement('option'); option.value = row.id; option.textContent = row.name; select.append(option);
+  }
+  if (!rows.length) status.textContent = BN ? 'প্রশাসককে আপনার ল্যাবের দায়িত্ব দিতে বলুন।' : 'Ask an administrator to assign your lab account.';
+} catch (error) {
+  status.textContent = error.message;
+  status.classList.add('is-error');
+}
+
 select.addEventListener('change', loadOrders);
-document.getElementById('testForm').addEventListener('submit', async event => {
-  event.preventDefault(); if (!select.value) return;
-  try { await api.post(`/providers/${encodeURIComponent(select.value)}/tests`, { code: document.getElementById('testCode').value, name: document.getElementById('testName').value, price_bdt: Number(document.getElementById('price').value), sample_type: document.getElementById('sample').value }); toast(BN ? 'সংরক্ষিত' : 'Saved', 'success'); event.target.reset(); } catch(error) { toast(error.message,'danger'); }
+document.getElementById('testForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const errorEl = document.getElementById('catalogueError'); errorEl.classList.add('hidden');
+  if (!select.value) { errorEl.textContent = BN ? 'আগে একটি ল্যাব বেছে নিন।' : 'Select a laboratory first.'; errorEl.classList.remove('hidden'); return; }
+  const button = document.getElementById('saveTest'); setBusy(button, true);
+  try {
+    await api.post(`/providers/${encodeURIComponent(select.value)}/tests`, {
+      code: document.getElementById('testCode').value.trim(),
+      name: document.getElementById('testName').value.trim(),
+      price_bdt: Number(document.getElementById('price').value),
+      sample_type: document.getElementById('sample').value.trim(),
+    });
+    toast(BN ? 'পরীক্ষাটি সংরক্ষণ করা হয়েছে।' : 'Test saved.', 'success'); event.target.reset();
+  } catch (failure) { errorEl.textContent = failure.message; errorEl.classList.remove('hidden'); }
+  finally { setBusy(button, false); }
 });
-host.addEventListener('click', async event => {
+
+host.addEventListener('click', async (event) => {
+  if (event.target.closest('#retryOrders')) { loadOrders(); return; }
   const button = event.target.closest('button'); if (!button) return;
-  if (button.dataset.result) { document.getElementById('orderId').value = button.dataset.result; document.getElementById('resultCard').classList.remove('hidden'); document.getElementById('summary').focus(); return; }
-  button.disabled = true;
-  try { await api.patch(`/lab-orders/${encodeURIComponent(button.dataset.id)}/status`, { status: button.dataset.next }); await loadOrders(); } catch (error) { toast(error.message,'danger'); button.disabled = false; }
+  if (button.dataset.result) {
+    document.getElementById('orderId').value = button.dataset.result;
+    resultCard.classList.remove('hidden');
+    resultCard.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    document.getElementById('summary').focus();
+    return;
+  }
+  if (button.dataset.next === 'CANCELLED' && !window.confirm(BN ? 'এই ল্যাব অর্ডার বাতিল করবেন?' : 'Cancel this lab order?')) return;
+  setBusy(button, true);
+  try { await api.patch(`/lab-orders/${encodeURIComponent(button.dataset.id)}/status`, { status: button.dataset.next }); await loadOrders(); }
+  catch (error) { toast(error.message, 'danger'); setBusy(button, false); }
 });
-document.getElementById('resultForm').addEventListener('submit', async event => {
-  event.preventDefault(); const button = event.submitter; button.disabled = true;
-  try { await api.post(`/lab-orders/${encodeURIComponent(document.getElementById('orderId').value)}/result`, { result_summary: document.getElementById('summary').value, is_abnormal: document.getElementById('abnormal').checked }); event.target.reset(); await loadOrders(); } catch(error) { toast(error.message,'danger'); } finally { button.disabled = false; }
+
+document.getElementById('closeResult').addEventListener('click', () => resultCard.classList.add('hidden'));
+document.getElementById('resultForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const error = document.getElementById('resultError'); error.classList.add('hidden');
+  const button = document.getElementById('publishResult'); setBusy(button, true);
+  try {
+    if (!window.confirm(BN
+      ? 'আপনি কি এই ফলাফলটি রোগীর রেকর্ডে প্রকাশ করতে চান? প্রকাশের আগে ফলাফলটি নিশ্চিত করুন।'
+      : 'Publish this result to the patient record? Check the result before confirming.')) return;
+    await api.post(`/lab-orders/${encodeURIComponent(document.getElementById('orderId').value)}/result`, {
+      result_summary: document.getElementById('summary').value.trim(),
+      is_abnormal: document.getElementById('abnormal').checked,
+    });
+    event.target.reset(); resultCard.classList.add('hidden'); toast(BN ? 'রিপোর্ট প্রকাশ করা হয়েছে।' : 'Report published.', 'success'); await loadOrders();
+  } catch (failure) { error.textContent = failure.message; error.classList.remove('hidden'); }
+  finally { setBusy(button, false); }
 });
-</script></body></html>
+</script>
+</body>
+</html>

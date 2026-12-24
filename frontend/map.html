@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1b817d">
+<meta name="theme-color" content="#006b62">
 <title>কাছের হাসপাতাল · সাস্থ্যসেতু</title>
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -16,24 +16,19 @@
       crossorigin="">
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
-<style>
-  /* The map has to be tall enough to be useful on a phone but must not push
-     the list off the screen entirely. */
-  #map { height: 62vh; min-height: 320px; border-radius: var(--radius);
-         z-index: 0; }
-  .map-fallback { padding: 2rem 1rem; text-align: center; }
-  .leaflet-popup-content { margin: .6rem .8rem; font-family: inherit; }
-  .pin-you { background: var(--teal-600); border: 3px solid #fff;
-             border-radius: 50%; box-shadow: 0 0 0 2px var(--teal-600); }
-</style>
 </head>
 <body>
-<main id="main" class="page">
+<main id="main" class="page facility-page">
   <div class="container">
     <div class="page-head">
       <h1 data-i18n="map.title">কাছের হাসপাতাল — মানচিত্রে</h1>
       <p class="muted" id="status"></p>
     </div>
+
+    <div class="facility-actions">
+      <a class="btn btn-secondary" href="hospitals.html" id="listLink">তালিকায় দেখুন</a>
+    </div>
+    <p class="hint facility-data-note" id="dataNote" role="note"></p>
 
     <form class="card" id="filters">
       <div class="grid">
@@ -46,20 +41,20 @@
             <option value="general">General</option>
           </select>
         </div>
-        <div class="field mb-0" style="align-self:end">
+        <div class="field mb-0 facility-submit">
           <label class="row gap-2">
             <input type="checkbox" id="emergencyOnly">
             <span data-i18n="map.emergencyOnly">শুধু জরুরি বিভাগ আছে এমন</span>
           </label>
         </div>
-        <div class="field mb-0" style="align-self:end">
+        <div class="field mb-0 facility-submit">
           <button class="btn btn-block" type="button" id="locateBtn"
                   data-i18n="rec.useLocation">আমার অবস্থান দিয়ে খুঁজুন</button>
         </div>
       </div>
     </form>
 
-    <div id="map" class="mt-4" role="application"
+    <div id="map" class="mt-4 facility-map" role="region"
          aria-label="Nearby hospitals map"></div>
 
     <div id="list" class="mt-4" aria-live="polite"></div>
@@ -80,8 +75,20 @@ bootstrap('map.html');
 if (!requireAuth()) throw new Error('unauthenticated');
 
 const BN = i18n.lang === 'bn';
+document.querySelector('.page-head h1').textContent = BN ? 'হাসপাতালের মানচিত্র' : 'Hospitals on map';
 const statusEl = document.getElementById('status');
 const listEl = document.getElementById('list');
+document.getElementById('map').setAttribute('aria-label', BN ? 'কাছের হাসপাতালের মানচিত্র' : 'Nearby hospitals map');
+document.querySelector('#ward option[value="emergency"]').textContent = BN ? 'জরুরি বিভাগ' : 'Emergency';
+document.querySelector('#ward option[value="icu"]').textContent = BN ? 'আইসিইউ' : 'ICU';
+document.querySelector('#ward option[value="general"]').textContent = BN ? 'সাধারণ' : 'General';
+document.getElementById('listLink').textContent = BN ? 'তালিকায় দেখুন' : 'View list';
+document.getElementById('dataNote').textContent = BN
+  ? 'শয্যার সংখ্যা ডেমো বা রিপোর্টকৃত তথ্য হতে পারে; যাওয়ার আগে হাসপাতালে ফোন করে নিশ্চিত করুন।'
+  : 'Bed counts may be demo or reported data. Call the facility to confirm before travelling.';
+statusEl.textContent = BN
+  ? 'অবস্থান শেয়ার না করেও হাসপাতাল দেখা যাবে। নিকটবর্তী ফলের জন্য অবস্থান বোতাম চাপুন।'
+  : 'Hospitals are available without sharing location. Choose Use my location to sort by distance.';
 
 // Dhaka, used only as the initial view before a real position arrives.
 const FALLBACK = [23.8103, 90.4125];
@@ -174,7 +181,7 @@ function render(hospitals) {
 
   listEl.innerHTML = hospitals.length
     ? hospitals.map((h) => `
-        <article class="card" style="margin-bottom:.6rem">
+        <article class="card facility-map-result">
           <div class="row-between">
             <div>
               <h2 class="heading-sm mb-0">${escapeHtml(h.name)}</h2>
@@ -211,9 +218,13 @@ async function search() {
     const results = await api.get(`/hospitals/nearby?${query}`, { cache: true });
     render(Array.isArray(results) ? results : (results.items || []));
   } catch (error) {
-    listEl.innerHTML = errorState(error.message);
+    listEl.innerHTML = `${errorState(error.message)}<button class="btn btn-secondary mt-4" type="button" id="retryMapSearch">${BN ? 'আবার চেষ্টা করুন' : 'Try again'}</button>`;
   }
 }
+
+listEl.addEventListener('click', (event) => {
+  if (event.target.closest('#retryMapSearch')) search();
+});
 
 function requestLocation(silent) {
   return new Promise((resolve) => {
@@ -265,13 +276,7 @@ document.getElementById('locateBtn')
 document.getElementById('ward').addEventListener('change', search);
 document.getElementById('emergencyOnly').addEventListener('change', search);
 
-// Proximity is the whole point of this page, so the position is resolved
-// before the first search rather than after a second request.
-const locating = navigator.geolocation
-  ? requestLocation(true)
-  : Promise.resolve();
-
-locating.then(search);
+search();
 </script>
 </body>
 </html>

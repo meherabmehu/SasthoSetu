@@ -3,65 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1b817d">
+<meta name="theme-color" content="#006b62">
 <title>লগইন · সাস্থ্যসেতু</title>
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
-<style>
-  /* The role chooser. Two big doors rather than a small link at the bottom
-     of a patient form, so nobody signs up as the wrong kind of account. */
-  .role-switch {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-2);
-    margin-bottom: var(--space-4);
-  }
-  .role-door {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-1);
-    padding: var(--space-4) var(--space-2);
-    border: 2px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--text);
-    cursor: pointer;
-    font-family: inherit;
-    transition: border-color var(--transition), background var(--transition);
-  }
-  .role-door .role-icon { font-size: var(--text-2xl); }
-  .role-door strong { font-size: var(--text-base); }
-  .role-door span { font-size: var(--text-xs); color: var(--text-muted); }
-  .role-door[aria-pressed="true"] {
-    border-color: var(--teal-600);
-    background: var(--teal-50);
-  }
-  [data-theme="dark"] .role-door[aria-pressed="true"] { background: var(--teal-900); }
-</style>
 </head>
-<body>
+<body class="access-page">
 <main id="main" class="container">
   <div class="auth-shell">
     <div class="page-head text-center">
-      <h1 data-i18n="app.name">সাস্থ্যসেতু</h1>
-      <p class="muted" data-i18n="auth.chooseDoor">আপনি কে? নিচ থেকে বেছে নিন।</p>
+      <h1 data-i18n="auth.role">অ্যাকাউন্টের ধরন বেছে নিন</h1>
     </div>
 
-    <div class="role-switch" role="group" aria-label="Role">
+    <div class="role-switch" role="group" data-i18n-label="auth.role">
       <button class="role-door" id="doorPatient" type="button" aria-pressed="true">
-        <span class="role-icon" aria-hidden="true">🙋</span>
+        <span class="role-icon" aria-hidden="true"></span>
         <strong data-i18n="auth.asPatient">রোগী</strong>
         <span data-i18n="auth.asPatientHint">উপসর্গ পরীক্ষা, ডাক্তার খোঁজা</span>
       </button>
       <button class="role-door" id="doorDoctor" type="button" aria-pressed="false">
-        <span class="role-icon" aria-hidden="true">🩺</span>
+        <span class="role-icon" aria-hidden="true"></span>
         <strong data-i18n="auth.asDoctor">চিকিৎসক</strong>
         <span data-i18n="auth.asDoctorHint">রোগী দেখা, সময়সূচি</span>
       </button>
@@ -77,7 +44,7 @@
       </div>
 
       <section class="card" id="loginPanel" role="tabpanel" aria-labelledby="tabLogin">
-        <form id="loginForm" novalidate>
+        <form id="loginForm">
           <div class="field">
             <label class="label" for="loginEmail" data-i18n="auth.email">ইমেইল</label>
             <input id="loginEmail" class="input" type="email" required autocomplete="email">
@@ -86,6 +53,7 @@
             <label class="label" for="loginPassword" data-i18n="auth.password">পাসওয়ার্ড</label>
             <input id="loginPassword" class="input" type="password" required autocomplete="current-password">
           </div>
+          <p class="forgot"><a href="account-action.html" data-i18n="auth.forgot"></a></p>
           <p class="error-text hidden" id="loginError" role="alert"></p>
           <button class="btn btn-block" id="loginBtn" type="submit" data-i18n="auth.login">লগইন</button>
         </form>
@@ -94,7 +62,7 @@
       <section class="card hidden" id="registerPanel" role="tabpanel" aria-labelledby="tabRegister">
         <p class="small muted" data-i18n="auth.patientRegHint">
           রোগী হিসেবে খুলুন — উপসর্গ পরীক্ষা, ডাক্তার খোঁজা ও অ্যাপয়েন্টমেন্টের জন্য।</p>
-        <form id="registerForm" novalidate>
+        <form id="registerForm">
           <div class="field">
             <label class="label" for="regName" data-i18n="auth.name">পুরো নাম</label>
             <input id="regName" class="input" required autocomplete="name" minlength="2">
@@ -110,8 +78,9 @@
           </div>
           <div class="field">
             <label class="label" for="regPassword" data-i18n="auth.password">পাসওয়ার্ড</label>
-            <input id="regPassword" class="input" type="password" required
+            <input id="regPassword" aria-describedby="regPasswordHint" class="input" type="password" required
               minlength="8" autocomplete="new-password">
+            <div class="hint" id="regPasswordHint" data-i18n="auth.minimum"></div>
           </div>
           <p class="error-text hidden" id="registerError" role="alert"></p>
           <button class="btn btn-block" id="registerBtn" type="submit" data-i18n="auth.register">নতুন অ্যাকাউন্ট</button>
@@ -129,7 +98,7 @@
       </div>
 
       <section class="card" id="dLoginPanel" role="tabpanel" aria-labelledby="dTabLogin">
-        <form id="dLoginForm" novalidate>
+        <form id="dLoginForm">
           <div class="field">
             <label class="label" for="dLoginEmail" data-i18n="auth.email">ইমেইল</label>
             <input id="dLoginEmail" class="input" type="email" required autocomplete="email">
@@ -138,6 +107,7 @@
             <label class="label" for="dLoginPassword" data-i18n="auth.password">পাসওয়ার্ড</label>
             <input id="dLoginPassword" class="input" type="password" required autocomplete="current-password">
           </div>
+          <p class="forgot"><a href="account-action.html" data-i18n="auth.forgot"></a></p>
           <p class="error-text hidden" id="dLoginError" role="alert"></p>
           <button class="btn btn-block" id="dLoginBtn" type="submit" data-i18n="auth.login">লগইন</button>
         </form>
@@ -147,7 +117,7 @@
         <p class="small muted" data-i18n="auth.doctorRegHint">
           অ্যাকাউন্ট খুললেই প্রোফাইল তৈরি হবে, তবে বিএমডিসি নম্বর প্রশাসক যাচাই করার
           আগে রোগীরা আপনাকে দেখতে পাবে না।</p>
-        <form id="dRegisterForm" novalidate>
+        <form id="dRegisterForm">
           <div class="field">
             <label class="label" for="dRegName" data-i18n="auth.name">পুরো নাম</label>
             <input id="dRegName" class="input" required autocomplete="name" minlength="2">
@@ -163,8 +133,9 @@
           </div>
           <div class="field">
             <label class="label" for="dRegPassword" data-i18n="auth.password">পাসওয়ার্ড</label>
-            <input id="dRegPassword" class="input" type="password" required
+            <input id="dRegPassword" aria-describedby="dRegPasswordHint" class="input" type="password" required
               minlength="8" autocomplete="new-password">
+            <div class="hint" id="dRegPasswordHint" data-i18n="auth.minimum"></div>
           </div>
           <div class="field">
             <label class="label" for="dRegBmdc" data-i18n="auth.bmdc">বিএমডিসি নম্বর</label>
@@ -187,7 +158,6 @@
       </section>
     </section>
   </div>
-<p class="container"><a href="account-action.html">পাসওয়ার্ড ভুলে গেছেন? / Forgot password?</a></p>
 </main>
 
 <script type="module">
@@ -196,10 +166,20 @@ import { api, session } from './assets/js/api.js';
 import { bootstrap } from './assets/js/page.js';
 import { toast, setBusy } from './assets/js/ui.js';
 
+import { icon } from './assets/js/icons.js';
+
 bootstrap('login.html');
+document.querySelector('#doorPatient .role-icon').innerHTML = icon('account');
+document.querySelector('#doorDoctor .role-icon').innerHTML = icon('doctor');
+function updateTitle() {
+  document.title = i18n.t('auth.login') + ' · ' + i18n.t('app.name');
+}
+updateTitle();
+window.addEventListener('languagechange', updateTitle);
 
 const params = new URLSearchParams(window.location.search);
-const next = params.get('next');
+const target = params.get('next') || '';
+const next = /^[a-z-]+[.]html([?#].*)?$/.test(target) && !target.startsWith('login.html') ? target : null;
 
 function destinationFor(user) {
   if (next) return next;
@@ -253,7 +233,7 @@ wireTabs('dTabLogin', 'dTabRegister', 'dLoginPanel', 'dRegisterPanel');
 
 // After the listeners are in place, a link like
 // login.html?role=doctor&tab=register can land directly on the form.
-if (params.get('tab') === 'register') {
+if (params.get('tab') === 'register' || location.hash === '#register') {
   if (params.get('role') === 'doctor') {
     document.getElementById('dTabRegister').click();
   } else {

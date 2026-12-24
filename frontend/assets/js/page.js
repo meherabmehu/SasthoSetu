@@ -7,11 +7,25 @@ export function bootstrap(active) {
   renderFooter();
   i18n.apply();
   const demo = document.createElement('aside');
-  demo.className = 'container alert alert-warning';
+  demo.className = 'demo-notice';
   demo.setAttribute('role', 'note');
-  demo.textContent = i18n.lang === 'bn'
-    ? 'ডেমো/স্যান্ডবক্স: কোনো আসল টাকা, SMS বা IVR পাঠানো হয় না। হাসপাতালের শয্যা ও পূর্বাভাস live যাচাইকৃত তথ্য নয়। AI ফল রোগ নির্ণয় নয়—জরুরি বিপদে এখনই নিকটস্থ হাসপাতালে যান বা ৯৯৯-এ কল করুন।'
-    : 'Demo/sandbox: no real money, SMS or IVR is delivered. Bed capacity and forecasts are not verified live data. AI is not a diagnosis; for an emergency, go to the nearest hospital or call 999.';
+  const renderNotice = () => {
+    const description = i18n.lang === 'bn'
+      ? 'ডেমো/স্যান্ডবক্স: কোনো আসল টাকা, SMS বা IVR পাঠানো হয় না। হাসপাতালের শয্যা ও পূর্বাভাস live যাচাইকৃত তথ্য নয়। AI ফল রোগ নির্ণয় নয়—জরুরি বিপদে এখনই নিকটস্থ হাসপাতালে যান বা ৯৯৯-এ কল করুন।'
+      : 'Demo/sandbox: no real money, SMS or IVR is delivered. Bed capacity and forecasts are not verified live data. AI is not a diagnosis; for an emergency, go to the nearest hospital or call 999.';
+    const details = document.createElement('details');
+    details.open = !document.body.classList.contains('care-page') &&
+      !['index.html', 'index.html?view=care', 'login.html'].includes(active);
+    const summary = document.createElement('summary');
+    summary.textContent = i18n.lang === 'bn' ? 'ডেমোর সীমাবদ্ধতা' : 'Demo limitations';
+    details.append(summary, description);
+    const emergency = document.createElement('a');
+    emergency.href = 'tel:999';
+    emergency.textContent = i18n.t('emergency.short');
+    demo.replaceChildren(details, emergency);
+  };
+  renderNotice();
+  window.addEventListener('languagechange', renderNotice);
   document.querySelector('main')?.prepend(demo);
   registerServiceWorker();
 }

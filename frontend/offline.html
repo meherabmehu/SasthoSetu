@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#006b62">
 <title>অফলাইন · সাস্থ্যসেতু</title>
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
@@ -10,22 +11,32 @@
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 </head>
 <body>
-<main id="main" class="page">
-  <div class="container center">
-    <div class="empty">
+<main id="main" class="page offline-page">
+  <div class="container">
+    <section class="card offline-card">
       <div class="empty-icon" aria-hidden="true">📡</div>
+      <span class="offline-eyebrow">SASTHOSETU</span>
       <h1>ইন্টারনেট সংযোগ নেই</h1>
       <p class="muted">No internet connection</p>
-      <p>সংযোগ ফিরলে আপনার তথ্য নিজে থেকেই পাঠানো হবে।<br>
-        <span class="small muted">Your saved information will sync automatically.</span></p>
-      <div class="row" style="justify-content:center">
-        <a class="btn" href="triage.html">উপসর্গ পরীক্ষা / Symptom check</a>
-        <button class="btn btn-secondary" onclick="location.reload()">আবার চেষ্টা করুন</button>
+      <p>সংযোগ ফিরলে কিউতে থাকা পরিবর্তনগুলো পাঠানোর চেষ্টা হবে। সব কাজ অফলাইনে পাওয়া যায় না।<br>
+        <span class="small muted">Queued updates will try to sync when you reconnect. Some tasks need internet.</span></p>
+      <div class="offline-actions">
+        <a class="btn" href="index.html">হোমে ফিরুন / Back home</a>
+        <button class="btn btn-secondary" id="retryOnline" type="button">আবার চেষ্টা করুন / Try again</button>
       </div>
-      <p class="alert alert-danger mt-4" style="display:inline-flex;margin-top:2rem">
-        জরুরি অবস্থায় ৯৯৯ এ কল করুন · In an emergency call 999</p>
-    </div>
+      <p class="alert alert-danger offline-emergency">জরুরি অবস্থায় ৯৯৯ এ কল করুন · In an emergency call 999</p>
+    </section>
   </div>
 </main>
+<script type="module">
+import { i18n } from './assets/js/i18n.js';
+document.getElementById('retryOnline').addEventListener('click', () => window.location.reload());
+if (i18n.lang === 'en') {
+  document.querySelector('.offline-card h1').textContent = 'You’re offline';
+  document.querySelector('.offline-card > p.muted').textContent = 'The internet connection is unavailable.';
+  document.querySelector('.offline-card > p:not(.muted)').innerHTML = 'Queued updates will try to sync when you reconnect. Some tasks need internet.';
+  document.querySelector('.offline-emergency').textContent = 'For an emergency, call 999.';
+}
+</script>
 </body>
 </html>

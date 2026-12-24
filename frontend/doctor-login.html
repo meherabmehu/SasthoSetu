@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1b817d">
+<meta name="theme-color" content="#006b62">
 <title>চিকিৎসক লগইন · সাস্থ্যসেতু</title>
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
 </head>
-<body>
+<body class="doctor-auth-page">
 <main id="main" class="container">
   <div class="auth-shell">
     <div class="page-head text-center">
@@ -65,14 +65,26 @@ import { toast, setBusy } from './assets/js/ui.js';
 bootstrap('doctor-login.html');
 
 const params = new URLSearchParams(window.location.search);
-const next = params.get('next');
+const requestedNext = params.get('next');
+const safeDestinations = new Set([
+  '/doctor.html', '/doctor-schedule.html', '/consultations.html',
+  '/doctor-profile.html', '/hospital-detail.html', '/records.html',
+]);
+let next = null;
+if (requestedNext) {
+  try {
+    const destination = new URL(requestedNext, window.location.href);
+    if (destination.origin === window.location.origin && safeDestinations.has(destination.pathname)) {
+      next = `${destination.pathname}${destination.search}${destination.hash}`;
+    }
+  } catch { /* Unusable destinations fall back to the role home. */ }
+}
 
 // Where a signed-in account belongs. A patient who reaches this page is sent
 // to their own side rather than to a dashboard that would refuse them.
 function destinationFor(user) {
-  if (user?.role === 'DOCTOR' || user?.role === 'ADMIN') {
-    return next || 'doctor.html';
-  }
+  if (user?.role === 'ADMIN') return 'admin.html';
+  if (user?.role === 'DOCTOR') return next || 'doctor.html';
   return 'index.html';
 }
 

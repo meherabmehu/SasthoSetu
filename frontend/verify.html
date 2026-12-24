@@ -2,31 +2,32 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1b817d">
+<meta name="theme-color" content="#006b62">
 <title>প্রেসক্রিপশন যাচাই · সাস্থ্যসেতু</title>
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
 </head>
-<body>
-<main id="main" class="page">
-  <div class="container" style="max-width:720px">
+<body class="care-page">
+<main id="main" class="page care-page-main">
+  <div class="container verify-shell">
     <div class="page-head">
-      <h1 data-i18n="prescription.verify">প্রেসক্রিপশন যাচাই</h1>
+      <h1 data-i18n="rx.verify">প্রেসক্রিপশন যাচাই</h1>
       <p id="subtitle" class="muted"></p>
     </div>
 
-    <form class="card" id="verifyForm">
+    <form class="card no-print" id="verifyForm">
       <div class="field">
         <label class="label" for="code" data-i18n="prescription.code">যাচাই কোড</label>
         <input id="code" class="input mono" required minlength="4" maxlength="20"
-          style="text-transform:uppercase;letter-spacing:.15em;font-size:1.25rem"
+          aria-describedby="codeHint"
           autocomplete="off" placeholder="XXXXXXXXXX">
         <p class="hint" id="codeHint"></p>
       </div>
@@ -34,7 +35,7 @@
         data-i18n="prescription.verify">যাচাই করুন</button>
     </form>
 
-    <div id="result" class="mt-4" aria-live="assertive"></div>
+    <div id="result" class="mt-4" tabindex="-1" aria-live="assertive"></div>
   </div>
 </main>
 
@@ -42,9 +43,14 @@
 import { i18n } from './assets/js/i18n.js';
 import { api, session } from './assets/js/api.js';
 import { bootstrap } from './assets/js/page.js';
-import { escapeHtml, formatDate, setBusy, toast } from './assets/js/ui.js';
+import { escapeHtml, formatDate, setBusy } from './assets/js/ui.js';
+
+import { medicineDetails } from './assets/js/prescription.js';
 
 bootstrap('verify.html');
+const t = (en, bn) => i18n.lang === 'bn' ? bn : en;
+function updateLabels() {
+document.title = i18n.t('rx.verify') + ' · ' + i18n.t('app.name');
 
 document.getElementById('subtitle').textContent = i18n.lang === 'bn'
   ? 'ওষুধ দেওয়ার আগে প্রেসক্রিপশন আসল কিনা নিশ্চিত হয়ে নিন।'
@@ -53,41 +59,32 @@ document.getElementById('codeHint').textContent = i18n.lang === 'bn'
   ? 'প্রেসক্রিপশনে ছাপানো ১০ অক্ষরের কোড'
   : 'The ten-character code printed on the prescription';
 
+}
+updateLabels();
 const resultEl = document.getElementById('result');
+const input = document.getElementById('code');
+let checked = null;
+let writing = false;
+function present() {
+  if (!checked) return;
+  if (checked.is_valid) renderValid(checked);
+  else renderInvalid(checked);
+}
+window.addEventListener('languagechange', () => {
+  updateLabels();
+  if (!writing) present();
+});
+input.oninput = () => { checked = null; resultEl.replaceChildren(); };
 
 const params = new URLSearchParams(window.location.search);
-if (params.get('code')) {
-  document.getElementById('code').value = params.get('code').toUpperCase();
+const initial = params.get('code') || new URLSearchParams(location.hash.slice(1)).get('code');
+if (initial) {
+  input.value = initial.toUpperCase();
+  history.replaceState(null, '', location.pathname);
 }
 
 function renderValid(data) {
   const rx = data.prescription || {};
-  const items = (rx.items || []).map((item) => `
-    <div class="rx-item">
-      <strong>${escapeHtml(item.medicine_name)} ${escapeHtml(item.strength || '')}</strong>
-      <div class="small muted">${escapeHtml(item.generic_name || '')}</div>
-      <div class="row small mt-4">
-        <span>${escapeHtml(i18n.t('prescription.frequency'))}: <b>${escapeHtml(item.frequency)}</b></span>
-        <span>${escapeHtml(i18n.t('prescription.duration'))}: <b>${escapeHtml(item.duration)}</b></span>
-        <span>${escapeHtml(item.route || '')}</span>
-      </div>
-      ${item.instructions ? `<div class="small muted">${escapeHtml(item.instructions)}</div>` : ''}
-    </div>`).join('');
-
-  const interactions = (data.flagged_interactions || []).length
-    ? `<div class="alert alert-warning mt-4">
-         <div>
-           <strong>${i18n.lang === 'bn' ? 'ওষুধের মিথস্ক্রিয়া' : 'Drug interactions'}</strong>
-           <ul style="margin:.5rem 0 0;padding-left:1.2rem">
-             ${data.flagged_interactions.map((f) => `<li>
-               <b>${escapeHtml(f.severity)}</b>: ${escapeHtml(f.effect)}<br>
-               <span class="small">${escapeHtml(i18n.pick(f.advice?.en, f.advice?.bn) || '')}</span>
-             </li>`).join('')}
-           </ul>
-         </div>
-       </div>`
-    : '';
-
   const canDispense = session.isAuthenticated;
 
   resultEl.innerHTML = `
@@ -107,33 +104,43 @@ function renderValid(data) {
         </div>
       </div>
       ${rx.diagnosis ? `<p><b>${escapeHtml(rx.diagnosis)}</b></p>` : ''}
-      ${items}
-      ${rx.advice ? `<p class="small muted mt-4">${escapeHtml(rx.advice)}</p>` : ''}
+      ${medicineDetails(rx, data.flagged_interactions)}
       <div class="row-between small muted mt-4">
         <span>${escapeHtml(i18n.t('prescription.issued'))}: ${formatDate(rx.issued_at)}</span>
         <span>${escapeHtml(i18n.t('prescription.expires'))}: ${formatDate(rx.valid_until)}</span>
       </div>
-      ${interactions}
-      ${canDispense ? `<button class="btn btn-block mt-4 no-print" id="dispenseBtn"
+      ${canDispense ? `<details class="dispense no-print mt-4">
+        <summary>${t('Record dispensing','সরবরাহ নথিভুক্ত করুন')}</summary>
+        <p>${t('Confirm only after dispensing. This code cannot be used again.',
+          'ওষুধ সরবরাহ করার পরেই নিশ্চিত করুন। কোডটি আর ব্যবহার করা যাবে না।')}</p>
+        <button class="btn btn-block" id="dispenseBtn"
         data-code="${escapeHtml(rx.verification_code)}">
-        ${i18n.lang === 'bn' ? 'সরবরাহ নিশ্চিত করুন' : 'Confirm dispensing'}</button>` : ''}
-      <button class="btn btn-secondary btn-block mt-4 no-print" onclick="window.print()">
+        ${i18n.lang === 'bn' ? 'সরবরাহ নিশ্চিত করুন' : 'Confirm dispensing'}</button></details>` : ''}
+      <button class="btn btn-secondary btn-block mt-4 no-print" id="printBtn">
         ${escapeHtml(i18n.t('action.print'))}</button>
     </div>`;
 
+  document.getElementById('printBtn').onclick = () => window.print();
   const dispenseBtn = document.getElementById('dispenseBtn');
   if (dispenseBtn) {
     dispenseBtn.addEventListener('click', async () => {
+      if (writing) return;
+      writing = input.disabled = document.getElementById('verifyBtn').disabled = true;
       setBusy(dispenseBtn, true);
       try {
         await api.post('/prescriptions/dispense', {
           verification_code: dispenseBtn.dataset.code,
         });
-        toast(i18n.t('status.saved'), 'success');
-        verify(dispenseBtn.dataset.code);
+        checked = null;
+        resultEl.innerHTML = `<div class="alert alert-success">${t('Dispensing recorded. This code has been used.',
+          'সরবরাহ নথিভুক্ত হয়েছে। কোডটি ব্যবহার করা হয়েছে।')}</div>`;
       } catch (error) {
-        toast(error.message, 'danger');
-        setBusy(dispenseBtn, false);
+        checked = null;
+        resultEl.innerHTML = `<div class="alert alert-warning">${escapeHtml(error.message)}
+          ${t('Verify again to check the status.', 'অবস্থা জানতে আবার যাচাই করুন।')}</div>`;
+      } finally {
+        writing = input.disabled = document.getElementById('verifyBtn').disabled = false;
+        resultEl.focus();
       }
     });
   }
@@ -152,6 +159,9 @@ function renderInvalid(data) {
 
 async function verify(code) {
   const button = document.getElementById('verifyBtn');
+  if (button.disabled) return;
+  checked = null;
+  input.disabled = true;
   setBusy(button, true);
   resultEl.innerHTML = '';
   try {
@@ -160,12 +170,15 @@ async function verify(code) {
       { verification_code: code },
       { auth: false }
     );
-    if (data.is_valid) renderValid(data);
-    else renderInvalid(data);
+    checked = data;
+    present();
   } catch (error) {
     resultEl.innerHTML = `<div class="alert alert-danger">${escapeHtml(error.message)}</div>`;
   } finally {
+    input.disabled = false;
     setBusy(button, false);
+    button.textContent = i18n.t('prescription.verify');
+    resultEl.focus();
   }
 }
 
@@ -175,7 +188,7 @@ document.getElementById('verifyForm').addEventListener('submit', (event) => {
   if (code.length >= 4) verify(code);
 });
 
-if (params.get('code')) verify(params.get('code').toUpperCase());
+if (initial) verify(input.value);
 </script>
 </body>
 </html>

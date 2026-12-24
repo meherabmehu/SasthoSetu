@@ -3,23 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1b817d">
+<meta name="theme-color" content="#006b62">
 <title>ডাক্তার ড্যাশবোর্ড · সাস্থ্যসেতু</title>
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
 </head>
-<body>
-<main id="main" class="page">
+<body class="clinician-page">
+<main id="main" class="page clinician-main">
   <div class="container">
-    <div class="page-head">
-      <h1 id="title">ডাক্তার ড্যাশবোর্ড</h1>
-      <p class="muted" id="who"></p>
+    <div class="page-head row-between">
+      <div><h1 id="title">ডাক্তার ড্যাশবোর্ড</h1><p class="muted" id="who"></p></div>
+      <div class="row"><a class="btn btn-secondary" href="doctor-schedule.html" id="scheduleLink"></a>
+        <a class="btn btn-secondary" href="consultations.html" id="consultLink"></a></div>
+    </div>
+    <p class="small muted" id="localTime"></p>
+    <div class="queue-tools">
+      <label class="label" for="queueFilter" id="filterLabel"></label>
+      <select class="select" id="queueFilter"></select>
     </div>
 
     <!-- Shown only while the BMDC number awaits an administrator's check.
@@ -34,7 +40,7 @@
 
     <div class="metric-grid" id="metrics"></div>
 
-    <h2 class="mt-4" style="margin-top:2rem" id="queueTitle">আজকের রোগী</h2>
+    <h2 class="mt-4" id="queueTitle">আজকের রোগী</h2>
     <div class="list" id="queue" aria-live="polite"></div>
   </div>
 </main>
@@ -54,6 +60,16 @@ bootstrap('doctor.html');
 if (!requireAuth('DOCTOR', 'ADMIN')) throw new Error('unauthorised');
 
 const BN = i18n.lang === 'bn';
+const t = (en, bn) => i18n.lang === 'bn' ? bn : en;
+document.getElementById('scheduleLink').textContent = t('Manage availability','সময়সূচি');
+document.getElementById('consultLink').textContent = t('Consultations','কনসালটেশন');
+document.getElementById('filterLabel').textContent = t('Show visits','ভিজিট দেখুন');
+const filter = document.getElementById('queueFilter');
+filter.add(new Option(t('Upcoming','আসন্ন'), 'upcoming'));
+filter.add(new Option(t('Today','আজ'), 'today'));
+filter.add(new Option(t('All dates','সব তারিখ'), 'all'));
+filter.addEventListener('change', renderQueue);
+let appointmentRows = [];
 document.getElementById('title').textContent = BN ? 'ডাক্তার ড্যাশবোর্ড' : 'Doctor dashboard';
 document.getElementById('queueTitle').textContent = BN ? 'রোগীর তালিকা' : 'Patient queue';
 document.getElementById('who').textContent = session.user?.user_id
@@ -86,11 +102,21 @@ function metric(value, text) {
   </div>`;
 }
 
+function renderQueue() {
+  const queueEl = document.getElementById('queue');
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+  const selected = filter.value || 'upcoming';
+  const rows = appointmentRows.filter(item => selected === 'today' ? item.appointment_date === today
+    : selected === 'all' ? true
+    : item.appointment_date >= today && !['COMPLETED','CANCELLED','REJECTED'].includes(item.status));
+  queueEl.innerHTML = rows.length ? rows.map(queueCard).join('')
+    : `<div class="empty-record card">${t('No visits in this view.','এই তালিকায় কোনো ভিজিট নেই।')}</div>`;
+}
 function queueCard(item) {
   const actionable = !['COMPLETED', 'CANCELLED', 'REJECTED'].includes(item.status);
   return `<article class="list-item">
     <div class="flex-1">
-      <h3 class="heading-sm">${escapeHtml(formatDate(item.appointment_date))} · ${escapeHtml(item.appointment_time)}</h3>
+      <h3 class="heading-sm">${escapeHtml(formatDate(item.appointment_date))} · ${escapeHtml(item.appointment_time)} · ${t('Dhaka time','ঢাকা সময়')}</h3>
       <div class="list-meta"><span>${escapeHtml(item.reason || '')}</span></div>
     </div>
     <div style="text-align:right">
@@ -116,18 +142,18 @@ async function load() {
 
     const items = await api.get(`/appointments/doctor/${doctorId}`, { cache: true });
     const rows = Array.isArray(items) ? items : items.items || [];
-
+    appointmentRows = rows.slice().sort((a,b) =>
+      (a.appointment_date + a.appointment_time).localeCompare(b.appointment_date + b.appointment_time));
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
     const pending = rows.filter((r) => ['PENDING', 'CONFIRMED'].includes(r.status)).length;
+    const todayCount = rows.filter(r => r.appointment_date === today && !['CANCELLED','REJECTED'].includes(r.status)).length;
     const done = rows.filter((r) => r.status === 'COMPLETED').length;
 
     document.getElementById('metrics').innerHTML =
-      metric(rows.length, BN ? 'মোট অ্যাপয়েন্টমেন্ট' : 'Total appointments') +
-      metric(pending, BN ? 'অপেক্ষমাণ' : 'Awaiting') +
-      metric(done, BN ? 'সম্পন্ন' : 'Completed');
-
-    queueEl.innerHTML = rows.length
-      ? rows.map(queueCard).join('')
-      : emptyState('appointment.none', '📋');
+      metric(todayCount, t('Today','আজ')) +
+      metric(pending, t('Needs attention','মনোযোগ প্রয়োজন')) +
+      metric(done, t('Completed','সম্পন্ন'));
+    renderQueue();
   } catch (error) {
     queueEl.innerHTML = errorState(error.message);
   }
@@ -217,8 +243,18 @@ async function openConsultation(appointmentId) {
     if (e.target.id === 'backdrop') close();
   });
 
+  document.getElementById('complaint').value = consultation.chief_complaint || '';
+  document.getElementById('exam').value = consultation.examination_notes || '';
+  document.getElementById('diagnosis').value = consultation.diagnosis || '';
+  document.getElementById('advice').value = consultation.advice || '';
+  let signed = consultation.is_signed || consultation.status === 'COMPLETED';
+  if (signed) {
+    document.querySelectorAll('#notesForm input,#notesForm textarea,#issueBtn,#addItem,#closeConsultBtn')
+      .forEach(el => el.disabled = true);
+    document.getElementById('saveBtn').textContent = t('Signed notes','স্বাক্ষরিত নোট');
+  }
   const rxItems = document.getElementById('rxItems');
-  let itemIndex = 0;
+  let itemIndex = 0, saving = false, issuing = false;
 
   function addItem() {
     const index = itemIndex++;
@@ -283,7 +319,9 @@ async function openConsultation(appointmentId) {
 
   document.getElementById('notesForm').addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (signed || saving) return;
     const button = document.getElementById('saveBtn');
+    saving = true;
     setBusy(button, true);
     try {
       await api.patch(`/consultations/${consultation.id}`, {
@@ -292,15 +330,21 @@ async function openConsultation(appointmentId) {
         diagnosis: document.getElementById('diagnosis').value,
         advice: document.getElementById('advice').value,
       });
+      consultation.chief_complaint = document.getElementById('complaint').value;
+      consultation.examination_notes = document.getElementById('exam').value;
+      consultation.diagnosis = document.getElementById('diagnosis').value;
+      consultation.advice = document.getElementById('advice').value;
       toast(i18n.t('status.saved'), 'success');
     } catch (error) {
       toast(error.message, 'danger');
     } finally {
+      saving = false;
       setBusy(button, false);
     }
   });
 
   document.getElementById('issueBtn').addEventListener('click', async () => {
+    if (issuing || signed || saving) return;
     const items = Array.from(rxItems.children).map((row) => ({
       medicine_name: row.querySelector('.rx-med').value.trim(),
       frequency: row.querySelector('.rx-freq').value.trim(),
@@ -313,31 +357,51 @@ async function openConsultation(appointmentId) {
     }
 
     const button = document.getElementById('issueBtn');
+    issuing = true;
     setBusy(button, true);
     try {
+      if (document.getElementById('diagnosis').value.trim()) await api.patch(`/consultations/${consultation.id}`, {
+        diagnosis: document.getElementById('diagnosis').value.trim(),
+        advice: document.getElementById('advice').value.trim(),
+        examination_notes: document.getElementById('exam').value.trim(),
+        chief_complaint: document.getElementById('complaint').value.trim(),
+      });
       const rx = await api.post('/prescriptions/issue', {
         consultation_id: consultation.id,
         diagnosis: document.getElementById('diagnosis').value || undefined,
         advice: document.getElementById('advice').value || undefined,
         items,
       });
-      toast(`${escapeHtml(i18n.t('prescription.code'))}: ${rx.verification_code}`, 'success');
-      window.open(`verify.html?code=${encodeURIComponent(rx.verification_code)}`, '_blank');
+      const receipt = document.createElement('div');
+      receipt.className = 'alert alert-success mt-4';
+      receipt.innerHTML = `<strong>${escapeHtml(i18n.t('prescription.code'))}</strong>
+        <div class="rx-code">${escapeHtml(rx.verification_code)}</div>
+        <a class="btn btn-secondary mt-4" href="verify.html#code=${encodeURIComponent(rx.verification_code)}">
+          ${t('View prescription','প্রেসক্রিপশন দেখুন')}</a>`;
+      button.after(receipt);
+      button.disabled = true;
     } catch (error) {
       toast(error.message, 'danger');
     } finally {
+      issuing = false;
       setBusy(button, false);
     }
   });
 
   document.getElementById('closeConsultBtn').addEventListener('click', async () => {
     const button = document.getElementById('closeConsultBtn');
+    if (signed || saving || issuing) return;
+    const diagnosis = document.getElementById('diagnosis').value.trim();
+    if (!diagnosis) { document.getElementById('diagnosis').focus(); return; }
+    if (!window.confirm(t('Complete and sign this consultation? Saved notes cannot be edited afterwards.',
+      'কনসালটেশন সম্পন্ন ও স্বাক্ষর করবেন? সংরক্ষণের পর নোট আর বদলানো যাবে না।'))) return;
     setBusy(button, true);
     try {
       await api.patch(`/consultations/${consultation.id}`, {
         diagnosis: document.getElementById('diagnosis').value,
       });
       await api.post(`/consultations/${consultation.id}/close`);
+      signed = true;
       toast(i18n.t('status.saved'), 'success');
       close();
     } catch (error) {

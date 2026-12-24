@@ -171,7 +171,7 @@ async function readCache(path) {
     if (!raw) return null;
     const entry = await unseal(JSON.parse(raw));
     if (session.token !== token || Date.now() - entry.time > MAX_AGE) return null;
-    return entry.data;
+    return entry;
   } catch { return null; }
 }
 
@@ -263,7 +263,10 @@ async function request(path, { method = 'GET', body, auth = true, queueable = fa
     // Network-level failure: fall back to cache for reads, queue writes.
     if (method === 'GET' && cache) {
       const cached = await readCache(path);
-      if (cached) return Array.isArray(cached) ? cached : { ...cached, __fromCache: true };
+      if (cached) {
+        // Preserve the array shape while exposing freshness to offline views.
+        return Object.assign(cached.data, { __fromCache: true, __cachedAt: cached.time });
+      }
     }
     if (queueable && method !== 'GET') {
       await queue.add({ path, method, body }, requestToken);

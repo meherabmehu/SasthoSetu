@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1b817d">
+<meta name="theme-color" content="#006b62">
 <title>সময়সূচি · সাস্থ্যসেতু</title>
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
 </head>
-<body>
-<main id="main" class="page">
+<body class="clinician-page">
+<main id="main" class="page clinician-main">
   <div class="container">
     <div class="page-head">
       <h1 data-i18n="nav.schedule">সময়সূচি</h1>
@@ -68,7 +68,7 @@ document.getElementById('startLabel').textContent = BN ? 'শুরু' : 'Start
 document.getElementById('endLabel').textContent = BN ? 'শেষ' : 'End';
 
 // Past dates cannot be booked, so they should not be offerable either.
-document.getElementById('date').min = new Date().toISOString().slice(0, 10);
+document.getElementById('date').min = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
 
 let doctorId = null;
 
@@ -81,7 +81,7 @@ async function load() {
     const slots = Array.isArray(rows) ? rows : rows.items || [];
 
     if (!slots.length) {
-      host.innerHTML = emptyState('status.none', '🗓');
+      host.innerHTML = `<div class="card empty-record">${i18n.t('schedule.none')}</div>`;
       return;
     }
 
@@ -90,20 +90,19 @@ async function load() {
       return acc;
     }, {});
 
-    host.innerHTML = Object.entries(grouped)
+    host.innerHTML = `<div class="schedule-grid">` + Object.entries(grouped)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, items]) => `
-        <div class="card mb-4">
+        <section class="card schedule-day">
           <h2 class="heading-sm">${escapeHtml(formatDate(date))}</h2>
-          <div class="symptom-chips">
-            ${items
-              .sort((a, b) => a.start_time.localeCompare(b.start_time))
-              .map((slot) => `<span class="badge ${slot.is_booked ? 'badge-danger' : 'badge-success'}">
-                ${escapeHtml(slot.start_time)}
-                ${slot.is_booked ? (BN ? ' · বুকড' : ' · booked') : ''}
+          <div class="schedule-slots">
+            ${items.sort((a, b) => a.start_time.localeCompare(b.start_time))
+              .map(slot => `<span class="slot-pill ${slot.is_booked ? 'is-booked' : ''}">
+                ${escapeHtml(slot.start_time)} · ${escapeHtml(slot.end_time)}
+                ${slot.is_booked ? (BN ? ' · বুকড' : ' · booked') : (BN ? ' · খালি' : ' · available')}
               </span>`).join('')}
           </div>
-        </div>`).join('');
+        </section>`).join('') + '</div>';
   } catch (error) {
     host.innerHTML = errorState(error.message);
   }
@@ -134,9 +133,9 @@ document.getElementById('slotForm').addEventListener('submit', async (event) => 
       available_date: date,
       start_time: start,
       end_time: end,
-    }, { queueable: true });
+    });
     toast(i18n.t('status.saved'), 'success');
-    load();
+    await load();
   } catch (error) {
     errorEl.textContent = error.message;
     errorEl.classList.remove('hidden');

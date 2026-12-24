@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1b817d">
+<meta name="theme-color" content="#006b62">
 <title>হাসপাতাল ও শয্যা · সাস্থ্যসেতু</title>
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -15,12 +15,15 @@
 <link rel="stylesheet" href="assets/css/layout.css">
 </head>
 <body>
-<main id="main" class="page">
+<main id="main" class="page facility-page">
   <div class="container">
     <div class="page-head">
       <h1 data-i18n="hospital.title">হাসপাতাল ও শয্যা</h1>
       <p id="subtitle" class="muted"></p>
     </div>
+
+    <div class="facility-actions"><a class="btn btn-secondary" href="map.html" id="mapLink">মানচিত্রে দেখুন</a></div>
+    <p class="hint facility-data-note" id="dataNote" role="note"></p>
 
     <div class="alert alert-danger hidden" id="emergencyBanner">
       <div><strong data-i18n="severity.5">জরুরি অবস্থা</strong> —
@@ -38,17 +41,18 @@
           <label class="label" for="wardType" id="wardLabel">শয্যার ধরন</label>
           <select id="wardType" class="select"></select>
         </div>
-        <div class="field mb-0" style="align-self:end">
+        <div class="field mb-0 facility-submit">
           <button class="btn btn-block" type="submit" data-i18n="action.search">খুঁজুন</button>
         </div>
-        <div class="field mb-0" style="align-self:end">
+        <div class="field mb-0 facility-submit">
           <button class="btn btn-secondary btn-block" type="button" id="locateBtn"
             data-i18n="hospital.useLocation">আমার অবস্থান ব্যবহার করুন</button>
         </div>
       </div>
     </form>
 
-    <div class="list mt-4" id="results" aria-live="polite"></div>
+    <p class="small muted" id="resultCount" role="status" aria-live="polite"></p>
+    <div class="list mt-4 facility-results" id="results"></div>
   </div>
 </main>
 
@@ -84,8 +88,12 @@ const isEmergency = params.get('emergency') === '1';
 const hospitalDoctorsLabel = i18n.lang === 'bn' ? 'এই হাসপাতালের ডাক্তার' : 'Doctors at this hospital';
 
 document.getElementById('subtitle').textContent = i18n.lang === 'bn'
-  ? 'রিয়েল-টাইম শয্যা তথ্য — কোথায় এখন জায়গা আছে দেখুন।'
-  : 'Live bed availability - see where there is space right now.';
+  ? 'এলাকা ও শয্যার ধরন অনুযায়ী হাসপাতাল খুঁজুন।'
+  : 'Find hospitals by district and bed type.';
+document.getElementById('mapLink').textContent = i18n.lang === 'bn' ? 'মানচিত্রে দেখুন' : 'View map';
+document.getElementById('dataNote').textContent = i18n.lang === 'bn'
+  ? 'শয্যার সংখ্যা ডেমো বা রিপোর্টকৃত তথ্য হতে পারে; যাওয়ার আগে হাসপাতালে ফোন করে নিশ্চিত করুন।'
+  : 'Bed counts may be demo or reported data. Call the facility to confirm before travelling.';
 document.getElementById('districtLabel').textContent =
   i18n.lang === 'bn' ? 'জেলা' : 'District';
 document.getElementById('wardLabel').textContent =
@@ -150,13 +158,6 @@ function requestLocation(silent) {
 document.getElementById('locateBtn')
   .addEventListener('click', () => requestLocation(false).then(search));
 
-// Which hospital is nearest is the first thing anyone opening this page wants
-// to know, so the position is resolved before the first search rather than
-// after a second request.
-const locating = navigator.geolocation
-  ? requestLocation(true)
-  : Promise.resolve();
-
 function occupancyClass(rate) {
   if (rate >= 0.9) return 'critical';
   if (rate >= 0.75) return 'warn';
@@ -171,7 +172,7 @@ function hospitalCard(hospital) {
     ? `<span class="badge badge-success">${escapeHtml(i18n.t('hospital.emergency'))}</span>`
     : '';
   const phone = hospital.phone
-    ? `<a class="btn btn-sm btn-secondary" href="tel:${escapeHtml(hospital.phone)}">📞</a>`
+    ? `<a class="btn btn-sm btn-secondary" href="tel:${escapeHtml(hospital.phone)}" aria-label="${i18n.lang === 'bn' ? 'হাসপাতালে ফোন করুন' : 'Call hospital'}">${i18n.lang === 'bn' ? 'ফোন' : 'Call'}</a>`
     : '';
 
   return `<article class="list-item">
@@ -189,7 +190,7 @@ function hospitalCard(hospital) {
           ${hospital.available_icu_beds}</span>
       </div>
     </div>
-    <div style="min-width:140px;text-align:right">
+    <div class="facility-card-actions">
       ${phone}
       <a class="btn btn-sm" href="hospital-detail.html?id=${encodeURIComponent(hospital.id)}">
         ${escapeHtml(i18n.t('action.view'))}</a>
@@ -204,7 +205,7 @@ function listCard(hospital) {
     .map((ward) => {
       const rate = ward.occupancy_rate || 0;
       const label = wardLabels[ward.ward_type] || ward.ward_type;
-      return `<div class="field mb-0" style="margin-top:.5rem">
+      return `<div class="facility-ward mb-0">
         <div class="row-between small">
           <span>${escapeHtml(label)}</span>
           <span class="bold">${ward.available_beds} / ${ward.total_beds}</span>
@@ -226,13 +227,17 @@ function listCard(hospital) {
       <span class="badge badge-info">${escapeHtml(i18n.t('hospital.beds'))}: ${hospital.available_beds}</span>
     </div>
     ${wards}
-    <a class="btn btn-sm btn-secondary mt-2" href="recommend.html?${new URLSearchParams({ hospital_id: hospital.id })}">
-      ${hospitalDoctorsLabel}</a>
+    <div class="facility-list-actions">
+      ${hospital.phone ? `<a class="btn btn-secondary btn-sm" href="tel:${escapeHtml(hospital.phone)}">${i18n.lang === 'bn' ? 'ফোন' : 'Call'}</a>` : ''}
+      <a class="btn btn-sm" href="hospital-detail.html?id=${encodeURIComponent(hospital.id)}">${escapeHtml(i18n.t('action.view'))}</a>
+      <a class="btn btn-sm btn-secondary" href="recommend.html?${new URLSearchParams({ hospital_id: hospital.id })}">${hospitalDoctorsLabel}</a>
+    </div>
   </article>`;
 }
 
 async function search() {
   resultsEl.innerHTML = skeletonList(3);
+  document.getElementById('resultCount').textContent = '';
   const district = document.getElementById('district').value.trim();
   const wardType = document.getElementById('wardType').value;
 
@@ -249,6 +254,7 @@ async function search() {
       query.set('limit', '20');
 
       const results = await api.get(`/hospitals/nearby?${query}`, { cache: true });
+      document.getElementById('resultCount').textContent = i18n.lang === 'bn' ? `${results.length}টি হাসপাতাল` : `${results.length} hospitals`;
       resultsEl.innerHTML = results.length
         ? results.map(hospitalCard).join('')
         : emptyState('status.none', '🏥');
@@ -256,21 +262,24 @@ async function search() {
       const query = new URLSearchParams({ limit: '20' });
       if (district) query.set('district', district);
       const data = await api.get(`/hospitals?${query}`, { cache: true });
+      document.getElementById('resultCount').textContent = i18n.lang === 'bn' ? `${data.items?.length || 0}টি হাসপাতাল` : `${data.items?.length || 0} hospitals`;
       resultsEl.innerHTML = data.items?.length
         ? data.items.map(listCard).join('')
         : emptyState('status.none', '🏥');
     }
   } catch (error) {
-    resultsEl.innerHTML = errorState(error.message);
+    resultsEl.innerHTML = `${errorState(error.message)}<button class="btn btn-secondary mt-4" type="button" id="retrySearch">${i18n.lang === 'bn' ? 'আবার চেষ্টা করুন' : 'Try again'}</button>`;
   }
 }
+
+resultsEl.addEventListener('click', (event) => { if (event.target.closest('#retrySearch')) search(); });
 
 document.getElementById('filters').addEventListener('submit', (event) => {
   event.preventDefault();
   search();
 });
 
-locating.then(search);
+search();
 </script>
 </body>
 </html>

@@ -62,16 +62,20 @@
   --info-bg: #eff6ff;
 
   /* Surfaces */
-  --bg: var(--slate-50);
-  --surface: #ffffff;
-  --surface-alt: var(--slate-100);
-  --border: var(--slate-200);
-  --border-strong: var(--slate-300);
-  --text: var(--slate-900);
-  --text-muted: var(--slate-600);
-  --text-subtle: var(--slate-500);
+  --bg: #f5f8f8;
+  --surface: #fff;
+  --surface-alt: #edf4f4;
+  --border: #dce6e7;
+  --border-strong: #71848e;
+  --text: #142f39;
+  --text-muted: #506570;
+  --text-subtle: var(--text-muted);
   --on-accent: #ffffff;
-  --link: var(--teal-700);
+  --action: var(--link);
+  --action-hover: #00544d;
+  --selected: #e1f4ef;
+  --focus: #174db4;
+  --link: #006b62;
 
   /* Type. Hind Siliguri renders Bangla conjuncts correctly; the system
      stack is the fallback so text never disappears on a slow connection. */
@@ -111,22 +115,28 @@
   --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.12);
 
   --header-height: 64px;
-  --content-max: 1200px;
+  --content-max: 1152px;
   --transition: 160ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* Dark theme. Severity colours are re-tuned rather than inverted so the
    emergency red stays unmistakably red against a dark surface. */
 [data-theme="dark"] {
-  --link: var(--teal-300);
-  --bg: #0b1220;
-  --surface: #131c2e;
-  --surface-alt: #1b263b;
-  --border: #26334d;
-  --border-strong: #35456a;
-  --text: #e8eef8;
-  --text-muted: #a9b6cc;
-  --text-subtle: #8595ae;
+  color-scheme: dark;
+  --link: #73e3cd;
+  --action: var(--link);
+  --action-hover: #a4f0e2;
+  --on-accent: #12312d;
+  --selected: #163c39;
+  --focus: #a8cbff;
+  --bg: #10232a;
+  --surface: #183139;
+  --surface-alt: #1c3841;
+  --border: #34505a;
+  --border-strong: #92aab1;
+  --text: #f0f8fa;
+  --text-muted: #b7cdd3;
+  --text-subtle: var(--text-muted);
 
   --sev-1: #5eead4;
   --sev-1-bg: #0d2f2b;
@@ -200,7 +210,7 @@ img { max-width: 100%; display: block; }
 
 /* Visible focus is required for keyboard and switch-control users. */
 :focus-visible {
-  outline: 3px solid var(--teal-400);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
@@ -223,7 +233,7 @@ img { max-width: 100%; display: block; }
   top: -100px;
   z-index: 200;
   padding: var(--space-3) var(--space-4);
-  background: var(--teal-600);
+  background: var(--action);
   color: var(--on-accent);
   border-radius: var(--radius);
   font-weight: 600;
@@ -270,7 +280,6 @@ img { max-width: 100%; display: block; }
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
-  box-shadow: var(--shadow-sm);
 }
 .card-title {
   font-size: var(--text-lg);
@@ -289,7 +298,7 @@ img { max-width: 100%; display: block; }
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: 48px;
   padding: var(--space-3) var(--space-5);
   border: 1px solid transparent;
   border-radius: var(--radius);
@@ -297,11 +306,12 @@ img { max-width: 100%; display: block; }
   font-size: var(--text-base);
   font-weight: 600;
   cursor: pointer;
-  background: var(--teal-600);
+  background: var(--action);
   color: var(--on-accent);
-  transition: background var(--transition), transform var(--transition);
+  text-decoration: none;
+  transition: transform var(--transition);
 }
-.btn:hover:not(:disabled) { background: var(--teal-700); }
+.btn:hover:not(:disabled) { background: var(--action-hover); }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
@@ -352,7 +362,7 @@ img { max-width: 100%; display: block; }
 .select,
 .textarea {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   padding: var(--space-3);
   font-family: inherit;
   font-size: var(--text-base);
@@ -365,9 +375,9 @@ img { max-width: 100%; display: block; }
 .input:focus,
 .select:focus,
 .textarea:focus {
-  border-color: var(--teal-500);
-  box-shadow: 0 0 0 3px var(--teal-100);
-  outline: none;
+  border-color: var(--focus);
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 .textarea { min-height: 120px; resize: vertical; line-height: 1.6; }
 .input[aria-invalid="true"] { border-color: var(--danger); }
@@ -652,3 +662,13 @@ fieldset.follow-up-row.is-missing {
   body { background: #fff; color: #000; }
   .card { border: 1px solid #999; box-shadow: none; }
 }
+
+html:lang(en) { --font-sans: system-ui, sans-serif; }
+html:lang(bn) {
+  --font-sans: "Noto Sans Bengali", "Hind Siliguri", "Bangla Sangam MN", sans-serif;
+  --text-base: 1.125rem;
+  --text-sm: 1rem;
+}
+:lang(bn):is(h1,h2,h3,h4) { line-height: 1.5; letter-spacing: normal; }
+.ui-icon { display: inline-block; width: 22px; height: 22px; flex: none; vertical-align: middle; }
+html { scroll-padding-top: 88px; }

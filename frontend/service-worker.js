@@ -12,7 +12,7 @@
 /* Raising this discards the previous caches on activate. It must be raised
  * whenever the shell list or the caching rules change, otherwise a returning
  * visitor keeps being served the old app from their own disk. */
-const VERSION = 'v34';
+const VERSION = 'v35';
 const SHELL_CACHE = `sasthosetu-shell-${VERSION}`;
 const DATA_CACHE = `sasthosetu-data-${VERSION}`;
 
@@ -56,6 +56,11 @@ const SHELL_ASSETS = [
   'assets/js/page.js',
   'assets/js/local-search.js',
   'assets/js/voice-input.js',
+  'assets/js/icons.js',
+  'assets/js/booking.js',
+  'assets/js/directory.js',
+  'assets/js/prescription.js',
+  'assets/js/screening.js',
 ];
 
 self.addEventListener('install', (event) => {

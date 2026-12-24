@@ -1,34 +1,124 @@
 <!DOCTYPE html>
-<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#1b817d"><title>Account recovery · SasthoSetu</title><link rel="icon" href="assets/icons/favicon-32.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="assets/css/design-system.css"><link rel="stylesheet" href="assets/css/layout.css"><meta name="referrer" content="no-referrer"></head><body><main id="main" class="container"><section class="card"><h1 id="title">অ্যাকাউন্ট পুনরুদ্ধার / Account recovery</h1><form id="actionForm"><div id="emailField"><label class="label" for="email">Email / ইমেইল</label><input class="input" id="email" type="email" autocomplete="email"></div><div class="hidden" id="passwordField"><label class="label" for="password">New password / নতুন পাসওয়ার্ড</label><input class="input" id="password" type="password" minlength="8" maxlength="128" autocomplete="new-password"></div><button class="btn" id="submit" type="submit">Continue / এগিয়ে যান</button></form><p id="result" role="status"></p><a href="login.html">Sign in / লগইন</a></section></main><script type="module">
-import { api, session } from './assets/js/api.js';
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#006b62">
+<meta name="referrer" content="no-referrer">
+<title>অ্যাকাউন্ট নিরাপত্তা · সাস্থ্যসেতু</title>
+<link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/css/design-system.css">
+<link rel="stylesheet" href="assets/css/layout.css">
+</head>
+<body>
+<main id="main" class="container account-action-page">
+  <section class="card account-action-card">
+    <span class="account-eyebrow" id="eyebrow"></span>
+    <h1 id="title">অ্যাকাউন্ট পুনরুদ্ধার</h1>
+    <p class="muted" id="intro"></p>
+    <form id="actionForm" novalidate>
+      <div class="field" id="emailField">
+        <label class="label" for="email" id="emailLabel">ইমেইল</label>
+        <input class="input" id="email" type="email" autocomplete="email" maxlength="254">
+      </div>
+      <div class="field hidden" id="passwordField">
+        <label class="label" for="password" id="passwordLabel">নতুন পাসওয়ার্ড</label>
+        <input class="input" id="password" type="password" minlength="8" maxlength="128" autocomplete="new-password">
+        <p class="tiny subtle" id="passwordHint"></p>
+      </div>
+      <p id="result" class="account-action-result" role="status" aria-live="polite"></p>
+      <button class="btn btn-block" id="submit" type="submit">চালিয়ে যান</button>
+    </form>
+    <a class="btn btn-ghost account-action-back" href="login.html" id="signIn">লগইনে ফিরুন</a>
+  </section>
+</main>
+<script type="module">
+import { api } from './assets/js/api.js';
 import { i18n } from './assets/js/i18n.js';
 import { bootstrap } from './assets/js/page.js';
-import { escapeHtml, requireAuth, toast, formatBdt } from './assets/js/ui.js';
-const BN = i18n.lang === 'bn';
+import { setBusy } from './assets/js/ui.js';
+
 bootstrap('account-action.html');
+const BN = i18n.lang === 'bn';
 const fragment = new URLSearchParams(window.location.hash.slice(1));
 const token = fragment.get('token');
 const purpose = fragment.get('purpose');
-history.replaceState(null, '', window.location.pathname);
+history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+
+const form = document.getElementById('actionForm');
 const emailField = document.getElementById('emailField');
 const passwordField = document.getElementById('passwordField');
+const passwordInput = document.getElementById('password');
 const result = document.getElementById('result');
-if (token) {
+const button = document.getElementById('submit');
+const title = document.getElementById('title');
+
+document.getElementById('eyebrow').textContent = BN ? 'অ্যাকাউন্ট নিরাপত্তা' : 'ACCOUNT SECURITY';
+document.getElementById('emailLabel').textContent = BN ? 'ইমেইল' : 'Email';
+document.getElementById('passwordLabel').textContent = BN ? 'নতুন পাসওয়ার্ড' : 'New password';
+document.getElementById('passwordHint').textContent = BN ? 'কমপক্ষে ৮ অক্ষর।' : 'Use at least 8 characters.';
+document.getElementById('signIn').textContent = BN ? 'লগইনে ফিরুন' : 'Back to sign in';
+
+let action = 'forgot';
+if (token && purpose === 'reset') {
+  action = 'reset';
+  title.textContent = BN ? 'পাসওয়ার্ড নতুন করে সেট করুন' : 'Reset your password';
+  document.getElementById('intro').textContent = BN ? 'এই অ্যাকাউন্টের জন্য একটি নতুন পাসওয়ার্ড বেছে নিন।' : 'Choose a new password for your account.';
   emailField.classList.add('hidden');
-  if (purpose === 'reset') { passwordField.classList.remove('hidden'); document.getElementById('password').required = true; }
-  document.getElementById('title').textContent = purpose === 'verify' ? 'Verify email / ইমেইল যাচাই' : 'Reset password / পাসওয়ার্ড পুনরায় দিন';
-} else { document.getElementById('email').required = true; }
-document.getElementById('actionForm').addEventListener('submit', async event => {
-  event.preventDefault(); const button = document.getElementById('submit'); button.disabled = true;
+  passwordField.classList.remove('hidden');
+  passwordInput.required = true;
+} else if (token && purpose === 'verify') {
+  action = 'verify';
+  title.textContent = BN ? 'ইমেইল যাচাই করুন' : 'Verify your email';
+  document.getElementById('intro').textContent = BN ? 'ইমেইল যাচাই সম্পন্ন করতে নিচের বোতাম চাপুন।' : 'Confirm the email address on your account.';
+  emailField.classList.add('hidden');
+  button.textContent = BN ? 'ইমেইল যাচাই করুন' : 'Verify email';
+} else if (token) {
+  action = 'invalid';
+  title.textContent = BN ? 'লিংকটি ব্যবহার করা যাচ্ছে না' : 'This link cannot be used';
+  document.getElementById('intro').textContent = BN ? 'লিংকটি সঠিক নয় বা মেয়াদ শেষ হয়েছে। নতুন লিংক নিন।' : 'The link is invalid or expired. Request a new one.';
+  form.classList.add('hidden');
+} else {
+  title.textContent = BN ? 'পাসওয়ার্ড পুনরুদ্ধার' : 'Recover your password';
+  document.getElementById('intro').textContent = BN ? 'অ্যাকাউন্টের ইমেইল দিন। প্রয়োজনে আমরা একটি নিরাপদ পুনরুদ্ধার লিংক পাঠাব।' : 'Enter your account email. If an account matches, we will send a secure recovery link.';
+  document.getElementById('email').required = true;
+  button.textContent = BN ? 'পুনরুদ্ধার লিংক পাঠান' : 'Send recovery link';
+}
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  result.textContent = '';
+  if (action === 'invalid') return;
+  if (action === 'reset' && passwordInput.value.length < 8) {
+    result.textContent = BN ? 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।' : 'Password must be at least 8 characters.';
+    result.classList.add('is-error');
+    return;
+  }
+  result.classList.remove('is-error');
+  setBusy(button, true, BN ? 'অপেক্ষা করুন' : 'Please wait');
   try {
     let response;
-    if (!token) response = await api.post('/auth/forgot-password', { email: document.getElementById('email').value }, { auth: false });
-    else if (purpose === 'reset') response = await api.post('/auth/reset-password', { token, new_password: document.getElementById('password').value }, { auth: false });
-    else if (purpose === 'verify') response = await api.post('/auth/verify-email', { token }, { auth: false });
-    else throw new Error('Invalid link / লিংক সঠিক নয়');
+    if (action === 'forgot') {
+      response = await api.post('/auth/forgot-password', { email: document.getElementById('email').value.trim() }, { auth: false });
+    } else if (action === 'reset') {
+      response = await api.post('/auth/reset-password', { token, new_password: passwordInput.value }, { auth: false });
+    } else {
+      response = await api.post('/auth/verify-email', { token }, { auth: false });
+    }
     result.textContent = response.message;
-    event.target.reset();
-    if (token) event.target.classList.add('hidden');
-  } catch(error) { result.textContent = error.message; } finally { button.disabled = false; }
+    form.reset();
+    if (token) {
+      form.classList.add('hidden');
+      document.getElementById('signIn').focus();
+    }
+  } catch (error) {
+    result.textContent = error.message;
+    result.classList.add('is-error');
+  } finally {
+    setBusy(button, false);
+  }
 });
-</script></body></html>
+</script>
+</body>
+</html>

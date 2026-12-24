@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1b817d">
+<meta name="theme-color" content="#006b62">
 <title>প্রশাসন · সাস্থ্যসেতু</title>
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -15,29 +15,31 @@
 <link rel="stylesheet" href="assets/css/layout.css">
 </head>
 <body>
-<main id="main" class="page">
+<main id="main" class="page admin-page">
   <div class="container">
-    <div class="page-head">
-      <h1 id="title">প্রশাসন</h1>
-      <p class="muted" id="subtitle"></p>
-      <a class="btn btn-secondary mt-2" href="docs-admin.html">Documentation publishing</a>
+    <div class="page-head admin-heading">
+      <div><span class="admin-eyebrow" id="eyebrow">SASTHOSETU · ADMIN</span>
+        <h1 id="title">প্রশাসন</h1>
+        <p class="muted" id="subtitle"></p>
+        <a class="btn btn-secondary mt-2" href="docs-admin.html" id="docsAdminLink">Documentation publishing</a></div>
+      <a class="btn btn-secondary admin-public-link" href="index.html" id="publicLink">সেবা পোর্টাল</a>
     </div>
 
     <div class="metric-grid" id="metrics"></div>
 
-    <div class="tabs mt-4" role="tablist" style="margin-top:2rem">
-      <button class="tab" role="tab" aria-selected="true" data-panel="pending" id="t1"></button>
-      <button class="tab" role="tab" aria-selected="false" data-panel="capacity" id="t2"></button>
-      <button class="tab" role="tab" aria-selected="false" data-panel="surveillance" id="t3"></button>
-      <button class="tab" role="tab" aria-selected="false" data-panel="finance" id="t4"></button>
-      <button class="tab" role="tab" aria-selected="false" data-panel="operations" id="t5"></button>
+    <div class="tabs admin-tabs" role="tablist" aria-label="Administration sections">
+      <button class="tab" role="tab" aria-selected="true" aria-controls="pending" data-panel="pending" id="t1"></button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="capacity" data-panel="capacity" id="t2" tabindex="-1"></button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="surveillance" data-panel="surveillance" id="t3" tabindex="-1"></button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="finance" data-panel="finance" id="t4" tabindex="-1"></button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="operations" data-panel="operations" id="t5" tabindex="-1"></button>
     </div>
 
-    <section id="pending" role="tabpanel" aria-live="polite"></section>
-    <section id="capacity" role="tabpanel" class="hidden" aria-live="polite"></section>
-    <section id="surveillance" role="tabpanel" class="hidden" aria-live="polite"></section>
-    <section id="finance" role="tabpanel" class="hidden" aria-live="polite"></section>
-    <section id="operations" role="tabpanel" class="hidden" aria-live="polite"></section>
+    <section id="pending" role="tabpanel" aria-labelledby="t1" tabindex="0" aria-live="polite"></section>
+    <section id="capacity" role="tabpanel" aria-labelledby="t2" tabindex="0" class="hidden" aria-live="polite"></section>
+    <section id="surveillance" role="tabpanel" aria-labelledby="t3" tabindex="0" class="hidden" aria-live="polite"></section>
+    <section id="finance" role="tabpanel" aria-labelledby="t4" tabindex="0" class="hidden" aria-live="polite"></section>
+    <section id="operations" role="tabpanel" aria-labelledby="t5" tabindex="0" class="hidden" aria-live="polite"></section>
   </div>
 </main>
 
@@ -54,7 +56,11 @@ bootstrap('admin.html');
 if (!requireAuth('ADMIN')) throw new Error('unauthorised');
 
 const BN = i18n.lang === 'bn';
+document.querySelector('[role="tablist"]').setAttribute('aria-label', BN ? 'প্রশাসনিক বিভাগ' : 'Administration sections');
 document.getElementById('title').textContent = BN ? 'প্রশাসন' : 'Administration';
+document.getElementById('eyebrow').textContent = BN ? 'সাস্থ্যসেতু · প্রশাসন' : 'SASTHOSETU · ADMIN';
+document.getElementById('docsAdminLink').textContent = BN ? 'ডকুমেন্টেশন প্রকাশনা' : 'Documentation publishing';
+document.getElementById('publicLink').textContent = BN ? 'সেবা পোর্টাল' : 'Open service portal';
 document.getElementById('subtitle').textContent = BN
   ? 'যাচাই, ধারণক্ষমতা, রোগ নজরদারি ও আর্থিক হিসাব।'
   : 'Verification, capacity, disease surveillance and settlement.';
@@ -70,6 +76,7 @@ tabs.forEach((tab) => {
     tabs.forEach((other) => {
       const selected = other === tab;
       other.setAttribute('aria-selected', String(selected));
+      other.tabIndex = selected ? 0 : -1;
       document.getElementById(other.dataset.panel).classList.toggle('hidden', !selected);
     });
   });
@@ -132,13 +139,15 @@ async function loadPending() {
       return;
     }
     host.innerHTML = `<div class="list">${doctors.map((d) => `
-      <article class="list-item">
+      <article class="list-item admin-review-card">
         <div class="flex-1">
-          <h4>${escapeHtml(d.bmdc_number || '')}</h4>
+          <div class="admin-review-title"><div><span class="admin-eyebrow">${BN ? 'নিবন্ধন আবেদন' : 'REGISTRATION REQUEST'}</span>
+            <h3>${escapeHtml(d.bmdc_number || (BN ? 'নাম উল্লেখ নেই' : 'Name unavailable'))}</h3></div>
+            <span class="badge badge-warning">${BN ? 'যাচাই বাকি' : 'Review needed'}</span></div>
           <div class="list-meta">
-            <span>${escapeHtml(d.specialization || '')}</span>
-            <span>${escapeHtml(d.hospital_name || '')}</span>
-            <span>${escapeHtml(d.experience_years || 0)} ${escapeHtml(i18n.t('doctor.years'))}</span>
+            <span><strong>${BN ? 'বিশেষত্ব' : 'Specialty'}:</strong> ${escapeHtml(d.specialization || (BN ? 'তথ্য নেই' : 'Not provided'))}</span>
+            <span><strong>${BN ? 'প্রতিষ্ঠান' : 'Facility'}:</strong> ${escapeHtml(d.hospital_name || (BN ? 'তথ্য নেই' : 'Not provided'))}</span>
+            <span><strong>${BN ? 'অভিজ্ঞতা' : 'Experience'}:</strong> ${escapeHtml(d.experience_years ?? 0)} ${escapeHtml(i18n.t('doctor.years'))}</span>
           </div>
         </div>
         <button class="btn btn-sm verifyBtn" data-id="${escapeHtml(d.id)}">
@@ -152,13 +161,20 @@ async function loadPending() {
 document.getElementById('pending').addEventListener('click', async (event) => {
   const button = event.target.closest('.verifyBtn');
   if (!button) return;
+  if (!window.confirm(BN
+    ? 'আপনি কি এই চিকিৎসকের পরিচয় ও পেশাগত নিবন্ধন যাচাই করেছেন? যাচাই করলে চিকিৎসকটি তালিকাভুক্ত হতে পারবেন।'
+    : 'Have you checked this clinician’s identity and professional registration? Verification makes this clinician eligible to appear in the directory.')) return;
+  button.disabled = true;
+  const original = button.textContent;
+  button.textContent = BN ? 'যাচাই হচ্ছে…' : 'Verifying…';
   try {
     await api.patch(`/doctors/${button.dataset.id}/verify`, {});
     toast(i18n.t('status.saved'), 'success');
-    loadPending();
-    loadMetrics();
+    await Promise.all([loadPending(), loadMetrics()]);
   } catch (error) {
     toast(error.message, 'danger');
+    button.disabled = false;
+    button.textContent = original;
   }
 });
 
@@ -190,7 +206,7 @@ async function loadCapacity() {
       </tr>`;
     }).join('');
 
-    host.innerHTML = `<div class="card"><div class="table-wrap"><table class="table">
+    host.innerHTML = `<div class="admin-section-intro"><h2>${BN ? 'হাসপাতালের শয্যা' : 'Facility bed capacity'}</h2><p>${BN ? 'প্রতিষ্ঠানভিত্তিক ধারণক্ষমতার সারাংশ।' : 'Occupancy summary by facility.'}</p></div><div class="card"><div class="table-wrap"><table class="table">
       <thead><tr>
         <th>${BN ? 'হাসপাতাল' : 'Hospital'}</th>
         <th>${BN ? 'মোট' : 'Total'}</th>
@@ -263,7 +279,7 @@ async function loadFinance() {
   host.innerHTML = skeletonList(1);
   try {
     const report = await api.get('/payments/reconciliation');
-    host.innerHTML = `<div class="metric-grid">
+    host.innerHTML = `<div class="admin-section-intro"><h2>${BN ? 'পেমেন্ট নিষ্পত্তি' : 'Payment settlement'}</h2><p>${BN ? 'লেনদেন ও বণ্টনের সারাংশ।' : 'Summary of collected funds and allocations.'}</p></div><div class="metric-grid">
       ${metric(report.transaction_count, BN ? 'লেনদেন' : 'Transactions')}
       ${metric(formatBdt(report.gross_collected_bdt), BN ? 'মোট আদায়' : 'Gross collected')}
       ${metric(formatBdt(report.platform_fees_bdt), BN ? 'প্ল্যাটফর্ম ফি' : 'Platform fees')}
@@ -292,7 +308,7 @@ async function loadOperations() {
       <strong>${escapeHtml(provider.provider)}</strong> · ${provider.credentials_configured ? 'configured' : 'credentials missing'} · ${escapeHtml(provider.mode)}
     </li>`).join('');
     const messaging = providers.messaging || {};
-    host.innerHTML = `<div class="alert alert-warning" role="note">${escapeHtml(report.demo_notice || '')}</div>
+    host.innerHTML = `<div class="admin-section-intro"><h2>${BN ? 'সিস্টেম স্বাস্থ্য' : 'System health'}</h2><p>${BN ? 'সাম্প্রতিক ব্যবহার, সংযোগ ও রিলিজ-অবস্থা।' : 'Recent usage, integrations and release status.'}</p></div><div class="alert alert-warning" role="note">${escapeHtml(report.demo_notice || '')}</div>
       <div class="metric-grid mt-4">
         ${metric(ai.total ?? 0, BN ? 'AI অনুরোধ (২৪ ঘ.)' : 'AI requests (24h)')}
         ${metric(ai.average_latency_ms ?? 0, BN ? 'গড় বিলম্ব (ms)' : 'Average latency (ms)')}
@@ -325,8 +341,8 @@ loadSurveillance();
 loadFinance();
 loadOperations();
 const demoPanel = document.createElement('section');
-demoPanel.className = 'card';
-demoPanel.innerHTML = `<h2>Demo tools / ডেমো সরঞ্জাম</h2><p><a href="provider.html">Lab workspace / ল্যাব পরিচালনা</a></p><button class="btn btn-secondary" id="loadOutbox">Demo email outbox / ডেমো ইমেইল</button><div id="outbox" aria-live="polite"></div>`;
+demoPanel.className = 'card admin-demo-tools';
+demoPanel.innerHTML = `<div><span class="admin-eyebrow">${BN ? 'অতিরিক্ত সরঞ্জাম' : 'ADMIN UTILITIES'}</span><h2>${BN ? 'ডেমো সরঞ্জাম' : 'Demo tools'}</h2><p class="muted">${BN ? 'পরীক্ষামূলক সেবা ও ডেমো বার্তা পর্যালোচনা করুন।' : 'Open provider tools or inspect generated demo messages.'}</p></div><p><a class="btn btn-secondary" href="provider.html">${BN ? 'ল্যাব পরিচালনা' : 'Lab workspace'}</a></p><button class="btn btn-secondary" id="loadOutbox">${BN ? 'ডেমো ইমেইল দেখুন' : 'View demo email outbox'}</button><div id="outbox" class="admin-outbox" aria-live="polite"></div>`;
 document.querySelector('main .container').appendChild(demoPanel);
 document.getElementById('loadOutbox').addEventListener('click', async () => {
   const host = document.getElementById('outbox');

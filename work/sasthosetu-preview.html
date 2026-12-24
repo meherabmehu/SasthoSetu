@@ -1,0 +1,82 @@
+<div id="ss-care" aria-label="SasthoSetu patient home">
+<style>
+#ss-care{--paper:light-dark(#fff,#183139);--bg:light-dark(#f5f8f8,#10232a);--ink:light-dark(#142f39,#f0f8fa);--sub:light-dark(#506570,#b7cdd3);--teal:light-dark(#006b62,#73e3cd);--on:light-dark(#fff,#12312d);--soft:light-dark(#e1f4ef,#163c39);--line:light-dark(#dce6e7,#34505a);color:var(--ink);background:var(--bg);font:16px/1.55 system-ui,sans-serif;border:1px solid var(--line);border-radius:18px;overflow:hidden;container-type:inline-size}
+#ss-care:lang(bn){font:18px/1.7 "Noto Sans Bengali","Bangla Sangam MN",sans-serif}
+#ss-care *{box-sizing:border-box}
+#ss-care button{font:inherit;color:inherit;border:0;background:transparent;display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border-radius:10px;text-align:left}
+#ss-care button:hover,#ss-care button[aria-current]{background:var(--soft);color:var(--teal)}
+#ss-care button[aria-current]{font-weight:700;box-shadow:inset 3px 0 var(--teal)}
+#ss-care header,#ss-care .brand,#ss-care .person{display:flex;align-items:center;gap:12px}
+#ss-care header{background:var(--paper);padding:14px 24px;justify-content:space-between;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#ss-care .brand{font:bold 21px system-ui;color:var(--teal);letter-spacing:-.7px}
+#ss-care .mark{background:var(--teal);color:var(--on);border-radius:11px;display:grid;place-items:center;width:36px;height:36px}
+#ss-care svg{flex-shrink:0;width:21px;height:21px}
+#ss-care .layout{display:grid;grid-template-columns:200px minmax(0,1fr)}
+#ss-care nav{background:var(--paper);padding:24px 12px;display:flex;flex-direction:column;gap:6px}
+#ss-care main{padding:30px clamp(16px,4cqw,40px) 36px}
+#ss-care h1,#ss-care h2{font-family:inherit;margin:0;color:inherit}
+#ss-care h1{font-size:1.7em;line-height:1.45;font-weight:700}
+#ss-care h2{font-size:1.15em;font-weight:650;margin:22px 0 10px}
+#ss-care small{font-size:.88em;color:var(--sub)}
+#ss-care .visit,#ss-care .list{border-radius:var(--corner,16px);border:1px solid var(--line);background:var(--paper)}
+#ss-care .visit{padding:22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+#ss-care .stamp{background:var(--soft);color:var(--teal);border-radius:12px;padding:10px 16px;text-align:center;font-weight:600}
+#ss-care .stamp b{font-size:1.6em;display:block;line-height:1.2}
+#ss-care .info{flex:1 1 180px}
+#ss-care .cta,#ss-care .cta:hover{background:var(--teal);color:var(--on);font-weight:600;justify-content:center;padding:10px 18px}
+#ss-care .list button{width:100%;padding:16px 20px;min-height:60px;gap:14px}
+#ss-care .list button+button{border-top:1px solid var(--line);border-radius:0}
+#ss-care .list svg{color:var(--teal)}
+#ss-care .list svg:last-child{margin-left:auto;width:18px}
+#ss-care .note{color:var(--sub);margin-top:16px}
+@container(max-width:740px){#ss-care .layout{display:flex;flex-direction:column-reverse}#ss-care nav{display:grid;grid-template-columns:repeat(5,1fr);padding:6px 3px;gap:0}#ss-care nav button{font-size:14px;padding:8px 2px;text-align:center;flex-direction:column;gap:4px;overflow-wrap:anywhere}#ss-care nav button[aria-current]{box-shadow:inset 0 3px var(--teal)}#ss-care header{padding:8px 12px}#ss-care main{padding:20px 16px}#ss-care .visit{padding:16px;gap:12px}#ss-care .cta{width:100%}#ss-care .info{flex-basis:136px}#ss-care .brand{font-size:18px;gap:6px}}
+</style>
+<header><div class="brand"><span class="mark"><i data-lucide="heart-pulse" aria-hidden="true"></i></span>SasthoSetu</div><button id="ss-lang" class="cursor-interaction"><i data-lucide="languages" aria-hidden="true"></i><span>বাংলা</span></button></header>
+<div class="layout">
+<nav aria-label="Patient">
+<button data-go="0"><i data-lucide="house" aria-hidden="true"></i><span></span></button>
+<button data-go="1"><i data-lucide="search" aria-hidden="true"></i><span></span></button>
+<button data-go="2"><i data-lucide="calendar-days" aria-hidden="true"></i><span></span></button>
+<button data-go="3"><i data-lucide="files" aria-hidden="true"></i><span></span></button>
+<button data-go="4"><i data-lucide="user-round" aria-hidden="true"></i><span></span></button>
+</nav>
+<main aria-live="polite"></main>
+</div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('ss-care'),main=root.querySelector('main'),lang=root.querySelector('#ss-lang'),nav=[...root.querySelectorAll('nav button')];
+let page=0,bn=true,detail='';
+const settings={radius:16,visit:true};
+const t=(a,b)=>bn?b:a;
+function render(){
+root.lang=bn?'bn':'en';
+root.style.setProperty('--corner',settings.radius+'px');
+lang.querySelector('span').textContent=bn?'English':'বাংলা';
+const names=t(['Home','Find care','Visits','Records','Account'],['হোম','সেবা খুঁজুন','ভিজিট','রেকর্ড','অ্যাকাউন্ট']);
+nav.forEach((el,i)=>{el.querySelector('span').textContent=names[i];el.classList.add('cursor-interaction');if(page===i)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
+const row=(icon,label,to)=>'<button class="cursor-interaction" data-go="'+to+'"><i data-lucide="'+icon+'" aria-hidden="true"></i>'+label+'<i data-lucide="chevron-right" aria-hidden="true"></i></button>';
+const list=items=>'<div class="list">'+items.join('')+'</div>';
+const title=x=>'<h2>'+x+'</h2>';
+const action=(x,to)=>'<button class="cta cursor-interaction" data-go="'+to+'">'+x+'<i data-lucide="arrow-right" aria-hidden="true"></i></button>';
+const care=[row('activity',t('Check symptoms','উপসর্গ পরীক্ষা করুন'),5),row('stethoscope',t('Find a doctor','ডাক্তার খুঁজুন'),6),row('hospital',t('Find a hospital','হাসপাতাল খুঁজুন'),7)];
+let html='<small>'+t('Patient · Demo','রোগী · ডেমো')+'</small><h1>'+(page===0?t('Welcome, Amina','স্বাগতম, আমিনা'):names[page])+'</h1>';
+if(page===0||page===2){
+html+=title(t('Next appointment','পরবর্তী অ্যাপয়েন্টমেন্ট'))+'<div class="visit">'+(settings.visit?
+'<div class="stamp"><b>'+t('26','২৬')+'</b>'+t('Dec','ডিসে')+'</div><div class="info"><b>'+t('Dr Farah Ahmed','ডা. ফারাহ আহমেদ')+'</b><br><small>'+t('10:30 am · Video visit','সকাল ১০:৩০ · ভিডিও ভিজিট')+'</small></div>'+(page===0?action(t('View visit','বিস্তারিত দেখুন'),2):'<div>'+t('Confirmed · Dhaka time','নিশ্চিত · ঢাকা সময়')+'</div>'):
+'<div class="info">'+t('No upcoming visits','কোনো ভিজিট নির্ধারিত নেই')+'</div>'+action(page===0?t('Check symptoms','উপসর্গ পরীক্ষা করুন'):names[1],page===0?5:1))+'</div>';
+}
+if(page===0)html+=title(t('What do you need?','কী সেবা চান?'))+list([...care.slice(settings.visit?0:1,2),row('file-text',t('View health records','স্বাস্থ্য রেকর্ড দেখুন'),3)]);
+if(page===1)html+=title(t('Services','সেবাসমূহ'))+list([...care,row('pill',t('Pharmacies','ফার্মেসি'),8),row('microscope',t('Labs and screening','ল্যাব ও স্ক্রিনিং'),9)]);
+if(page===2)html+=title(t('Past visits','আগের ভিজিট'))+'<div class="visit">'+t('No previous visits','আগের কোনো ভিজিট নেই')+'</div>';
+if(page===3)html+=title(t('Your documents','আপনার নথি'))+list([row('clipboard-list',t('Prescriptions','প্রেসক্রিপশন'),10),row('flask-conical',t('Lab results','ল্যাব রিপোর্ট'),11)]);
+if(page===4)html+=title(t('Patient profile','রোগীর প্রোফাইল'))+'<div class="visit">'+t('Amina Rahman','আমিনা রহমান')+'</div>';
+if(detail)html+='<div class="note" role="status">'+detail+' · '+t('Preview only','শুধু প্রিভিউ')+'</div>';
+main.innerHTML=html;
+if(globalThis.lucide)globalThis.lucide.createIcons({attrs:{width:16,height:16}});
+}
+root.addEventListener('click',e=>{const el=e.target.closest('button');if(!el)return;detail='';if(el===lang)bn=!bn;else if(+el.dataset.go<5)page=+el.dataset.go;else detail=el.textContent;render()});
+render();
+if(globalThis.Tweak){const tweak=new Tweak({container:root,onChange:render});tweak.addToggle(settings,'visit',{label:'Upcoming appointment'});tweak.addSlider(settings,'radius',{label:'Corner radius',min:0,max:24,unit:'px'})}
+})();
+</script>

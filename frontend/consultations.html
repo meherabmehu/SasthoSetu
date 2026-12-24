@@ -3,253 +3,210 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1b817d">
+<meta name="theme-color" content="#006b62">
 <title>কনসালটেশন · সাস্থ্যসেতু</title>
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
-<style>
-  .consult-row { color: var(--text); font: inherit; }
-  .chat-thread {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    max-height: 55vh;
-    overflow-y: auto;
-    padding: var(--space-2);
-  }
-  .chat-msg {
-    max-width: 82%;
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius);
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-  .chat-msg.theirs {
-    align-self: flex-start;
-    background: var(--surface-alt);
-  }
-  .chat-msg.mine {
-    align-self: flex-end;
-    background: var(--teal-600);
-    color: var(--on-accent);
-  }
-  .chat-meta {
-    font-size: var(--text-xs);
-    opacity: 0.75;
-    margin-top: var(--space-1);
-  }
-</style>
 </head>
-<body>
-<main id="main" class="container">
-  <div class="page-head">
-    <h1 data-i18n="consult.title">কনসালটেশন</h1>
-    <p class="muted" data-i18n="consult.subtitle">
-      আপনার চিকিৎসা সংক্রান্ত কথোপকথন ও নোট।</p>
-  </div>
-
-  <div id="list" aria-live="polite"></div>
-
-  <div id="thread" class="hidden">
-    <button class="btn btn-ghost btn-sm mb-4" id="backBtn" type="button">
-      ← <span data-i18n="consult.back">তালিকায় ফিরুন</span></button>
-
-    <div class="card">
-      <div class="row-between mb-4">
-        <strong id="threadTitle"></strong>
-        <span id="threadStatus" class="chip"></span>
+<body class="care-page">
+<main id="main" class="page care-page-main">
+  <div class="container">
+    <div class="page-head row-between">
+      <div>
+        <h1 data-i18n="consult.title"></h1>
+        <p data-i18n="consult.subtitle"></p>
       </div>
-
-      <div id="summary" class="hidden"></div>
-
-      <div class="chat-thread" id="messages"></div>
-
-      <form id="sendForm" class="mt-4">
-        <div class="row gap-2">
-          <input id="msgInput" class="input" type="text" maxlength="4000"
-            style="flex:1" data-i18n-placeholder="consult.placeholder"
-            placeholder="আপনার বার্তা লিখুন...">
-          <button class="btn" id="sendBtn" type="submit"
-            data-i18n="consult.send">পাঠান</button>
+      <a class="btn btn-secondary" id="visits" href="appointments.html" data-i18n="consult.visits"></a>
+    </div>
+    <div id="inbox">
+      <div id="list" class="list" aria-live="polite"></div>
+      <section id="thread" class="card" hidden aria-labelledby="threadTitle">
+        <button class="btn btn-ghost" id="backBtn" type="button">← <span data-i18n="consult.back"></span></button>
+        <div class="row-between">
+          <h2 id="threadTitle" tabindex="-1"></h2>
+          <span id="threadStatus" class="badge"></span>
         </div>
-      </form>
-      <p class="error-text hidden" id="sendError" role="alert"></p>
+        <div id="summary"></div>
+        <h3 class="heading-sm mt-4" data-i18n="consult.messages"></h3>
+        <div class="chat-log" id="messages" role="log" data-i18n-label="consult.messages" tabindex="0"></div>
+        <p id="syncNotice" role="status" class="error-text"></p>
+        <form id="sendForm" class="row mt-4" hidden>
+          <input id="msgInput" class="input flex-1" type="text" maxlength="4000" required
+            autocomplete="off" data-i18n-label="consult.placeholder" data-i18n-placeholder="consult.placeholder">
+          <button class="btn" id="sendBtn" type="submit" data-i18n="consult.send"></button>
+        </form>
+        <p class="error-text" id="sendError" role="alert"></p>
+        <p class="small muted mt-4" id="closed" hidden data-i18n="consult.closedNote"></p>
+      </section>
     </div>
   </div>
 </main>
-
 <script type="module">
 import { i18n } from './assets/js/i18n.js';
 import { api, session } from './assets/js/api.js';
 import { bootstrap } from './assets/js/page.js';
-import { escapeHtml, emptyState, setBusy, requireAuth } from './assets/js/ui.js';
+import { escapeHtml as esc, errorState, skeletonList, requireAuth } from './assets/js/ui.js';
+import { icon } from './assets/js/icons.js';
 
 bootstrap('consultations.html');
 if (!requireAuth()) throw new Error('unauthenticated');
+const get = id => document.getElementById(id);
+const list = get('list'), thread = get('thread'), messages = get('messages');
+const input = get('msgInput'), send = get('sendForm'), status = get('threadStatus');
+const patient = session.hasRole('PATIENT');
+get('visits').hidden = !patient;
+let items = [], current = null, timer, request = 0;
+const drafts = new Map();
+const label = state => i18n.t(state === 'COMPLETED' ? 'consult.closed' : 'consult.open');
+const name = item => item.with || i18n.t('consult.unknown');
 
-const listEl = document.getElementById('list');
-const threadEl = document.getElementById('thread');
-const messagesEl = document.getElementById('messages');
-const summaryEl = document.getElementById('summary');
-const titleEl = document.getElementById('threadTitle');
-const statusEl = document.getElementById('threadStatus');
-const sendForm = document.getElementById('sendForm');
-const msgInput = document.getElementById('msgInput');
-const sendError = document.getElementById('sendError');
-
-let openId = null;
-let pollTimer = null;
-
-function statusChip(status) {
-  const open = status !== 'COMPLETED';
-  statusEl.textContent = open ? i18n.t('consult.open') : i18n.t('consult.closed');
-  statusEl.setAttribute('aria-pressed', open ? 'true' : 'false');
+function renderList() {
+  document.title = i18n.t('consult.title') + ' · ' + i18n.t('app.name');
+  list.innerHTML = items.length ? items.map((item, index) => `
+    <button type="button" class="card consult-row" data-index="${index}" aria-pressed="${item === current}">
+      ${icon(patient ? 'doctor' : 'account')}
+      <span><strong>${esc(name(item))}</strong>
+        <span class="small muted">${esc(item.appointment_date)} · ${esc(item.appointment_time)}</span>
+      </span>
+      <span class="badge">${label(item.status)}</span>
+    </button>`).join('') : `<div class="card">${i18n.t('consult.empty')}</div>`;
 }
 
 async function loadList() {
-  listEl.innerHTML = '';
+  list.innerHTML = skeletonList(2);
   try {
-    const items = await api.get('/consultations/mine');
-    if (!items.length) {
-      listEl.innerHTML = emptyState('consult.empty', '💬');
-      return;
-    }
-    listEl.innerHTML = items.map((c) => `
-      <button class="card consult-row" type="button" data-id="${escapeHtml(c.id)}"
-        style="width:100%;text-align:start;cursor:pointer">
-        <div class="row-between">
-          <strong>${escapeHtml(c.with || i18n.t('consult.unknown'))}</strong>
-          <span class="tiny subtle">${escapeHtml(c.appointment_date || '')}</span>
-        </div>
-        <span class="small muted">
-          ${escapeHtml(c.status === 'COMPLETED' ? i18n.t('consult.closed') : i18n.t('consult.open'))}
-        </span>
-      </button>`).join('');
-  } catch (error) {
-    listEl.innerHTML =
-      `<div class="alert alert-danger">${escapeHtml(error.message)}</div>`;
+    items = await api.get('/consultations/mine');
+    renderList();
+  } catch (err) {
+    list.innerHTML = errorState(err.message) + `<button class="btn btn-secondary">${i18n.t('action.retry')}</button>`;
   }
 }
-
-listEl.addEventListener('click', (event) => {
+list.onclick = event => {
   const row = event.target.closest('.consult-row');
-  if (row) openThread(row.dataset.id);
-});
+  if (row) openThread(items[row.dataset.index]);
+  else if (event.target.closest('button')) loadList();
+};
 
-document.getElementById('backBtn').addEventListener('click', () => {
-  clearInterval(pollTimer);
-  pollTimer = null;
-  openId = null;
-  threadEl.classList.add('hidden');
-  listEl.classList.remove('hidden');
-  loadList();
-});
-
-function bubble(m) {
-  const mine = m.sender_role === (session.user?.role === 'DOCTOR' ? 'DOCTOR' : 'PATIENT');
-  return `
-    <div class="chat-msg ${mine ? 'mine' : 'theirs'}">
-      ${escapeHtml(m.body)}
-      <div class="chat-meta">${escapeHtml(when(m.sent_at))}</div>
-    </div>`;
+function leave() {
+  clearTimeout(timer);
+  request++;
+  if (current && !current.sending && !send.hidden) drafts.set(current.id, input.value);
+  current = null;
+  thread.hidden = send.hidden = get('closed').hidden = true;
+  input.value = '';
+  for (const id of ['threadTitle','threadStatus','summary','messages','sendError','syncNotice']) get(id).replaceChildren();
 }
 
-function when(iso) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? ''
-    : d.toLocaleString(i18n.lang === 'bn' ? 'bn-BD' : 'en-GB', {
-        hour: '2-digit', minute: '2-digit',
-        day: 'numeric', month: 'short',
-      });
+get('backBtn').onclick = () => {
+  const index = items.indexOf(current);
+  leave();
+  renderList();
+  list.querySelector(`[data-index="${index}"]`)?.focus();
+};
+
+function openThread(item) {
+  leave();
+  current = item;
+  renderList();
+  thread.hidden = false;
+  get('threadTitle').textContent = name(item);
+  get('threadTitle').focus();
+  messages.textContent = i18n.t('status.loading');
+  input.value = drafts.get(item.id) || '';
+  refresh();
 }
 
-async function refreshThread() {
-  if (!openId) return;
+function renderSummary(detail) {
+  const fields = [
+    ['consult.diagnosis', detail.diagnosis], ['consult.advice', detail.advice],
+    ['consult.notes', detail.examination_notes], ['consult.followUp', detail.follow_up_date],
+  ].filter(([, value]) => value);
+  get('summary').innerHTML = `<div class="notes">
+    <h3 class="heading-sm">${i18n.t('consult.summary')}</h3>
+    ${fields.map(([key, value]) => `<div class="muted small">${i18n.t(key)}</div><p>${esc(value)}</p>`).join('')}
+    ${patient ? `<a class="btn btn-secondary" href="records.html">${i18n.t('records.viewRx')}</a>` : ''}
+  </div>`;
+}
+
+function bubble(msg) {
+  const mine = msg.sender_role === session.user.role;
+  const stamp = msg.sent_at ? new Date(msg.sent_at).toLocaleString(i18n.lang === 'bn' ? 'bn-BD' : 'en-GB',
+    { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
+  return `<div class="bubble ${mine ? 'bubble-own' : ''}"><div>${esc(msg.body)}</div>
+    <span class="bubble-time">${esc(mine ? i18n.t('consult.you') : name(current))} · ${esc(stamp)}</span></div>`;
+}
+
+async function refresh() {
+  clearTimeout(timer);
+  const serial = ++request;
+  const path = '/consultations/' + encodeURIComponent(current.id);
+  let completed = false;
   try {
-    const [detail, msgs] = await Promise.all([
-      api.get(`/consultations/${openId}`),
-      api.get(`/consultations/${openId}/messages`),
-    ]);
-    statusChip(detail.status);
-    messagesEl.innerHTML = msgs.length
-      ? msgs.map(bubble).join('')
-      : `<p class="muted small text-center">${escapeHtml(i18n.t('consult.noMessages'))}</p>`;
-    messagesEl.scrollTop = messagesEl.scrollHeight;
-
-    // Once the encounter is finished, the clinical summary the doctor wrote
-    // is the part the patient is here for.
-    if (detail.status === 'COMPLETED') {
-      const rows = [];
-      if (detail.diagnosis) rows.push(['consult.diagnosis', detail.diagnosis]);
-      if (detail.advice) rows.push(['consult.advice', detail.advice]);
-      if (detail.examination_notes) rows.push(['consult.notes', detail.examination_notes]);
-      summaryEl.innerHTML = rows.length
-        ? `<div class="alert alert-info">
-             ${rows.map(([k, v]) =>
-               `<p class="mb-2"><strong>${escapeHtml(i18n.t(k))}:</strong> ${escapeHtml(v)}</p>`).join('')}
-           </div>`
-        : '';
-      summaryEl.classList.remove('hidden');
-      msgInput.disabled = true;
-      sendForm.querySelector('#sendBtn').disabled = true;
-      msgInput.placeholder = i18n.t('consult.closedNote');
+    const [detail, rows] = await Promise.all([api.get(path), api.get(path + '/messages')]);
+    if (serial !== request) return;
+    completed = detail.status === 'COMPLETED';
+    if (detail.status !== current.status) {
+      current.status = detail.status;
+      renderList();
     }
-  } catch {
-    // A missed poll is not an error worth showing; the next one is seconds away.
-  }
-}
-
-async function openThread(id) {
-  openId = id;
-  listEl.classList.add('hidden');
-  threadEl.classList.remove('hidden');
-  summaryEl.classList.add('hidden');
-  msgInput.disabled = false;
-  sendForm.querySelector('#sendBtn').disabled = false;
-  msgInput.placeholder = i18n.t('consult.placeholder');
-  titleEl.textContent = i18n.t('consult.threadTitle');
-
-  try {
-    const items = await api.get('/consultations/mine');
-    const mine = items.find((c) => c.id === id);
-    if (mine) titleEl.textContent = mine.with || i18n.t('consult.threadTitle');
-  } catch { /* the title is a convenience */ }
-
-  await refreshThread();
-  // New messages arrive while the page sits open; polling keeps both sides
-  // usable without the websocket a free-tier deployment cannot hold.
-  clearInterval(pollTimer);
-  pollTimer = setInterval(refreshThread, 10000);
-}
-
-sendForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  sendError.classList.add('hidden');
-  const body = msgInput.value.trim();
-  if (!body || !openId) return;
-
-  const button = document.getElementById('sendBtn');
-  setBusy(button, true, i18n.t('status.loading'));
-  try {
-    await api.post(`/consultations/${openId}/messages`, { body });
-    msgInput.value = '';
-    await refreshThread();
+    status.textContent = label(detail.status);
+    get('syncNotice').textContent = '';
+    send.hidden = completed;
+    input.disabled = get('sendBtn').disabled = !!current.sending;
+    get('closed').hidden = !completed;
+    if (completed) renderSummary(detail);
+    const atEnd = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 48;
+    const html = rows.length ? rows.map(bubble).join('') :
+      `<span class="muted small">${completed ? i18n.t('status.none') : i18n.t('consult.noMessages')}</span>`;
+    if (messages.innerHTML !== html) {
+      messages.innerHTML = html;
+      if (atEnd) messages.scrollTop = messages.scrollHeight;
+    }
   } catch (error) {
-    sendError.textContent = error.message;
-    sendError.classList.remove('hidden');
+    if (serial !== request) return;
+    if (send.hidden) messages.replaceChildren();
+    get('syncNotice').textContent = error.message;
   } finally {
-    setBusy(button, false);
+    if (serial === request && !completed) timer = setTimeout(refresh, 10000);
   }
-});
+}
 
+send.onsubmit = async event => {
+  event.preventDefault();
+  const item = current, body = input.value.trim();
+  if (!body || !item || item.sending || send.hidden) return;
+  get('sendError').textContent = '';
+  item.sending = input.disabled = get('sendBtn').disabled = true;
+  try {
+    await api.post('/consultations/' + encodeURIComponent(item.id) + '/messages', { body });
+    drafts.delete(item.id);
+    if (current === item) input.value = '';
+  } catch (err) {
+    drafts.set(item.id, body);
+    if (current === item) {
+      input.value = body;
+      get('sendError').textContent = err.message;
+    }
+  } finally {
+    item.sending = false;
+    if (current === item) {
+      input.disabled = get('sendBtn').disabled = false;
+      input.focus();
+      await refresh();
+      messages.scrollTop = messages.scrollHeight;
+    }
+  }
+};
+window.addEventListener('languagechange', () => {
+  renderList();
+  if (current) refresh();
+});
 loadList();
 </script>
 </body>

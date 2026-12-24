@@ -3,37 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1b817d">
+<meta name="theme-color" content="#006b62">
 <title>আমার রেকর্ড · সাস্থ্যসেতু</title>
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
 </head>
-<body>
-<main id="main" class="page">
+<body class="care-page">
+<main id="main" class="page care-page-main">
   <div class="container">
-    <div class="page-head">
-      <p><a class="btn btn-secondary" href="labs.html">পরীক্ষা বুক করুন / Book a lab test</a></p><h1 data-i18n="nav.records">আমার রেকর্ড</h1>
+    <div class="page-head row-between">
+      <h1 data-i18n="nav.records"></h1>
+      <a class="btn btn-secondary" href="verify.html" data-i18n="rx.verify"></a>
     </div>
-
-    <div class="tabs" role="tablist">
-      <button class="tab" role="tab" aria-selected="true" data-panel="rx"
-        data-i18n="prescription.title">প্রেসক্রিপশন</button>
-      <button class="tab" role="tab" aria-selected="false" data-panel="labs"
-        id="labsTab">ল্যাব রিপোর্ট</button>
-      <button class="tab" role="tab" aria-selected="false" data-panel="triage"
-        data-i18n="triage.history">আগের পরীক্ষা</button>
+    <div class="tabs" role="tablist" data-i18n-label="nav.records">
+      <button class="tab" role="tab" id="rxTab" aria-controls="rx" aria-selected="true" data-panel="rx" data-i18n="prescription.title"></button>
+      <button class="tab" role="tab" id="labsTab" aria-controls="labs" aria-selected="false" data-panel="labs" data-i18n="labs.reports"></button>
+      <button class="tab" role="tab" id="triageTab" aria-controls="triage" aria-selected="false" data-panel="triage" data-i18n="triage.history"></button>
     </div>
-
-    <section id="rx" role="tabpanel" aria-live="polite"></section>
-    <section id="labs" role="tabpanel" class="hidden" aria-live="polite"></section>
-    <div id="labPaymentSimulator" aria-live="polite"></div>
-    <section id="triage" role="tabpanel" class="hidden" aria-live="polite"></section>
+    <section id="rx" role="tabpanel" aria-labelledby="rxTab" aria-live="polite" tabindex="0"></section>
+    <section id="labs" role="tabpanel" aria-labelledby="labsTab" hidden tabindex="0">
+      <div class="row-between mb-4">
+        <a class="btn" href="labs.html" data-i18n="labs.book"></a>
+        <span class="small muted" id="paymentNote"></span>
+      </div>
+      <div id="labPaymentSimulator" aria-live="polite" tabindex="-1"></div>
+      <div id="labList" aria-live="polite"></div>
+    </section>
+    <section id="triage" role="tabpanel" aria-labelledby="triageTab" aria-live="polite" hidden tabindex="0"></section>
   </div>
 </main>
 
@@ -41,29 +43,18 @@
 import { i18n } from './assets/js/i18n.js';
 import { api, session } from './assets/js/api.js';
 import { bootstrap } from './assets/js/page.js';
-import {
-  toast, escapeHtml, formatDate, formatDateTime, formatBdt, skeletonList,
-  emptyState, errorState, severityChip, requireAuth,
-} from './assets/js/ui.js';
+import { toast, escapeHtml as esc, formatDate, formatDateTime, formatBdt, skeletonList,
+  errorState, severityChip, requireAuth } from './assets/js/ui.js';
+import { medicineDetails } from './assets/js/prescription.js';
+import { icon } from './assets/js/icons.js';
 
 bootstrap('records.html');
 if (!requireAuth()) throw new Error('unauthenticated');
-
-document.getElementById('labsTab').textContent =
-  i18n.lang === 'bn' ? 'ল্যাব রিপোর্ট' : 'Lab reports';
-
-const tabs = document.querySelectorAll('.tab');
-tabs.forEach((tab) => {
-  tab.addEventListener('click', () => {
-    tabs.forEach((other) => {
-      const selected = other === tab;
-      other.setAttribute('aria-selected', String(selected));
-      document.getElementById(other.dataset.panel).classList.toggle('hidden', !selected);
-    });
-  });
-});
-
-const userId = session.user.user_id;
+const t = (en, bn) => i18n.lang === 'bn' ? bn : en;
+const get = id => document.getElementById(id);
+const userId = encodeURIComponent(session.user.user_id);
+document.title = i18n.t('nav.records') + ' · ' + i18n.t('app.name');
+get('paymentNote').textContent = t('Demo payments only. No money is charged.', 'ডেমো পেমেন্ট। আসল টাকা কাটা হবে না।');
 
 const STATUS_LABEL = {
   bn: { ACTIVE: 'সক্রিয়', DISPENSED: 'সরবরাহ হয়েছে', CANCELLED: 'বাতিল',
@@ -78,124 +69,140 @@ function label(status) {
   return (STATUS_LABEL[i18n.lang] || STATUS_LABEL.bn)[status] || status;
 }
 
-async function loadPrescriptions() {
-  const host = document.getElementById('rx');
-  host.innerHTML = skeletonList(2);
-  try {
-    const rows = await api.get(`/prescriptions/records/${userId}`, { cache: true });
-    if (!rows.length) {
-      host.innerHTML = emptyState('prescription.none', '💊');
-      return;
-    }
-    host.innerHTML = `<div class="list">${rows.map((rx) => `
-      <article class="list-item">
-        <div class="flex-1">
-          <h2 class="heading-sm mono">${escapeHtml(rx.verification_code)}</h2>
-          <div class="list-meta">
-            <span>${escapeHtml(rx.diagnosis || '')}</span>
-            <span>${escapeHtml(rx.doctor?.name || '')}</span>
-            <span>${escapeHtml(formatDate(rx.issued_at))}</span>
-          </div>
-          <div class="small muted mt-4">
-            ${rx.items.map((i) => escapeHtml(i.medicine_name)).join(' · ')}
-          </div>
-        </div>
-        <div style="text-align:right">
-          <span class="badge ${rx.status === 'ACTIVE' ? 'badge-success' : ''}">
-            ${escapeHtml(label(rx.status))}</span>
-          <a class="btn btn-sm mt-4"
-            href="verify.html?code=${encodeURIComponent(rx.verification_code)}">
-            ${escapeHtml(i18n.t('action.view'))}</a>
-        </div>
-      </article>`).join('')}</div>`;
-  } catch (error) {
-    host.innerHTML = errorState(error.message);
-  }
+function prescription(rx) {
+  const expired = rx.status === 'ACTIVE' && rx.valid_until && Date.parse(rx.valid_until) < Date.now();
+  const state = expired ? t('Expired','মেয়াদ শেষ') : label(rx.status);
+  return `<article class="card record">
+    <div class="row-between">
+      <h2>${esc(rx.doctor?.name || i18n.t('prescription.title'))}</h2>
+      <span class="badge">${esc(state)}</span>
+    </div>
+    <p class="small muted">${i18n.t('prescription.issued')} · ${esc(formatDate(rx.issued_at))}
+      ${rx.valid_until ? ' · ' + i18n.t('prescription.expires') + ' ' + esc(formatDate(rx.valid_until)) : ''}</p>
+    <p>${esc(rx.diagnosis)}</p>
+    <details>
+      <summary>${rx.items.map(item => esc(item.medicine_name)).join(' · ') || i18n.t('prescription.medicine')}</summary>
+      ${medicineDetails(rx, rx.interaction_report?.flagged_interactions)}
+    </details>
+    <div class="record-actions row-between">
+      <span class="mono">${esc(rx.verification_code)}</span>
+      <a class="btn btn-secondary" href="verify.html#code=${encodeURIComponent(rx.verification_code)}">
+        ${icon('verify')} ${i18n.t('prescription.verify')}</a>
+    </div>
+  </article>`;
 }
 
-async function loadLabs() {
-  const host = document.getElementById('labs');
-  host.innerHTML = skeletonList(2);
-  try {
-    const rows = await api.get(`/lab-orders/patient/${userId}`, { cache: true });
-    if (!rows.length) {
-      host.innerHTML = emptyState('status.none', '🧪');
-      return;
-    }
-    host.innerHTML = `<div class="list">${rows.map((order) => `
-      <article class="list-item">
-        <div class="flex-1">
-          <h2 class="heading-sm">${escapeHtml(order.test_name || '')}</h2>
-          <div class="list-meta">
-            <span class="mono">${escapeHtml(order.order_code)}</span>
-            <span>${escapeHtml(formatDate(order.created_at))}</span>
-            <span>${formatBdt(order.price_bdt)}</span>
-          </div>
-          ${order.result_summary
-            ? `<div class="alert ${order.is_abnormal ? 'alert-warning' : 'alert-success'} mt-4">
-                 <div>${escapeHtml(order.result_summary)}</div></div>`
-            : ''}
-        </div>
-        <button class="btn btn-secondary" data-consent="${escapeHtml(order.id)}" data-share="${order.share_with_doctor}">${order.share_with_doctor ? 'অনুমতি তুলুন / Stop sharing' : 'অনুমতি দিন / Share'}</button><button class="btn btn-secondary" data-pay-lab="${escapeHtml(order.id)}">Demo payment</button><span class="badge ${order.status === 'REPORTED' ? 'badge-success' : 'badge-info'}">
-          ${escapeHtml(label(order.status))}</span>
-      </article>`).join('')}</div>`;
-  } catch (error) {
-    host.innerHTML = errorState(error.message);
-  }
+function lab(order, cached) {
+  const sharing = order.share_with_doctor;
+  return `<article class="card record">
+    <div class="row-between">
+      <h2>${esc(order.test_name)}</h2>
+      <span class="badge">${esc(label(order.status))}</span>
+    </div>
+    <p class="small muted">${esc(formatDate(order.created_at))} · ${esc(order.order_code)} · ${formatBdt(order.price_bdt)}</p>
+    ${order.result_summary ? `<div class="alert ${order.is_abnormal ? 'alert-warning' : 'alert-info'}">
+      <div>${order.is_abnormal ? `<strong>${t('Flagged result','চিহ্নিত ফলাফল')}</strong>` : ''}
+      <p class="mb-0">${esc(order.result_summary)}</p></div></div>` : ''}
+    <p class="small mt-4">${sharing ? t('Doctor sharing enabled','চিকিৎসকের সঙ্গে শেয়ার চালু আছে')
+      : t('Doctor sharing disabled','চিকিৎসকের সঙ্গে শেয়ার বন্ধ আছে')}</p>
+    <div class="record-actions row">
+      <button class="btn btn-secondary" data-consent="${esc(order.id)}" data-share="${sharing}" ${cached ? 'disabled' : ''}>
+        ${sharing ? t('Stop sharing','শেয়ার বন্ধ করুন') : t('Share with doctor','চিকিৎসকের সঙ্গে শেয়ার করুন')}</button>
+      <button class="btn btn-ghost" data-pay-lab="${esc(order.id)}" ${cached ? 'disabled' : ''}>
+        ${t('Demo payment','ডেমো পেমেন্ট')}</button>
+    </div>
+  </article>`;
 }
 
-async function loadTriage() {
-  const host = document.getElementById('triage');
-  host.innerHTML = skeletonList(2);
-  try {
-    const data = await api.get('/triage/sessions/mine?limit=25', { cache: true });
-    if (!data.items?.length) {
-      host.innerHTML = emptyState('status.none', '🩺');
-      return;
-    }
-    host.innerHTML = `<div class="list">${data.items.map((item) => `
-      <article class="list-item">
-        <div class="flex-1">
-          <h2 class="heading-sm">${escapeHtml(item.input_text.slice(0, 90))}${item.input_text.length > 90 ? '…' : ''}</h2>
-          <div class="list-meta">
-            <span>${escapeHtml(formatDateTime(item.created_at))}</span>
-            <span>${escapeHtml(item.recommended_specialty || '')}</span>
-            ${item.was_overridden
-              ? `<span class="badge badge-info">${i18n.lang === 'bn'
-                  ? 'ডাক্তার পর্যালোচনা করেছেন' : 'Reviewed by doctor'}</span>`
-              : ''}
-          </div>
-        </div>
-        ${severityChip(item.severity_level)}
-      </article>`).join('')}</div>`;
-  } catch (error) {
-    host.innerHTML = errorState(error.message);
-  }
+function assessment(item) {
+  return `<article class="card record">
+    <div class="row-between">
+      <strong>${esc(formatDateTime(item.created_at))}</strong>
+      ${severityChip(item.severity_level)}
+    </div>
+    <p class="mt-4">${esc(item.input_text)}</p>
+    <div class="small muted">${esc(item.recommended_specialty)}
+      ${item.was_overridden ? t(' · Reviewed by doctor',' · চিকিৎসক পর্যালোচনা করেছেন') : ''}</div>
+  </article>`;
 }
 
-loadPrescriptions();
-loadLabs();
-loadTriage();
-document.getElementById('labs').addEventListener('click', async event => {
-  const consent = event.target.closest('button[data-consent]');
-  const pay = event.target.closest('button[data-pay-lab]');
-  if (!consent && !pay) return;
-  const button = consent || pay; button.disabled = true;
+const panels = {
+  rx: [get('rx'), '/prescriptions/records/' + userId, prescription, 'prescription.none', 'pill'],
+  labs: [get('labList'), '/lab-orders/patient/' + userId, lab, 'records.noLabs', 'labs'],
+  triage: [get('triage'), '/triage/sessions/mine?limit=25', assessment, 'records.noTriage', 'pulse'],
+};
+async function load(key) {
+  const [host, path, render, empty, symbol] = panels[key];
+  const placeholder = document.createElement('div');
+  placeholder.innerHTML = skeletonList(2);
+  host.replaceChildren(placeholder);
   try {
-    if (consent) { await api.patch(`/lab-orders/${encodeURIComponent(consent.dataset.consent)}/consent`, { share_with_doctor: consent.dataset.share !== 'true' }); await loadLabs(); }
-    else {
-      const payment = await api.post('/payments/checkout', { purpose: 'LAB_ORDER', method: 'bkash', idempotency_key: `lab-${pay.dataset.payLab}-${crypto.randomUUID()}`, lab_order_id: pay.dataset.payLab });
-      document.getElementById('labPaymentSimulator').innerHTML = `<section class="card"><p>DEMO: ${escapeHtml(payment.reference)} · আসল টাকা কাটা হবে না / No money charged</p><button class="btn" data-payment="${escapeHtml(payment.id)}" data-status="COMPLETED">সফল দেখান / Simulate success</button><button class="btn btn-secondary" data-payment="${escapeHtml(payment.id)}" data-status="FAILED">ব্যর্থ দেখান / Simulate failure</button></section>`;
+    const data = await api.get(path, { cache: true });
+    if (!placeholder.isConnected) return;
+    const rows = Array.isArray(data) ? data : data.items;
+    const notice = data.__fromCache ? `<div class="alert alert-warning mb-4">
+      ${t('Offline copy saved','অফলাইন কপি সংরক্ষিত')} · ${esc(formatDateTime(data.__cachedAt))}
+      <button class="btn btn-secondary" data-retry>${i18n.t('action.retry')}</button></div>` : '';
+    host.innerHTML = notice + (rows.length
+      ? `<div class="list">${rows.map(row => render(row, data.__fromCache)).join('')}</div>`
+      : `<div class="card empty-record">${icon(symbol)}<strong>${i18n.t(empty)}</strong></div>`);
+  } catch (err) {
+    if (placeholder.isConnected) host.innerHTML = errorState(err.message) +
+      `<button class="btn btn-secondary mt-4" data-retry>${i18n.t('action.retry')}</button>`;
+  }
+}
+const tabs = [...document.querySelectorAll('.tab')];
+for (const tab of tabs) {
+  const key = tab.dataset.panel;
+  tab.onclick = () => {
+    for (const other of tabs) {
+      const selected = other === tab;
+      other.setAttribute('aria-selected', String(selected));
+      other.tabIndex = selected ? 0 : -1;
+      get(other.dataset.panel).hidden = !selected;
     }
-  } catch(error) { toast(error.message, 'danger'); } finally { button.disabled = false; }
-});
-document.getElementById('labPaymentSimulator').addEventListener('click', async event => {
-  const button = event.target.closest('button[data-payment]'); if (!button) return;
-  button.disabled = true;
+    history.replaceState({ panel: key }, '');
+    load(key);
+  };
+  get(key).addEventListener('click', event => {
+    if (event.target.closest('[data-retry]')) load(key);
+  });
+}
+const fromLab = sessionStorage.getItem('sasthosetu.showLabs') === 'yes';
+sessionStorage.removeItem('sasthosetu.showLabs');
+(tabs.find(tab => tab.dataset.panel === history.state?.panel) || tabs[fromLab ? 1 : 0]).click();
+
+const simulator = get('labPaymentSimulator');
+let processing = false;
+get('labs').addEventListener('click', async event => {
+  const button = event.target.closest('[data-consent],[data-pay-lab],[data-payment]');
+  if (!button || processing) return;
+  processing = button.disabled = true;
   try {
-    const payment = await api.post(`/payments/${encodeURIComponent(button.dataset.payment)}/simulate`, { status: button.dataset.status });
-    document.getElementById('labPaymentSimulator').textContent = `DEMO: ${payment.status}`;
-  } catch(error) { toast(error.message, 'danger'); button.disabled = false; }
+    const { consent, share, payLab, payment, status } = button.dataset;
+    if (consent) {
+      await api.patch('/lab-orders/' + encodeURIComponent(consent) + '/consent', { share_with_doctor: share !== 'true' });
+      await load('labs');
+      const updated = [...get('labs').querySelectorAll('[data-consent]')].find(el => el.dataset.consent === consent);
+      updated?.focus();
+    } else if (payLab) {
+      const checkout = await api.post('/payments/checkout', { purpose: 'LAB_ORDER', method: 'bkash',
+        idempotency_key: 'lab-' + payLab + '-' + crypto.randomUUID(), lab_order_id: payLab });
+      simulator.innerHTML = `<section class="card mb-4">
+        <strong>${esc(button.closest('article').querySelector('h2').textContent)}</strong>
+        <p>DEMO · ${esc(checkout.reference)}</p>
+        <div class="row">
+          <button class="btn" data-payment="${esc(checkout.id)}" data-status="COMPLETED">${t('Simulate success','সফল দেখান')}</button>
+          <button class="btn btn-secondary" data-payment="${esc(checkout.id)}" data-status="FAILED">${t('Simulate failure','ব্যর্থ দেখান')}</button>
+        </div></section>`;
+      simulator.focus();
+    } else {
+      const result = await api.post('/payments/' + encodeURIComponent(payment) + '/simulate', { status });
+      simulator.textContent = 'DEMO: ' + result.status;
+      simulator.focus();
+    }
+  } catch (err) { toast(err.message, 'danger'); }
+  finally { processing = button.disabled = false; }
 });
 </script>
 </body>

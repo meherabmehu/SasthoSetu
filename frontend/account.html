@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1b817d">
+<meta name="theme-color" content="#006b62">
 <title>অ্যাকাউন্ট · সাস্থ্যসেতু</title>
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -15,14 +15,20 @@
 <link rel="stylesheet" href="assets/css/layout.css">
 </head>
 <body>
-<main id="main" class="container">
+<main id="main" class="container account-page">
   <div class="page-head">
     <h1 data-i18n="account.title">অ্যাকাউন্ট</h1>
     <p class="muted" id="whoami"></p>
   </div>
 
-  <section class="card">
+  <div class="account-grid">
+  <section class="card account-section">
+    <span class="account-eyebrow" id="profileEyebrow">ACCOUNT DETAILS</span>
     <h2 data-i18n="account.profileTitle">প্রোফাইল</h2>
+    <p class="small muted" id="profileIntro"></p>
+
+    <p class="alert alert-warning hidden" id="profileLoadError" role="alert"></p>
+    <button class="btn btn-secondary btn-sm hidden" id="profileRetry" type="button"></button>
 
     <form id="profileForm" novalidate>
       <div class="field">
@@ -45,7 +51,8 @@
       data-i18n="account.profileDone">প্রোফাইল সংরক্ষিত হয়েছে।</p>
   </section>
 
-  <section class="card">
+  <section class="card account-section">
+    <span class="account-eyebrow" id="securityEyebrow">SECURITY</span>
     <h2 data-i18n="account.passwordTitle">পাসওয়ার্ড বদলান</h2>
     <p class="small muted" data-i18n="account.passwordWhy">
       একই পাসওয়ার্ড বেশি দিন ব্যবহার করবেন না, আর কারো সাথে শেয়ার করবেন না।</p>
@@ -75,8 +82,25 @@
     <p class="alert alert-success hidden mt-4" id="pwDone" role="status"
       data-i18n="account.done">নতুন পাসওয়ার্ড সংরক্ষিত হয়েছে। পরেরবার লগইনে নতুনটি দেবেন।</p>
   </section>
-<section class="card"><h2>ইমেইল যাচাই / Email verification</h2><button class="btn" id="verifyEmail">Verification link / যাচাই লিংক</button><p id="verifyStatus" role="status"></p></section>
-<section class="card" id="consentCard"><h2>রেকর্ড দেখার অনুমতি / Record sharing</h2><p>আপনার confirmed চিকিৎসককে রেকর্ড দেখার অনুমতি দিন বা তুলে নিন। / Grant or revoke record access for your confirmed treating doctors.</p><div id="careAccess" aria-live="polite"></div></section></main>
+  </div>
+
+  <section class="card account-section account-email">
+    <span class="account-eyebrow" id="emailEyebrow">EMAIL</span>
+    <h2 id="emailTitle">ইমেইল যাচাই</h2>
+    <p class="small muted" id="emailIntro"></p>
+    <button class="btn" id="verifyEmail" type="button">যাচাই লিংক পাঠান</button>
+    <p id="verifyStatus" class="account-status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card account-section" id="consentCard">
+    <span class="account-eyebrow" id="sharingEyebrow">HEALTH RECORD ACCESS</span>
+    <h2 id="sharingTitle">রেকর্ড দেখার অনুমতি</h2>
+    <p class="small muted" id="sharingIntro"></p>
+    <p class="hint" id="sharingNotice"></p>
+    <p id="careAccessStatus" class="account-status" role="status" aria-live="polite"></p>
+    <div id="careAccess" class="care-access-list"></div>
+  </section>
+</main>
 
 <script type="module">
 import { i18n } from './assets/js/i18n.js';
@@ -95,6 +119,27 @@ const roleLabel = {
   ADMIN: i18n.t('account.roleAdmin'),
 };
 const user = session.user;
+const BN = i18n.lang === 'bn';
+document.getElementById('profileEyebrow').textContent = BN ? 'অ্যাকাউন্টের তথ্য' : 'ACCOUNT DETAILS';
+document.getElementById('securityEyebrow').textContent = BN ? 'নিরাপত্তা' : 'SECURITY';
+document.getElementById('emailEyebrow').textContent = BN ? 'ইমেইল' : 'EMAIL';
+document.getElementById('sharingEyebrow').textContent = BN ? 'স্বাস্থ্য রেকর্ডের প্রবেশাধিকার' : 'HEALTH RECORD ACCESS';
+document.getElementById('profileIntro').textContent = BN
+  ? 'আপনার যোগাযোগের তথ্য হালনাগাদ রাখুন।'
+  : 'Keep your contact information up to date.';
+document.getElementById('emailTitle').textContent = BN ? 'ইমেইল যাচাই' : 'Verify email';
+document.getElementById('emailIntro').textContent = BN
+  ? 'আপনার অ্যাকাউন্টের ইমেইলে যাচাইয়ের লিংক পাঠান।'
+  : 'Request a verification link for the email on your account.';
+document.getElementById('verifyEmail').textContent = BN ? 'যাচাই লিংক পাঠান' : 'Send verification link';
+document.getElementById('sharingTitle').textContent = BN ? 'রেকর্ড দেখার অনুমতি' : 'Record access';
+document.getElementById('sharingIntro').textContent = BN
+  ? 'আপনার নিশ্চিত চিকিৎসকদের জন্য রেকর্ড দেখার অনুমতি দিন বা তুলে নিন।'
+  : 'Grant or revoke record access for clinicians treating you.';
+document.getElementById('sharingNotice').textContent = BN
+  ? 'অনুমতি দিলে চিকিৎসক আপনার স্বাস্থ্য রেকর্ড দেখতে পারবেন। যেকোনো সময় অনুমতি তুলে নিতে পারবেন।'
+  : 'Granting access lets the clinician view your health records. You can revoke access at any time.';
+document.getElementById('profileRetry').textContent = BN ? 'আবার লোড করুন' : 'Load profile again';
 if (user) {
   document.getElementById('whoami').textContent =
     `${roleLabel[user.role] || user.role || ''}`;
@@ -103,6 +148,10 @@ if (user) {
 /* Profile: prefill from the server, because the locally cached copy may be
  * stale after an edit on another device. */
 async function loadProfile() {
+  const failure = document.getElementById('profileLoadError');
+  const retry = document.getElementById('profileRetry');
+  failure.classList.add('hidden');
+  retry.classList.add('hidden');
   try {
     const me = await api.get('/auth/me');
     if (me?.full_name) {
@@ -111,11 +160,14 @@ async function loadProfile() {
     if (me?.phone) {
       document.getElementById('profilePhone').value = me.phone;
     }
-  } catch {
-    // The form simply starts empty; saving still works.
+  } catch (error) {
+    failure.textContent = BN ? 'প্রোফাইল লোড করা যায়নি। আবার চেষ্টা করুন।' : `Could not load your profile: ${error.message}`;
+    failure.classList.remove('hidden');
+    retry.classList.remove('hidden');
   }
 }
 loadProfile();
+document.getElementById('profileRetry').addEventListener('click', loadProfile);
 
 document.getElementById('profileForm').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -167,6 +219,11 @@ document.getElementById('pwForm').addEventListener('submit', async (event) => {
   const next = document.getElementById('newPassword').value;
   const confirm = document.getElementById('confirmPassword').value;
 
+  if (!current || !next || !confirm) {
+    errorEl.textContent = BN ? 'তিনটি পাসওয়ার্ডের ঘরই পূরণ করুন।' : 'Complete all three password fields.';
+    errorEl.classList.remove('hidden');
+    return;
+  }
   if (next.length < 8) {
     errorEl.textContent = i18n.t('account.tooShort');
     errorEl.classList.remove('hidden');
@@ -191,9 +248,9 @@ document.getElementById('pwForm').addEventListener('submit', async (event) => {
     });
     await session.clear();
     doneEl.classList.remove('hidden');
-    doneEl.textContent = i18n.lang === 'bn' ? 'পাসওয়ার্ড বদলেছে। আবার লগইন করুন।' : 'Password changed. Sign in again.';
+    doneEl.textContent = BN ? 'পাসওয়ার্ড বদলেছে। লগইন পাতায় নেওয়া হচ্ছে…' : 'Password changed. Taking you to sign in…';
     event.target.reset();
-    window.location.assign('login.html');
+    window.setTimeout(() => window.location.assign('login.html'), 900);
   } catch (error) {
     errorEl.textContent = error.message;
     errorEl.classList.remove('hidden');
@@ -203,22 +260,50 @@ document.getElementById('pwForm').addEventListener('submit', async (event) => {
 });
 document.getElementById('verifyEmail').addEventListener('click', async () => {
   const status = document.getElementById('verifyStatus');
+  const button = document.getElementById('verifyEmail');
+  setBusy(button, true, BN ? 'পাঠানো হচ্ছে' : 'Sending');
   try { status.textContent = (await api.post('/auth/request-email-verification', {})).message; }
   catch(error) { status.textContent = error.message; }
+  finally { setBusy(button, false); }
 });
 async function loadCareAccess() {
   const host = document.getElementById('careAccess');
   if (session.user?.role !== 'PATIENT') { document.getElementById('consentCard').classList.add('hidden'); return; }
+  host.innerHTML = '<div class="skeleton" style="height:60px"></div>';
+  const status = document.getElementById('careAccessStatus');
+  status.textContent = '';
   try {
     const rows = await api.get('/patients/me/care-access');
-    host.innerHTML = rows.map(row => `<p>${escapeHtml(row.doctor_name)} <button class="btn btn-secondary" data-doctor="${escapeHtml(row.doctor_id)}" data-granted="${row.granted}">${row.granted ? 'অনুমতি তুলুন / Revoke' : 'অনুমতি দিন / Allow'}</button></p>`).join('') || (i18n.lang === 'bn' ? 'Confirmed চিকিৎসক নেই।' : 'No confirmed treating doctors yet.');
-  } catch(error) { host.textContent = error.message; }
+    host.innerHTML = rows.map(row => `<article class="care-access-row">
+      <div><h3>${escapeHtml(row.doctor_name)}</h3>
+        <span class="badge ${row.granted ? 'badge-success' : 'badge-info'}">${row.granted
+          ? (BN ? 'রেকর্ড দেখার অনুমতি আছে' : 'Record access granted')
+          : (BN ? 'রেকর্ড দেখার অনুমতি নেই' : 'No record access')}</span></div>
+      <button class="btn ${row.granted ? 'btn-secondary' : ''}" data-doctor="${escapeHtml(row.doctor_id)}" data-granted="${row.granted}">${row.granted
+        ? (BN ? 'অনুমতি তুলে নিন' : 'Revoke access')
+        : (BN ? 'অনুমতি দিন' : 'Grant access')}</button>
+      </article>`).join('') || `<div class="empty"><p>${BN ? 'এখনো কোনো নিশ্চিত চিকিৎসক নেই।' : 'No confirmed treating clinicians yet.'}</p></div>`;
+  } catch(error) {
+    host.innerHTML = `<div class="alert alert-danger">${escapeHtml(error.message)}</div><button class="btn btn-secondary mt-4" id="careAccessRetry" type="button">${BN ? 'আবার চেষ্টা করুন' : 'Try again'}</button>`;
+  }
 }
 document.getElementById('careAccess').addEventListener('click', async event => {
+  if (event.target.closest('#careAccessRetry')) { loadCareAccess(); return; }
   const button = event.target.closest('button[data-doctor]'); if (!button) return;
+  const granting = button.dataset.granted !== 'true';
+  if (!granting && !window.confirm(BN
+    ? 'এই চিকিৎসকের রেকর্ড দেখার অনুমতি তুলে নেবেন?'
+    : 'Revoke this clinician’s access to your health records?')) return;
   button.disabled = true;
-  try { await api.put(`/patients/me/care-access/${encodeURIComponent(button.dataset.doctor)}`, { granted: button.dataset.granted !== 'true' }); await loadCareAccess(); }
-  catch(error) { document.getElementById('careAccess').textContent = error.message; }
+  const status = document.getElementById('careAccessStatus');
+  try {
+    await api.put(`/patients/me/care-access/${encodeURIComponent(button.dataset.doctor)}`, { granted: granting });
+    await loadCareAccess();
+    status.textContent = BN ? 'অনুমতির সেটিং সংরক্ষিত হয়েছে।' : 'Access preference saved.';
+  } catch(error) {
+    button.disabled = false;
+    status.textContent = error.message;
+  }
 });
 loadCareAccess();
 </script>
