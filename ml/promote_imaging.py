@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.ai.artifact_loading import load_artifact
+from app.ai.image_embedding import DIMENSIONS
 from app.ai.skin_features import FEATURE_NAMES
 
 DATASETS = ["skin", "tb", "pad", "mpox", "msld", "dr", "oral"]
@@ -24,6 +25,10 @@ def promote(source, target, datasets):
     if source == target:
         raise ValueError("Evaluate candidates outside the serving directory first")
     release = {"scope": "demo/research only", "clinically_validated": False, "models": {}}
+    earlier = target / "imaging_release.json"
+    if earlier.is_file():
+        # Screens not named in this run keep the record of their own release.
+        release["models"] = json.loads(earlier.read_text(encoding="utf-8")).get("models", {})
     suffixes = ["metrics.json", "split.json", "evaluation.csv", "holdout.json",
                 "holdout_predictions.csv", "model.joblib"]
     accepted_names = []
@@ -33,9 +38,12 @@ def promote(source, target, datasets):
         actual_hash = hashlib.sha256(model_path.read_bytes()).hexdigest()
         if actual_hash != report["model_sha256"]:
             raise ValueError(f"{name}: candidate changed after evaluation")
-        bundle = load_artifact(model_path)
+        # Refuses an unknown feature set, or one whose model is not installed.
+        bundle = load_artifact(model_path, ValueError)
+        feature_set = bundle.get("feature_set")
+        expected = len(FEATURE_NAMES) + (DIMENSIONS if feature_set else 0)
         if (list(bundle.get("features", FEATURE_NAMES)) != list(FEATURE_NAMES)
-                or bundle["model"].n_features_in_ != len(FEATURE_NAMES)):
+                or bundle["model"].n_features_in_ != expected):
             raise ValueError(f"{name}: training features differ from serving features")
         if float(bundle["referral_threshold"]) != report["threshold"]:
             raise ValueError(f"{name}: threshold differs from the evaluated value")

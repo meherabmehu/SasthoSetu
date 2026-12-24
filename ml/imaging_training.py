@@ -64,7 +64,7 @@ def features_for_rows(rows, image_dir, dataset):
             print(f"  cached features for {len(rows):,} {dataset} images", flush=True)
             return stored["X"], stored["y"]
     features, fingerprints = [], []
-    labels = [int(row["label_id"]) if "label_id" in row else row["diagnosis"] for row in rows]
+    labels = [int(row["label_id"]) if "label_id" in row else row.get("diagnosis", "") for row in rows]
     paths = [image_dir / row["file"] for row in rows]
     workers = max(1, min(4, int(os.environ.get("SASTHOSETU_FEATURE_WORKERS", os.cpu_count() or 1))))
     if len(paths) < 500:
@@ -84,6 +84,55 @@ def features_for_rows(rows, image_dir, dataset):
     np.savez_compressed(npz_path, X=x, y=y)
     meta_path.write_text(json.dumps({"signature": signature, "images": fingerprints}), encoding="utf-8")
     return x, y
+
+
+def embeddings_for_rows(rows, image_dir, dataset, batch_size=32):
+    """DINOv2 features for these rows, cached against the images and the model file."""
+    from app.ai.image_embedding import DIMENSIONS, MODEL_FILE, embed
+
+    CACHE.mkdir(parents=True, exist_ok=True)
+    model_digest = hashlib.sha256(MODEL_FILE.read_bytes()).hexdigest()
+    signature = hashlib.sha256((_signature(rows, image_dir) + model_digest).encode()).hexdigest()
+    path = CACHE / f"{dataset}-embedding-{signature}.npz"
+    if path.exists():
+        with np.load(path, allow_pickle=False) as stored:
+            print(f"  cached embeddings for {len(rows):,} {dataset} images", flush=True)
+            return stored["E"]
+    vectors = np.zeros((len(rows), DIMENSIONS), dtype=np.float32)
+    for start in range(0, len(rows), batch_size):
+        images, slots = [], []
+        for offset, row in enumerate(rows[start:start + batch_size]):
+            try:
+                with Image.open(image_dir / row["file"]) as image:
+                    images.append(image.convert("RGB"))
+                slots.append(start + offset)
+            except OSError:
+                continue  # unreadable files are excluded by make_split anyway
+        if images:
+            vectors[slots] = embed(images)
+        done = min(start + batch_size, len(rows))
+        if done % 512 < batch_size or done == len(rows):
+            print(f"  embeddings {done:,}/{len(rows):,}: {dataset}", flush=True)
+    np.savez_compressed(path, E=vectors)
+    return vectors
+
+
+def model_features_for_rows(rows, image_dir, dataset):
+    """The handcrafted measurements followed by the DINOv2 features."""
+    x, y = features_for_rows(rows, image_dir, dataset)
+    return np.hstack([x, embeddings_for_rows(rows, image_dir, dataset)]).astype(np.float32), y
+
+
+def features_for_bundle(bundle, rows, image_dir, dataset):
+    """The features this saved model was trained on: handcrafted alone, or with DINOv2."""
+    from app.ai.image_embedding import FEATURE_SET
+
+    feature_set = bundle.get("feature_set")
+    if feature_set == FEATURE_SET:
+        return model_features_for_rows(rows, image_dir, dataset)
+    if feature_set is not None:
+        raise ValueError(f"{dataset}: unknown feature set {feature_set!r}")
+    return features_for_rows(rows, image_dir, dataset)
 
 
 def make_split(rows, image_dir, dataset, artifact_dir, group_field=None, fraction=0.15):

@@ -23,7 +23,7 @@ from typing import Optional
 
 from PIL import Image
 
-from .skin_features import extract_features
+from .image_embedding import ImageFeatures
 from .artifact_loading import IncompatibleArtifact, load_artifact
 from .image_safety import validate_image_quality
 
@@ -87,7 +87,7 @@ def _bundle() -> dict:
             "python ml/fetch_medical_datasets.py --only pneumonia && "
             "python ml/train_chest_xray_model.py"
         )
-    return load_artifact(path)
+    return load_artifact(path, XrayModelError)
 
 
 @lru_cache(maxsize=1)
@@ -143,7 +143,7 @@ def _screen_tb(features) -> dict | None:
     code_for = {int(c): str(bundle["classes"][int(c)])
                 for c in model.classes_}
 
-    probabilities = model.predict_proba(features)[0]
+    probabilities = model.predict_proba(features.for_bundle(bundle))[0]
     classes = list(model.classes_)
 
     concern = 0.0
@@ -214,9 +214,9 @@ def assess_chest_xray(payload: bytes, age: Optional[int] = None) -> dict:
         min_std=3.0,
         min_detail=0.008,
     )
-    features = extract_features(image).reshape(1, -1)
+    features = ImageFeatures(image)
 
-    probabilities = model.predict_proba(features)[0]
+    probabilities = model.predict_proba(features.for_bundle(bundle))[0]
     classes = list(model.classes_)
     score = dict(zip(classes, (float(p) for p in probabilities), strict=True))
     pneumonia = score.get("pneumonia", 0.0)

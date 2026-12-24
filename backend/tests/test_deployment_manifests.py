@@ -29,6 +29,11 @@ APP = ROOT / "backend" / "app"
 # them out of the deployment bundle is the point, not an oversight.
 PIPELINE_ONLY = {"pyarrow", "openpyxl", "pypdf"}
 
+# ONNX Runtime runs the DINOv2 image features. Render installs it from
+# backend/requirements.txt; the serverless bundle has no room for it, so there
+# the image screens trained on those features report themselves unavailable.
+SERVER_ONLY = {"onnxruntime", "flatbuffers", "packaging", "protobuf"}
+
 # Import name -> distribution name, where they differ.
 DISTRIBUTION = {
     "PIL": "pillow",
@@ -52,7 +57,7 @@ STDLIB_OR_LOCAL = {"app", "__future__"}
 # them installs them alongside the pinned requirements.
 # PyArrow is installed on Render for Parquet export. The smaller
 # serverless build retains the JSON, CSV and JSONL catalog formats.
-OPTIONAL_RUNTIME_IMPORTS = {"av", "faster_whisper", "pyarrow"}
+OPTIONAL_RUNTIME_IMPORTS = {"av", "faster_whisper", "pyarrow", "onnxruntime"}
 
 
 def parse(path: Path) -> dict[str, str]:
@@ -104,7 +109,7 @@ class DeploymentManifestTests(unittest.TestCase):
 
         missing = set(backend) - set(deploy)
         self.assertEqual(
-            PIPELINE_ONLY, missing,
+            PIPELINE_ONLY | SERVER_ONLY, missing,
             "the deployment bundle should omit exactly the data-pipeline "
             f"packages; it omits {sorted(missing)}",
         )
@@ -140,6 +145,7 @@ class DeploymentManifestTests(unittest.TestCase):
             "dr_model.joblib", "oral_model.joblib",
             "condition_ranker.joblib", "global_disease_ranker.joblib",
             "global_question_dataset.csv",
+            "image_embedding.onnx", "image_embedding.json",
         ):
             with self.subTest(artifact=name):
                 path = ARTIFACTS / name

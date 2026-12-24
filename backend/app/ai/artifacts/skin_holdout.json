@@ -1,9 +1,10 @@
 {
   "dataset": "skin",
-  "model_sha256": "84107810a38c7fa35bfc8cdea5f831779f728797acce31614e6d05b07ccedaea",
+  "model_sha256": "375f46087fd1cfc7642ca54b02bfbc562d4ef9f203000f71aca49aa987ddfba9",
   "labels_sha256": "ae2085aab5dc8f4472e6e28fd4d25d3387974fe3a2f0c8e786ccf585b0720f0a",
+  "labels_hash_format": "UTF-8 CSV bytes with CRLF normalized to LF",
   "sklearn_version": "1.5.2",
-  "threshold": 0.017424693348149396,
+  "threshold": 0.01794401870021153,
   "threshold_selection": "validation_positive_scores_only_target_recall_0.90",
   "threshold_numerical_margin": 1e-12,
   "test_used_for_classifier_or_threshold_selection": false,
@@ -48,47 +49,46 @@
   "metrics": {
     "validation": {
       "tp": 171,
-      "fp": 294,
-      "tn": 531,
+      "fp": 305,
+      "tn": 520,
       "fn": 18,
       "recall": 0.9047619047619048,
-      "specificity": 0.6436363636363637,
-      "precision": 0.36774193548387096,
-      "referred_fraction": 0.45857988165680474,
+      "specificity": 0.6303030303030303,
+      "precision": 0.3592436974789916,
+      "referred_fraction": 0.46942800788954636,
       "images": 1014,
       "positive_images": 189,
-      "macro_f1": 0.4811900552255589,
-      "accuracy": 0.7514792899408284,
-      "referral_score_auc": 0.8700464967131634
+      "macro_f1": 0.6536696262759047,
+      "accuracy": 0.7731755424063116,
+      "referral_score_auc": 0.8871701138367806
     },
     "test": {
-      "tp": 171,
-      "fp": 287,
-      "tn": 490,
-      "fn": 22,
-      "recall": 0.8860103626943006,
-      "specificity": 0.6306306306306306,
-      "precision": 0.37336244541484714,
-      "referred_fraction": 0.47216494845360824,
+      "tp": 173,
+      "fp": 295,
+      "tn": 482,
+      "fn": 20,
+      "recall": 0.8963730569948186,
+      "specificity": 0.6203346203346203,
+      "precision": 0.3696581196581197,
+      "referred_fraction": 0.4824742268041237,
       "images": 970,
       "positive_images": 193,
-      "macro_f1": 0.43259508737471375,
-      "accuracy": 0.7309278350515463,
-      "referral_score_auc": 0.858503210834817,
+      "macro_f1": 0.6484664148317895,
+      "accuracy": 0.7742268041237114,
+      "referral_score_auc": 0.8790885630263868,
       "confidence_intervals": {
         "method": "component_bootstrap_percentile",
         "repetitions": 1000,
         "components": 701,
         "recall_95": [
-          0.8359584859584859,
-          0.9333606557377049
+          0.846525133282559,
+          0.9419473061982773
         ],
         "specificity_95": [
-          0.5895948417779403,
-          0.6729809161093221
+          0.5811631462253177,
+          0.661141304347826
         ]
       }
     }
-  },
-  "labels_hash_format": "UTF-8 CSV bytes with CRLF normalized to LF"
+  }
 }

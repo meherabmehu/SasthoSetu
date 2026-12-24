@@ -4,12 +4,12 @@
   "models": {
     "skin": {
       "promoted": true,
-      "candidate_sha256": "84107810a38c7fa35bfc8cdea5f831779f728797acce31614e6d05b07ccedaea",
+      "candidate_sha256": "375f46087fd1cfc7642ca54b02bfbc562d4ef9f203000f71aca49aa987ddfba9",
       "reason": "passed research integrity and recall floor"
     },
     "tb": {
       "promoted": true,
-      "candidate_sha256": "ff8f8b318c4c9760dad34fb80d6cd7b7dd798fc8db547364edc5660d09be8866",
+      "candidate_sha256": "2fef822c0c81da74b2efd6c378c60903c6925a64c0a5b74d93fd0338760555ef",
       "reason": "passed research integrity and recall floor"
     },
     "pad": {
@@ -19,17 +19,17 @@
     },
     "mpox": {
       "promoted": true,
-      "candidate_sha256": "6634ce14070dafdf9fd69fc550a70e67b662f0fde4568b9726eeadc7caf9081b",
+      "candidate_sha256": "b89c104d703b184739c1aa4e1a4e6f5a97d43fe0000e746082bcf2d246e1201a",
       "reason": "passed research integrity and recall floor"
     },
     "msld": {
       "promoted": true,
-      "candidate_sha256": "0849a50c90a64e9f3f3f7c07505f1deb97d9026a080f45731671672c4d3b4b26",
+      "candidate_sha256": "d7b934162db1807d18ba7d19bdcf820ac12978dbd63cbe3b96dedef59b1f1a41",
       "reason": "passed research integrity and recall floor"
     },
     "dr": {
       "promoted": true,
-      "candidate_sha256": "003d4b9134b0b05faa8c5b92080fb954cf07d3dc3ffa41705f3c6fc1707efee5",
+      "candidate_sha256": "9a634032aeecbe5b51b2daf934a53ac0c5f2cf27fe17875cbc3de5a7af5beab1",
       "reason": "passed research integrity and recall floor"
     },
     "oral": {

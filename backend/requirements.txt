@@ -41,3 +41,7 @@ openpyxl==3.1.5
 pypdf==6.16.2
 pillow==11.3.0
 pyarrow==21.0.0
+onnxruntime==1.32.0
+flatbuffers==25.12.19
+packaging==26.4
+protobuf==7.36.2

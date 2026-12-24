@@ -28,7 +28,7 @@ from .artifact_loading import load_artifact
 from .image_safety import validate_image_quality
 from PIL import Image
 
-from .skin_features import extract_features
+from .image_embedding import ImageFeatures
 
 _ART = Path(__file__).resolve().parent / "artifacts"
 
@@ -129,7 +129,7 @@ def assess_oral_photo(payload: bytes, age: Optional[int] = None) -> dict:
     """Screen one mouth photograph and return a review band."""
     with _open(payload) as image:
         validate_image_quality(image, purpose="mouth photograph")
-        features = extract_features(image).reshape(1, -1)
+        features = ImageFeatures(image)
 
     bundle = _bundle()
     model = bundle["model"]
@@ -138,7 +138,7 @@ def assess_oral_photo(payload: bytes, age: Optional[int] = None) -> dict:
     code_for = {int(c): str(bundle["classes"][int(c)])
                 for c in model.classes_}
 
-    probabilities = model.predict_proba(features)[0]
+    probabilities = model.predict_proba(features.for_bundle(bundle))[0]
     classes = list(model.classes_)
 
     concern = 0.0

@@ -1,13 +1,12 @@
 # -*- coding: utf-8 -*-
 """Train the skin lesion classifier on HAM10000.
 
-The features are handcrafted rather than learned. That is a deliberate choice,
-not a limitation of the machine: a dermatologist assessing a lesion looks at
-asymmetry, border irregularity, colour variation and diameter — the ABCD rule —
-and a model built on those same measurements can show a clinician exactly which
-of them drove its answer. A convolutional network would very likely score
-higher and would be impossible to interrogate the same way. For a tool that
-must be reviewed before it is trusted, that trade is worth making.
+The features start with handcrafted measurements: a dermatologist assessing a
+lesion looks at asymmetry, border irregularity, colour variation and diameter
+(the ABCD rule), and those measurements can be shown to a clinician. On their
+own they miss texture and structure a learned model sees, so 768 DINOv2-small
+features (``app/ai/image_embedding.py``, a frozen pretrained model, not trained
+here) follow them. The handcrafted block stays readable.
 
 Features extracted per image:
 
@@ -67,7 +66,8 @@ IMAGES = SKIN / "images"
 METADATA = SKIN / "metadata.csv"
 ART = Path(os.environ.get("SASTHOSETU_ARTIFACT_DIR", ROOT / "backend" / "app" / "ai" / "artifacts"))
 
-from imaging_training import features_for_rows, make_split, recall_threshold
+from imaging_training import make_split, model_features_for_rows, recall_threshold
+from app.ai.image_embedding import FEATURE_SET  # noqa: E402
 
 SEED = 42
 
@@ -95,7 +95,7 @@ def _load(limit: int | None) -> tuple[np.ndarray, np.ndarray, list[str]]:
 
     records = [dict(row, file=f"{row['image_id']}.jpg") for row in records
                if (IMAGES / f"{row['image_id']}.jpg").exists()]
-    x, y = features_for_rows(records, IMAGES, "skin")
+    x, y = model_features_for_rows(records, IMAGES, "skin")
     return x, y, [row["image_id"] for row in records]
 
 
@@ -212,7 +212,7 @@ def main() -> None:
 
     ART.mkdir(parents=True, exist_ok=True)
     joblib.dump(
-        {"model": model, "features": FEATURE_NAMES,
+        {"model": model, "features": FEATURE_NAMES, "feature_set": FEATURE_SET,
          "classes": sorted(set(y)),
          "referral_threshold": threshold,
          "referral_classes": sorted(NEEDS_REVIEW)},
@@ -221,6 +221,7 @@ def main() -> None:
     (ART / "skin_metrics.json").write_text(
         json.dumps({
             "selected_model": best_name,
+            "feature_set": FEATURE_SET,
             "validation_macro_f1": scores,
             "test_macro_f1": round(float(macro_f1), 4),
             "test_accuracy": round(accuracy, 4),

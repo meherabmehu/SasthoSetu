@@ -1,9 +1,10 @@
 {
   "dataset": "tb",
-  "model_sha256": "ff8f8b318c4c9760dad34fb80d6cd7b7dd798fc8db547364edc5660d09be8866",
+  "model_sha256": "2fef822c0c81da74b2efd6c378c60903c6925a64c0a5b74d93fd0338760555ef",
   "labels_sha256": "2282fb85fab1818737db2a87682d7f694ceb387dc034e1aaf2402cda4c97b30e",
+  "labels_hash_format": "UTF-8 CSV bytes with CRLF normalized to LF",
   "sklearn_version": "1.5.2",
-  "threshold": 0.5184963645563155,
+  "threshold": 0.6349328018152064,
   "threshold_selection": "validation_positive_scores_only_target_recall_0.90",
   "threshold_numerical_margin": 1e-12,
   "test_used_for_classifier_or_threshold_selection": false,
@@ -48,47 +49,46 @@
   "metrics": {
     "validation": {
       "tp": 537,
-      "fp": 283,
-      "tn": 1358,
+      "fp": 264,
+      "tn": 1377,
       "fn": 59,
       "recall": 0.9010067114093959,
-      "specificity": 0.8275441803778184,
-      "precision": 0.6548780487804878,
-      "referred_fraction": 0.36656236030397854,
+      "specificity": 0.8391224862888482,
+      "precision": 0.6704119850187266,
+      "referred_fraction": 0.3580688421993742,
       "images": 2237,
       "positive_images": 596,
-      "macro_f1": 0.8655251275964958,
-      "accuracy": 0.8658918194009835,
-      "referral_score_auc": 0.9556268889897713
+      "macro_f1": 0.936264021346203,
+      "accuracy": 0.9360751005811354,
+      "referral_score_auc": 0.9682230510942338
     },
     "test": {
-      "tp": 527,
-      "fp": 305,
-      "tn": 1362,
-      "fn": 63,
-      "recall": 0.8932203389830509,
-      "specificity": 0.8170365926814637,
-      "precision": 0.6334134615384616,
-      "referred_fraction": 0.3686309260079752,
+      "tp": 523,
+      "fp": 281,
+      "tn": 1386,
+      "fn": 67,
+      "recall": 0.8864406779661017,
+      "specificity": 0.8314337132573485,
+      "precision": 0.650497512437811,
+      "referred_fraction": 0.35622507753655297,
       "images": 2257,
       "positive_images": 590,
-      "macro_f1": 0.8548254175340543,
-      "accuracy": 0.8577758085954807,
-      "referral_score_auc": 0.9493431822110154,
+      "macro_f1": 0.9202346946280165,
+      "accuracy": 0.9211342490031015,
+      "referral_score_auc": 0.9661332140351591,
       "confidence_intervals": {
         "method": "component_bootstrap_percentile",
         "repetitions": 1000,
         "components": 1755,
         "recall_95": [
-          0.8636363636363636,
-          0.9194711624735312
+          0.8549994588679518,
+          0.9163765979513594
         ],
         "specificity_95": [
-          0.7948549261672121,
-          0.837542586235934
+          0.8102435744645156,
+          0.850818656401603
         ]
       }
     }
-  },
-  "labels_hash_format": "UTF-8 CSV bytes with CRLF normalized to LF"
+  }
 }

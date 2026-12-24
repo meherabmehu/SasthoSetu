@@ -1,0 +1,10 @@
+{
+  "model": "facebook/dinov2-small",
+  "onnx_export": "Xenova/dinov2-small, onnx/model_quantized.onnx (8-bit weights)",
+  "source_url": "https://huggingface.co/Xenova/dinov2-small",
+  "licence": "Apache-2.0 (facebook/dinov2-small)",
+  "sha256": "3afdc8bc63b50558d6e5770f5b799bb82455c2311183a2de43803f343a29d917",
+  "input": "pixel_values (n, 3, 224, 224): shortest edge 256 bicubic, centre crop 224, ImageNet mean and std",
+  "features": "summary token and mean of the 256 patch tokens of last_hidden_state, 768 numbers",
+  "trained_on_project_data": false
+}

@@ -28,7 +28,7 @@ from .artifact_loading import load_artifact
 from .image_safety import validate_image_quality
 from PIL import Image
 
-from .skin_features import extract_features
+from .image_embedding import ImageFeatures
 
 _ART = Path(__file__).resolve().parent / "artifacts"
 
@@ -311,7 +311,7 @@ def _generic_concern_screen(bundle: dict, features, presentation: dict) -> dict:
     code_for = {int(c): str(bundle["classes"][int(c)])
                 for c in model.classes_}
 
-    probabilities = model.predict_proba(features)[0]
+    probabilities = model.predict_proba(features.for_bundle(bundle))[0]
     classes = list(model.classes_)
 
     score = 0.0
@@ -387,7 +387,7 @@ def _assess_general(features) -> dict | None:
     urgent_at = bundle.get("urgent_threshold", 0.3)
     checked_at = bundle.get("checked_threshold", 0.45)
 
-    probabilities = model.predict_proba(features)[0]
+    probabilities = model.predict_proba(features.for_bundle(bundle))[0]
     classes = list(model.classes_)
     score = dict(zip(classes, (float(p) for p in probabilities), strict=True))
 
@@ -451,7 +451,7 @@ def assess_skin_image(payload: bytes, age: Optional[int] = None) -> dict:
     the band. Neither model can lower what the other raised.
     """
     image = _open(payload)
-    features = extract_features(image).reshape(1, -1)
+    features = ImageFeatures(image)
 
     general = _assess_general(features)
     mpox = _assess_mpox(features)
@@ -473,7 +473,7 @@ def assess_skin_image(payload: bytes, age: Optional[int] = None) -> dict:
         threshold = bundle.get("referral_threshold", 0.5)
         referral_classes = set(bundle.get("referral_classes", []))
 
-        probabilities = model.predict_proba(features)[0]
+        probabilities = model.predict_proba(features.for_bundle(bundle))[0]
         classes = list(model.classes_)
 
         ranked = sorted(

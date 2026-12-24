@@ -2,8 +2,8 @@
 """Train the tuberculosis screen on the combined chest-film collection.
 
 Fifteen thousand films over four classes - tuberculosis, pneumonia,
-COVID-19, normal - using the same 32 handcrafted features as the other
-film model. The question the screen answers is not "which of four" but
+COVID-19, normal - using the same features as the other image screens
+(32 handcrafted plus 768 DINOv2-small). The question the screen answers is not "which of four" but
 "does this film need a TB workup": a summed concern score weighted toward
 tuberculosis, compared against a threshold chosen on validation for a high
 TB recall. A missed TB film means weeks of continued transmission before
@@ -45,7 +45,8 @@ IMAGES = IMAGING / "tb"
 LABELS = IMAGING / "tb_labels.csv"
 ART = Path(os.environ.get("SASTHOSETU_ARTIFACT_DIR", ROOT / "backend" / "app" / "ai" / "artifacts"))
 
-from imaging_training import features_for_rows, make_split, recall_threshold
+from imaging_training import make_split, model_features_for_rows, recall_threshold
+from app.ai.image_embedding import FEATURE_SET  # noqa: E402
 
 SEED = 42
 
@@ -70,7 +71,7 @@ def load_rows() -> list[dict]:
 
 
 def features_for(rows: list[dict]):
-    return features_for_rows(rows, IMAGES, "tb")
+    return model_features_for_rows(rows, IMAGES, "tb")
 
 def concern_score(proba: np.ndarray) -> np.ndarray:
     return sum(w * proba[:, c] for c, w in CONCERN_WEIGHT.items())
@@ -154,6 +155,7 @@ def main() -> None:
     joblib.dump(
         {
             "model": best_model,
+            "feature_set": FEATURE_SET,
             "classes": [CODES[c] for c in range(4)],
             "concern_weight": CONCERN_WEIGHT,
             "referral_threshold": threshold,
@@ -165,6 +167,7 @@ def main() -> None:
         json.dumps(
             {
                 "selected_model": best_name,
+                "feature_set": FEATURE_SET,
                 "validation_macro_f1": {
                     name: round(
                         f1_score(

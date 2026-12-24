@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.ai.artifact_loading import load_artifact
-from imaging_training import _signature, features_for_rows
+from imaging_training import _signature, features_for_bundle
 
 
 def dataset_rows(name):
@@ -80,7 +80,7 @@ def evaluate(name, artifacts):
     rows, image_dir, labels_file = dataset_rows(name)
     if audit["input_signature"] != _signature(rows, image_dir):
         raise ValueError("Input data changed after the split was frozen; retrain before evaluating")
-    x, y = features_for_rows(rows, image_dir, name)
+    x, y = features_for_bundle(bundle, rows, image_dir, name)
     with (artifacts / f"{name}_evaluation.csv").open(encoding="utf-8") as handle:
         membership = list(csv.DictReader(handle))
     if [row["file"] for row in rows] != [row["file"] for row in membership]:

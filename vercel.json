@@ -7,7 +7,7 @@
     "api/index.py": {
       "memory": 1024,
       "maxDuration": 60,
-      "excludeFiles": "{data/**,ml/**,notebooks/**,docs/**,tools/**,backend/tests/**,backend/app/ai/artifacts/skin*,backend/app/ai/artifacts/dermnet*,backend/app/ai/artifacts/xray*}"
+      "excludeFiles": "{data/**,ml/**,notebooks/**,docs/**,tools/**,backend/tests/**,backend/app/ai/artifacts/skin*,backend/app/ai/artifacts/dermnet*,backend/app/ai/artifacts/xray*,backend/app/ai/artifacts/image_embedding*}"
     }
   },
   "rewrites": [

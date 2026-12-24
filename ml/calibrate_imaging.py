@@ -12,7 +12,7 @@ import joblib
 import numpy as np
 
 from evaluate_imaging import dataset_rows
-from imaging_training import _signature, features_for_rows, recall_threshold
+from imaging_training import _signature, features_for_bundle, recall_threshold
 from app.ai.artifact_loading import load_artifact
 
 DATASETS = ["skin", "tb", "pad", "mpox", "msld", "dr", "oral"]
@@ -30,9 +30,9 @@ def calibrate(name, artifacts):
         raise ValueError("Frozen split does not match source rows")
     indices = np.array([index for index, row in enumerate(membership)
                         if row["partition"] == "validation"], dtype=int)
-    x, y = features_for_rows(rows, image_dir, name)
     path = artifacts / f"{name}_model.joblib"
     bundle = load_artifact(path)
+    x, y = features_for_bundle(bundle, rows, image_dir, name)
     probabilities = bundle["model"].predict_proba(x[indices])
     if name == "skin":
         columns = [i for i, label in enumerate(bundle["model"].classes_)

@@ -13,7 +13,8 @@ missing a healthy child are not the same mistake.
 Features are the same handcrafted block used for skin images, which works here
 for a different reason: consolidation shows as increased opacity with reduced
 local contrast in the lower lung fields, and those are exactly the intensity
-and texture statistics the extractor already measures.
+and texture statistics the extractor already measures. The 768 DINOv2-small
+features used by the other screens follow them.
 
     python ml/train_chest_xray_model.py
     python ml/train_chest_xray_model.py --limit 2000
@@ -25,13 +26,13 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sys
 import time
 from pathlib import Path
 
 import joblib
 import numpy as np
-from PIL import Image
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import (
     classification_report,
@@ -49,12 +50,14 @@ configure_worker_cpus()
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.ai.skin_features import FEATURE_NAMES, extract_features  # noqa: E402
+from app.ai.image_embedding import FEATURE_SET  # noqa: E402
+from app.ai.skin_features import FEATURE_NAMES  # noqa: E402
+from imaging_training import model_features_for_rows  # noqa: E402
 
 IMAGING = ROOT / "data" / "real" / "imaging"
 IMAGES = IMAGING / "chest_xray"
 LABELS = IMAGING / "chest_xray_labels.csv"
-ART = ROOT / "backend" / "app" / "ai" / "artifacts"
+ART = Path(os.environ.get("SASTHOSETU_ARTIFACT_DIR", ROOT / "backend" / "app" / "ai" / "artifacts"))
 
 SEED = 42
 
@@ -72,30 +75,14 @@ def _load(limit: int | None):
         index = rng.permutation(len(records))[:limit]
         records = [records[i] for i in index]
 
-    features, findings, splits = [], [], []
+    rows = [record for record in records if (IMAGES / record["file"]).exists()]
     started = time.time()
-
-    for position, record in enumerate(records, start=1):
-        path = IMAGES / record["file"]
-        if not path.exists():
-            continue
-        try:
-            with Image.open(path) as image:
-                vector = extract_features(image)
-        except Exception:  # noqa: BLE001
-            continue
-
-        features.append(vector)
-        findings.append(record["finding"])
-        splits.append(record["split"])
-
-        if position % 1000 == 0:
-            rate = position / (time.time() - started)
-            print(f"  {position:,}/{len(records):,} films ({rate:.0f}/s)",
-                  flush=True)
-
-    return (np.array(features, dtype=np.float32), np.array(findings),
-            np.array(splits))
+    x, _ = model_features_for_rows(rows, IMAGES, "chest_xray")
+    # An unreadable file measures as all zeros; it is left out, as before.
+    readable = np.flatnonzero(np.abs(x[:, :len(FEATURE_NAMES)]).sum(axis=1) > 0)
+    rows = [rows[i] for i in readable]
+    print(f"  {len(rows):,} films measured in {time.time() - started:.0f}s", flush=True)
+    return (x[readable], np.array([row["finding"] for row in rows]), np.array([row["split"] for row in rows]))
 
 
 def main() -> None:
@@ -168,7 +155,7 @@ def main() -> None:
 
     ART.mkdir(parents=True, exist_ok=True)
     joblib.dump(
-        {"model": model, "features": FEATURE_NAMES, "threshold": threshold},
+        {"model": model, "features": FEATURE_NAMES, "feature_set": FEATURE_SET, "threshold": threshold},
         ART / "chest_xray_model.joblib", compress=3,
     )
     (ART / "chest_xray_metrics.json").write_text(
@@ -182,6 +169,7 @@ def main() -> None:
             "threshold": round(threshold, 3),
             "test_size": int(len(test_index)),
             "n_films": int(len(x)),
+            "feature_set": FEATURE_SET,
             "seed": SEED,
         }, indent=2),
         encoding="utf-8",

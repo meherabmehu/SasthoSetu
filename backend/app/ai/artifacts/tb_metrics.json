@@ -1,16 +1,17 @@
 {
   "selected_model": "hist_gradient_boosting_balanced",
+  "feature_set": "handcrafted+dinov2_small",
   "validation_macro_f1": {
-    "extra_trees_balanced": 0.8378,
-    "hist_gradient_boosting_balanced": 0.8655,
-    "hist_gradient_boosting": 0.8611,
-    "logistic_regression": 0.7358
+    "extra_trees_balanced": 0.9124,
+    "hist_gradient_boosting_balanced": 0.9363,
+    "hist_gradient_boosting": 0.9287,
+    "logistic_regression": 0.9228
   },
-  "test_macro_f1": 0.8548,
-  "test_accuracy": 0.8578,
-  "tuberculosis_recall": 0.8932,
-  "referral_threshold": 0.5184963645563155,
-  "referred_of_test": "832/2257",
+  "test_macro_f1": 0.9202,
+  "test_accuracy": 0.9211,
+  "tuberculosis_recall": 0.8864,
+  "referral_threshold": 0.6349328018152064,
+  "referred_of_test": "804/2257",
   "class_counts": {
     "Tuberculosis": 4197,
     "Pneumonia": 4273,
@@ -19,11 +20,5 @@
   },
   "seed": 42,
   "evaluation_protocol": "source_groups_and_pixel_phash_components_v1",
-  "clinically_validated": false,
-  "calibration": {
-    "partition": "validation",
-    "target_recall": 0.9,
-    "numerical_margin": 1e-12,
-    "test_used": false
-  }
+  "clinically_validated": false
 }

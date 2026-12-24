@@ -1,17 +1,18 @@
 {
   "selected_model": "logistic_regression",
+  "feature_set": "handcrafted+dinov2_small",
   "validation_macro_f1": {
-    "extra_trees_balanced": 0.4081,
-    "hist_gradient_boosting_balanced": 0.4138,
-    "hist_gradient_boosting": 0.421,
-    "logistic_regression": 0.4315
+    "extra_trees_balanced": 0.4471,
+    "hist_gradient_boosting_balanced": 0.5844,
+    "hist_gradient_boosting": 0.5677,
+    "logistic_regression": 0.5914
   },
-  "test_macro_f1": 0.4321,
-  "test_accuracy": 0.5974,
-  "sight_threatening_recall": 0.931,
-  "any_dr_recall": 0.933,
-  "referral_threshold": 0.5231569980157312,
-  "referred_of_test": "209/390",
+  "test_macro_f1": 0.592,
+  "test_accuracy": 0.7077,
+  "sight_threatening_recall": 0.9138,
+  "any_dr_recall": 0.9286,
+  "referral_threshold": 0.5458481576516475,
+  "referred_of_test": "147/390",
   "class_counts": {
     "Proliferative DR": 290,
     "Severe DR": 190,
@@ -21,11 +22,5 @@
   },
   "seed": 42,
   "evaluation_protocol": "source_groups_and_pixel_phash_components_v1",
-  "clinically_validated": false,
-  "calibration": {
-    "partition": "validation",
-    "target_recall": 0.9,
-    "numerical_margin": 1e-12,
-    "test_used": false
-  }
+  "clinically_validated": false
 }

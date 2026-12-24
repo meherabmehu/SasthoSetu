@@ -27,13 +27,13 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sys
 import time
 from pathlib import Path
 
 import joblib
 import numpy as np
-from PIL import Image
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import classification_report, f1_score, recall_score
 
@@ -46,12 +46,14 @@ configure_worker_cpus()
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.ai.skin_features import FEATURE_NAMES, extract_features  # noqa: E402
+from app.ai.image_embedding import FEATURE_SET  # noqa: E402
+from app.ai.skin_features import FEATURE_NAMES  # noqa: E402
+from imaging_training import model_features_for_rows  # noqa: E402
 
 IMAGING = ROOT / "data" / "real" / "imaging"
 IMAGES = IMAGING / "dermnet"
 LABELS = IMAGING / "dermnet_labels.csv"
-ART = ROOT / "backend" / "app" / "ai" / "artifacts"
+ART = Path(os.environ.get("SASTHOSETU_ARTIFACT_DIR", ROOT / "backend" / "app" / "ai" / "artifacts"))
 
 SEED = 42
 
@@ -75,31 +77,14 @@ def _load(limit: int | None):
             index = rng.permutation(len(group))[:take]
             records.extend(group[i] for i in index)
 
-    features, bands, conditions, splits = [], [], [], []
+    rows = [record for record in records if (IMAGES / record["file"]).exists()]
     started = time.time()
-
-    for position, record in enumerate(records, start=1):
-        path = IMAGES / record["file"]
-        if not path.exists():
-            continue
-        try:
-            with Image.open(path) as image:
-                vector = extract_features(image)
-        except Exception:  # noqa: BLE001 - one bad file must not stop training
-            continue
-
-        features.append(vector)
-        bands.append(record["urgency"])
-        conditions.append(record["condition"])
-        splits.append(record["split"])
-
-        if position % 2000 == 0:
-            rate = position / (time.time() - started)
-            print(f"  {position:,}/{len(records):,} images ({rate:.0f}/s)",
-                  flush=True)
-
-    return (np.array(features, dtype=np.float32), np.array(bands),
-            np.array(conditions), np.array(splits))
+    x, _ = model_features_for_rows(rows, IMAGES, "dermnet")
+    # An unreadable file measures as all zeros; it is left out, as before.
+    readable = np.flatnonzero(np.abs(x[:, :len(FEATURE_NAMES)]).sum(axis=1) > 0)
+    rows = [rows[i] for i in readable]
+    print(f"  {len(rows):,} images measured in {time.time() - started:.0f}s", flush=True)
+    return (x[readable], np.array([row["urgency"] for row in rows]), np.array([row["condition"] for row in rows]), np.array([row["split"] for row in rows]))
 
 
 def main() -> None:
@@ -224,7 +209,7 @@ def main() -> None:
 
     ART.mkdir(parents=True, exist_ok=True)
     joblib.dump(
-        {"model": model, "features": FEATURE_NAMES, "bands": BANDS,
+        {"model": model, "features": FEATURE_NAMES, "feature_set": FEATURE_SET, "bands": BANDS,
          "urgent_threshold": urgent_at, "checked_threshold": checked_at},
         ART / "dermnet_model.joblib", compress=3,
     )
@@ -241,6 +226,7 @@ def main() -> None:
             "test_size": int(len(test_index)),
             "n_images": int(len(x)),
             "n_conditions": int(len(set(conditions.tolist()))),
+            "feature_set": FEATURE_SET,
             "seed": SEED,
         }, indent=2),
         encoding="utf-8",

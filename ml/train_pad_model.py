@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Train the smartphone lesion screen on PAD-UFES-20.
 
-Six classes over 2,298 smartphone photographs, same 32 handcrafted features
-as every other image model. The referral question is the familiar one:
+Six classes over 2,298 smartphone photographs, same features as every other
+image screen (32 handcrafted plus 768 DINOv2-small). The referral question is the familiar one:
 does this photograph show something that needs a dermatologist? A summed
 concern score across the malignant and precancerous classes, compared to a
 threshold chosen on validation for a high malignant recall.
@@ -48,7 +48,8 @@ IMAGES = IMAGING / "pad"
 LABELS = IMAGING / "pad_labels.csv"
 ART = Path(os.environ.get("SASTHOSETU_ARTIFACT_DIR", ROOT / "backend" / "app" / "ai" / "artifacts"))
 
-from imaging_training import features_for_rows, make_split, recall_threshold
+from imaging_training import make_split, model_features_for_rows, recall_threshold
+from app.ai.image_embedding import FEATURE_SET  # noqa: E402
 
 SEED = 42
 
@@ -73,7 +74,7 @@ def load_rows() -> list[dict]:
 
 
 def features_for(rows: list[dict]):
-    return features_for_rows(rows, IMAGES, "pad")
+    return model_features_for_rows(rows, IMAGES, "pad")
 
 def concern_score(proba: np.ndarray) -> np.ndarray:
     return sum(w * proba[:, c] for c, w in CONCERN_WEIGHT.items())
@@ -159,6 +160,7 @@ def main() -> None:
     joblib.dump(
         {
             "model": best_model,
+            "feature_set": FEATURE_SET,
             "classes": [CODES[c] for c in range(6)],
             "concern_weight": CONCERN_WEIGHT,
             "referral_threshold": threshold,
@@ -170,6 +172,7 @@ def main() -> None:
         json.dumps(
             {
                 "selected_model": best_name,
+                "feature_set": FEATURE_SET,
                 "validation_macro_f1": {
                     name: round(
                         f1_score(

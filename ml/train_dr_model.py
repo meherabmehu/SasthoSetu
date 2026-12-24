@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """Train the diabetic retinopathy screen on fundus photographs.
 
-Five grades over 2,750 retina photographs. The features are the same 32
-handcrafted measurements the other image models use, and the decision the
+Five grades over 2,750 retina photographs. The features are the same as the
+other image screens (32 handcrafted measurements followed by 768 DINOv2-small
+features from ``app/ai/image_embedding.py``), and the decision the
 screen serves is the one a screening programme actually makes: does this
 photograph need an ophthalmologist, and how soon?
 
@@ -49,7 +50,8 @@ IMAGES = IMAGING / "dr"
 LABELS = IMAGING / "dr_labels.csv"
 ART = Path(os.environ.get("SASTHOSETU_ARTIFACT_DIR", ROOT / "backend" / "app" / "ai" / "artifacts"))
 
-from imaging_training import features_for_rows, make_split, recall_threshold
+from imaging_training import make_split, model_features_for_rows, recall_threshold
+from app.ai.image_embedding import FEATURE_SET  # noqa: E402
 
 SEED = 42
 
@@ -77,7 +79,7 @@ def load_rows() -> list[dict]:
 
 
 def features_for(rows: list[dict]):
-    return features_for_rows(rows, IMAGES, "dr")
+    return model_features_for_rows(rows, IMAGES, "dr")
 
 def concern_score(proba: np.ndarray) -> np.ndarray:
     return sum(w * proba[:, c] for c, w in CONCERN_WEIGHT.items())
@@ -167,6 +169,7 @@ def main() -> None:
     joblib.dump(
         {
             "model": best_model,
+            "feature_set": FEATURE_SET,
             "classes": [CODES[c] for c in range(5)],
             "concern_weight": CONCERN_WEIGHT,
             "referral_threshold": threshold,
@@ -178,6 +181,7 @@ def main() -> None:
         json.dumps(
             {
                 "selected_model": best_name,
+                "feature_set": FEATURE_SET,
                 "validation_macro_f1": {
                     name: round(
                         f1_score(
