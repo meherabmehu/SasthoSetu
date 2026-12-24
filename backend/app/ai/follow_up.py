@@ -888,9 +888,15 @@ def next_questions(
     # Questions asked as danger questions here (a stiff neck with fever and
     # headache) were not history turns either.
     danger = {key for key in answers if promoted_to_danger(key, symptoms, answers, age)}
-    answered = sum(
-        1 for key, value in answers.items()
+    counted = {
+        key: value for key, value in answers.items()
         if key not in from_note and _counts_toward_cap(key, value, reported, danger)
+    }
+    answered = len(counted)
+    # Whether the patient has told us anything about the illness itself; a
+    # string of "don't know" (age and sex aside) cannot settle a doubt.
+    informative = any(
+        value not in ("unknown", "") for key, value in counted.items() if key not in ("age", "sex")
     )
     chances: list[dict] = []
     careful = False
@@ -907,7 +913,7 @@ def next_questions(
         # An emergency-type cause still open when the usual questions run out
         # (cholera behind gastroenteritis) earns the longer budget too.
         careful = serious_suspected(chances, before) or (
-            answered >= MAX_SMART_QUESTIONS and emergency_in_doubt(chances)
+            answered >= MAX_SMART_QUESTIONS and informative and emergency_in_doubt(chances)
         )
     cap = (MAX_SERIOUS_QUESTIONS if careful else MAX_SMART_QUESTIONS) if smart else MAX_HISTORY_QUESTIONS
     capped = answered >= cap

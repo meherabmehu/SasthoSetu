@@ -106,6 +106,23 @@ class EmergencyCauseInDoubtTests(unittest.TestCase):
         self.assertTrue(step["progress"]["careful"])
         self.assertTrue(step["questions"], "the interview stopped with cholera unresolved")
 
+    def test_a_patient_who_cannot_answer_is_not_kept_past_the_usual_cap(self):
+        from app.ai.smart_questions import MAX_SMART_QUESTIONS
+
+        # "Don't know" to everything after the danger page: more questions
+        # cannot settle the doubt, so the usual budget holds.
+        for note, answers in [
+            ("pet betha", {"sudden_severe_abdominal_pain": "unknown", "sex": "female", "pregnant": "unknown",
+                           "symptom:vomiting": "unknown", "symptom:diarrhea": "unknown", "severity": "unknown"}),
+            ("I have chest tightness", {"symptom:shortness_of_breath": "unknown", "symptom:sweating": "unknown",
+                                        "age": "unknown", "hx:chest:character": "unknown", "severity": "unknown",
+                                        "symptom:cough": "unknown", "symptom:high_fever": "unknown"}),
+        ]:
+            step = next_questions(note, answers=answers, age_years=30 if note == "pet betha" else None,
+                                  use_learned=False)
+            self.assertEqual(MAX_SMART_QUESTIONS, step["progress"]["limit"], note)
+            self.assertFalse(step["progress"]["careful"], note)
+
     def test_a_lone_cause_far_behind_does_not(self):
         from app.ai.smart_questions import emergency_in_doubt
 

@@ -59,7 +59,9 @@ def test_fever_aches_and_diarrhea_prioritize_hydration_and_withhold_unproven_cau
     note = "তিন দিন ধরে জ্বর, পাতলা পায়খানা, শরীর ব্যথা"
     answers = {"dengue_warning_abdomen": "no"}
     for modality in ("text", "voice", "image", "record"):
-        reply = next_questions(note, answers=answers, age_years=30, modality=modality)
+        # A voice note answers the spoken danger screen first.
+        given = {**answers, "voice_danger_screen": "no"} if modality == "voice" else answers
+        reply = next_questions(note, answers=given, age_years=30, modality=modality)
         assert [question["id"] for question in reply["questions"]] == ["diarrhea_hydration"]
     for answer in ("yes", "no", "unknown"):
         outcome = triage_symptoms(TriageRequest(

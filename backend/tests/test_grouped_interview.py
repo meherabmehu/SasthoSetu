@@ -7,7 +7,7 @@ os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-at-least-32-characters-long")
 
-from app.ai.follow_up import next_question_page, next_questions  # noqa: E402
+from app.ai.follow_up import _stand_in, next_question_page, next_questions  # noqa: E402
 from app.ai.smart_questions import MAX_SMART_QUESTIONS  # noqa: E402
 
 
@@ -79,7 +79,10 @@ class GroupedInterviewTests(unittest.TestCase):
         self.assertEqual("pregnant", _ids(after)[0])
 
     def test_pages_left_counts_the_pages_still_to_come(self):
-        pages, _ = _walk("I have chest tightness")
+        # The count assumes the usual answer to each question ("no" to a
+        # yes/no check). A "don't know" can end the interview sooner, because
+        # it cannot settle a doubt that would otherwise earn more questions.
+        pages, _ = _walk("I have chest tightness", _stand_in, limit=12)
         self.assertEqual(len(pages), pages[0]["progress"]["pages_left"])
         self.assertEqual(1, pages[-1]["progress"]["pages_left"])
         self.assertTrue(all(page["progress"]["grouped"] for page in pages))
