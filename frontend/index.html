@@ -6,183 +6,181 @@
 <meta name="description" content="SasthoSetu - AI-assisted health platform for Bangladesh">
 <meta name="theme-color" content="#1b817d">
 <title>স্বাস্থ্যসেতু · বাংলাদেশের ডিজিটাল স্বাস্থ্যসেবা</title>
-<link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" type="image/png" href="assets/icons/sasthosetu.png" sizes="192x192">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
+<link rel="stylesheet" href="assets/css/public.css">
+<style>
+body .header-actions a[href="login.html"]{background:#006c62;color:white;border:0;border-radius:50px;padding-inline:22px}
+.site-header .primary-nav.open{align-items:stretch;max-height:80svh;overflow:auto}
+.landing-hero{position:relative;isolation:isolate;display:grid;align-items:center;min-height:calc(100svh - 73px);background:#e1f0eb;color:#103a3b}
+.landing-slides,.landing-slide{position:absolute;inset:0;width:100%;height:100%}
+.landing-slides{z-index:-1}
+.landing-slide{object-fit:cover;object-position:51% top;opacity:0;transition:opacity .65s ease}
+.landing-slide.is-active{opacity:1}
+.landing-layout{width:100%;padding-block:70px 112px}
+.landing-copy{width:46%;max-width:540px}
+.landing-eyebrow{display:flex;align-items:center;gap:10px;color:#006658;font-size:.93rem;font-weight:650}
+.landing-eyebrow:before{content:"";width:36px;height:2px;background:currentColor}
+.landing-copy h1{margin:20px 0 16px;font-weight:750;font-size:clamp(2.5rem,4.7vw,4.65rem);line-height:1.23;color:#103739;text-wrap:balance}
+.landing-copy h1 span{display:block;color:#007366}
+.landing-copy p{max-width:430px;color:#304f50;font-size:clamp(1rem,1.3vw,1.2rem);line-height:1.72;margin:0}
+.landing-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.landing-actions .btn{border-radius:40px;min-height:52px;padding:12px 21px;font-weight:650}
+.landing-actions .btn-primary{background:#006c62;color:white;border-color:transparent}
+.landing-actions .btn-secondary{background:#ffffffb8;color:#09443e;border:1px solid #79a9a1}
+.landing-actions .btn:hover{background:#064943;color:white}
+.landing-copy .landing-note{font-size:.85rem;margin-top:15px}
+.landing-note:empty{display:none}
+.landing-note a{color:#004e45;font-weight:700}
+.hero-slider-controls{position:absolute;bottom:6%;display:flex;align-items:center;gap:8px}
+.hero-slider-controls button{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid #174d473d;color:#103739;background:#ffffff65;cursor:pointer;font:inherit}
+.hero-slider-controls button:hover{background:white}
+.hero-slider-controls .ui-icon,.landing-actions .ui-icon{width:20px;height:20px}
+#heroPrev svg{transform:rotate(180deg)}
+#heroPause{font-size:.78rem;border:0;background:transparent}
+.hero-slide-dots{display:flex;margin-inline:4px}
+.hero-slide-dots button{width:25px;background:transparent;border:0}
+.hero-slide-dots button:before{content:"";width:8px;height:8px;border-radius:8px;background:#7d9e98}
+.hero-slide-dots button[aria-current=true]:before{width:22px;background:#006c62}
+.hero-slide-count{font-size:.8rem;font-variant-numeric:tabular-nums}
+@media(max-width:800px), (max-aspect-ratio: 1/1){
+  .landing-hero{display:flex;flex-direction:column;min-height:calc(100svh - 73px)}
+  .landing-slides{position:relative;flex:1 0 clamp(240px,40svh,70vw);overflow:hidden}
+  .landing-slides .landing-slide{object-position:78% 12%}
+  .landing-layout{padding-block:28px 24px}
+  .landing-copy{width:100%;max-width:620px;margin:auto}
+  .landing-copy h1{font-size:clamp(2.1rem,8.5vw,3.2rem);margin:12px 0}
+  .landing-actions{margin-top:18px;gap:8px}
+  .landing-actions .btn{font-size:.93rem;padding:10px 14px;min-height:46px}
+  .hero-slider-controls{position:static;margin-top:20px}
+}
+@media(max-width:540px){
+  .landing-hero{min-height:calc(100svh - 63px)}
+  body .header-actions a[href="login.html"]{padding-inline:12px}
+}
+@media(min-aspect-ratio: 5/2) and (min-width: 801px){
+  .landing-hero{min-height:max(43vw,calc(100svh - 73px))}
+}
+@media(max-width:370px){
+  .landing-actions .btn{flex:1 1 100%}
+  .hero-slider-controls{gap:4px}
+}
+@media(prefers-reduced-motion:reduce){.landing-slides img{transition:none}}
+</style>
 </head>
 <body>
 <main id="main">
-  <section class="hero">
-    <div class="container">
-      <h1 id="heroTitle">৩ মিনিটে জানুন আপনার কী করা উচিত</h1>
-      <p id="heroText">
-        উপসর্গ বাংলায় লিখুন বা বলুন। স্বাস্থ্যসেতু আপনাকে জানাবে ঘরে যত্ন যথেষ্ট,
-        নাকি ডাক্তার দেখাতে হবে, নাকি এখনই হাসপাতালে যেতে হবে।
-      </p>
-      <div class="row mt-4" id="heroActions"></div>
-      <p class="small" id="signedOutNote" style="color:rgba(255,255,255,.92)"></p>
+  <section class="landing-hero" aria-label="SasthoSetu care stories">
+    <div class="landing-slides" aria-hidden="true">
+      <img class="landing-slide is-active" src="assets/images/home-clinic.jpg" alt="" fetchpriority="high">
+      <img class="landing-slide" src="assets/images/home-voice.jpg" alt="" loading="lazy">
+      <img class="landing-slide" src="assets/images/home-family.jpg" alt="" loading="lazy">
+    </div>
 
-      <div class="stat-strip" id="stats" aria-live="polite">
-        <div class="stat"><div class="stat-value" id="statDoctors">—</div>
-          <div class="stat-label" data-i18n="nav.doctors">ডাক্তার</div></div>
-        <div class="stat"><div class="stat-value" id="statHospitals">—</div>
-          <div class="stat-label" data-i18n="nav.hospitals">হাসপাতাল</div></div>
-        <div class="stat"><div class="stat-value" id="statBeds">—</div>
-          <div class="stat-label" data-i18n="hospital.beds">খালি শয্যা</div></div>
-        <div class="stat"><div class="stat-value">24/7</div>
-          <div class="stat-label" id="statAlways">সবসময় খোলা</div></div>
+    <div class="container landing-layout">
+      <div class="landing-copy">
+        <span class="landing-eyebrow" id="heroEyebrow">বাংলাদেশের ডিজিটাল স্বাস্থ্যসেবা</span>
+        <h1 id="heroTitle">স্বাস্থ্যসেবা এখন <span>হাতের কাছেই</span></h1>
+        <p id="heroText">বাংলায় আপনার সমস্যা জানান। কাছের ডাক্তার, হাসপাতাল ও ফার্মেসি খুঁজুন এক জায়গায়।</p>
+        <div class="landing-actions" id="heroActions"></div>
+        <p class="landing-note" id="signedOutNote"></p>
+      <div class="hero-slider-controls" role="group" aria-label="Hero image slider controls">
+      <button id="heroPrev" type="button" aria-label="আগের ছবি">‹</button>
+      <div class="hero-slide-dots" id="heroSlideDots"></div>
+      <span class="hero-slide-count" id="heroSlideCount">01 / 03</span>
+      <button id="heroPause" type="button" aria-label="স্লাইড থামান" aria-pressed="false">Ⅱ</button>
+      <button id="heroNext" type="button" aria-label="পরের ছবি">›</button>
+      </div>
       </div>
     </div>
   </section>
 
-  <section class="page">
-    <div class="container">
-      <div class="grid">
-        <a class="card" href="triage.html" style="text-decoration:none;color:inherit">
-          <div style="font-size:2rem" aria-hidden="true">🩺</div>
-          <h2 class="heading-md" data-i18n="triage.title">উপসর্গ পরীক্ষা</h2>
-          <p class="muted mb-0" id="c1">বাংলায় উপসর্গ লিখুন, সাথে সাথে পরামর্শ পান।</p>
-        </a>
-        <a class="card" href="doctors.html" style="text-decoration:none;color:inherit">
-          <div style="font-size:2rem" aria-hidden="true">👨‍⚕️</div>
-          <h2 class="heading-md" data-i18n="doctor.find">ডাক্তার খুঁজুন</h2>
-          <p class="muted mb-0" id="c2">বিএমডিসি যাচাইকৃত ডাক্তারের সাথে পরামর্শ নিন।</p>
-        </a>
-        <a class="card" href="hospitals.html" style="text-decoration:none;color:inherit">
-          <div style="font-size:2rem" aria-hidden="true">🏥</div>
-          <h2 class="heading-md" data-i18n="hospital.title">হাসপাতাল ও শয্যা</h2>
-          <p class="muted mb-0" id="c3">কোন হাসপাতালে এখন শয্যা খালি আছে দেখুন।</p>
-        </a>
-        <a class="card" href="pharmacy.html" style="text-decoration:none;color:inherit">
-          <div style="font-size:2rem" aria-hidden="true">💊</div>
-          <h2 class="heading-md" data-i18n="pharmacy.title">ওষুধ খুঁজুন</h2>
-          <p class="muted mb-0" id="c4">কাছের ফার্মেসিতে ওষুধ আছে কিনা দেখুন।</p>
-        </a>
-        <a class="card" href="verify.html" style="text-decoration:none;color:inherit">
-          <div style="font-size:2rem" aria-hidden="true">✅</div>
-          <h2 class="heading-md" data-i18n="prescription.verify">প্রেসক্রিপশন যাচাই</h2>
-          <p class="muted mb-0" id="c5">প্রেসক্রিপশন আসল কিনা যাচাই করুন।</p>
-        </a>
-        <a class="card" href="records.html" style="text-decoration:none;color:inherit">
-          <div style="font-size:2rem" aria-hidden="true">📁</div>
-          <h2 class="heading-md" data-i18n="nav.records">আমার রেকর্ড</h2>
-          <p class="muted mb-0" id="c6">আপনার সব স্বাস্থ্য তথ্য এক জায়গায়।</p>
-        </a>
-      </div>
-
-      <div class="alert alert-danger mt-4" style="margin-top:2rem">
-        <div>
-          <strong id="emgTitle">জরুরি অবস্থায়:</strong>
-          <span data-i18n="emergency.call">জাতীয় জরুরি সেবা ৯৯৯ এ কল করুন</span>
-        </div>
-      </div>
-    </div>
-  </section>
+  <div id="homeSections"></div>
 </main>
 
 <script type="module">
 import { i18n } from './assets/js/i18n.js';
-import { api, session } from './assets/js/api.js';
+import { session } from './assets/js/api.js';
 import { bootstrap } from './assets/js/page.js';
-import { escapeHtml } from './assets/js/ui.js';
+import { icon } from './assets/js/icons.js';
 
 bootstrap('index.html');
 
-const COPY = {
-  bn: {
-    heroTitle: '৩ মিনিটে জানুন আপনার কী করা উচিত',
-    heroText: 'উপসর্গ বাংলায় লিখুন বা বলুন। স্বাস্থ্যসেতু আপনাকে জানাবে ঘরে যত্ন যথেষ্ট, নাকি ডাক্তার দেখাতে হবে, নাকি এখনই হাসপাতালে যেতে হবে।',
-    statAlways: 'সবসময় খোলা',
-    c1: 'বাংলায় উপসর্গ লিখুন, সাথে সাথে পরামর্শ পান।',
-    c2: 'বিএমডিসি যাচাইকৃত ডাক্তারের সাথে পরামর্শ নিন।',
-    c3: 'কোন হাসপাতালে এখন শয্যা খালি আছে দেখুন।',
-    c4: 'কাছের ফার্মেসিতে ওষুধ আছে কিনা দেখুন।',
-    c5: 'প্রেসক্রিপশন আসল কিনা যাচাই করুন।',
-    c6: 'আপনার সব স্বাস্থ্য তথ্য এক জায়গায়।',
-    emgTitle: 'জরুরি অবস্থায়:',
-  },
-  en: {
-    heroTitle: 'Know what to do next, in three minutes',
-    heroText: 'Describe your symptoms in Bangla or English. SasthoSetu tells you whether to care for it at home, see a doctor, or go to hospital now.',
-    statAlways: 'Always open',
-    c1: 'Describe symptoms and get guidance immediately.',
-    c2: 'Consult a BMDC-verified doctor.',
-    c3: 'See which hospitals have beds free right now.',
-    c4: 'Check whether a nearby pharmacy has your medicine.',
-    c5: 'Confirm a prescription is genuine before you pay.',
-    c6: 'All of your health information in one place.',
-    emgTitle: 'In an emergency:',
-  },
+document.getElementById('heroEyebrow').textContent = i18n.lang === 'bn'
+  ? 'বাংলাদেশের ডিজিটাল স্বাস্থ্যসেবা' : 'Digital healthcare for Bangladesh';
+
+const HERO_SLIDES = {
+  bn: [
+    { title:'স্বাস্থ্যসেবা এখন', accent:'হাতের কাছেই', text:'বাংলায় আপনার সমস্যা জানান। কাছের ডাক্তার, হাসপাতাল ও ফার্মেসি খুঁজুন এক জায়গায়।' },
+    { title:'আপনার কথা', accent:'আপনার ভাষায়', text:'বাংলায় উপসর্গ লিখুন বা বলুন। কোন ধরনের সেবা প্রয়োজন তা বুঝতে প্রাথমিক নির্দেশনা পান।' },
+    { title:'পরিবারের যত্ন', accent:'ঘরের কাছেই', text:'নিজের এলাকায় চিকিৎসাসেবা খুঁজুন। যাওয়ার আগে ফোনে সময় ও শয্যার তথ্য নিশ্চিত করুন।' },
+  ],
+  en: [
+    { title:'Healthcare', accent:'closer to you', text:'Describe your symptoms in Bangla or English. Find nearby doctors, hospitals and pharmacies in one place.' },
+    { title:'Your health,', accent:'your language', text:'Speak or type your symptoms in Bangla for guidance on what kind of care to seek.' },
+    { title:'Family care', accent:'close to home', text:'Find services in your area. Call ahead to confirm opening hours and bed availability.' },
+  ],
 };
-
-function applyCopy() {
-  const copy = COPY[i18n.lang] || COPY.bn;
-  Object.entries(copy).forEach(([id, text]) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-  });
+document.getElementById('heroPrev').innerHTML=icon('arrow');
+document.getElementById('heroNext').innerHTML=icon('arrow');
+const heroImages=[...document.querySelectorAll('.landing-slide')];
+const heroDots=document.getElementById('heroSlideDots');
+const heroPause=document.getElementById('heroPause');
+let activeHeroSlide=0;
+let heroPaused=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let heroTimer=null;
+const sliderCopy=()=>HERO_SLIDES[i18n.lang==='en'?'en':'bn'];
+heroDots.innerHTML=heroImages.map((_,index)=>`<button class="hero-slide-dot" type="button" data-index="${index}" aria-label="${i18n.lang==='bn'?'স্লাইড':'Slide'} ${index+1}" aria-current="${index===0}"></button>`).join('');
+document.getElementById('heroPrev').setAttribute('aria-label',i18n.lang==='bn'?'আগের ছবি':'Previous image');
+document.getElementById('heroNext').setAttribute('aria-label',i18n.lang==='bn'?'পরের ছবি':'Next image');
+document.querySelector('.hero-slider-controls').setAttribute('aria-label',i18n.lang==='bn'?'হোম ব্যানার স্লাইড নিয়ন্ত্রণ':'Home banner slide controls');
+function scheduleHeroSlide(){
+  clearTimeout(heroTimer);
+  if(heroPaused||document.hidden)return;
+  heroTimer=setTimeout(()=>setHeroSlide(activeHeroSlide+1),6500);
 }
-applyCopy();
-
-// Feature cards point at login while signed out, so a click never lands on a
-// page that immediately redirects.
-if (!session.isAuthenticated) {
-  document.querySelectorAll('.grid a.card').forEach((card) => {
-    const target = card.getAttribute('href');
-    if (target && target !== 'verify.html') {
-      card.setAttribute('href', `login.html?next=${encodeURIComponent(target)}`);
-    }
-  });
+function setHeroSlide(index){
+  activeHeroSlide=(index+heroImages.length)%heroImages.length;
+  heroImages.forEach((image,i)=>image.classList.toggle('is-active',i===activeHeroSlide));
+  heroDots.querySelectorAll('button').forEach((dot,i)=>dot.setAttribute('aria-current',String(i===activeHeroSlide)));
+  const copy=sliderCopy()[activeHeroSlide];
+  const accent=document.createElement('span');
+  accent.textContent=copy.accent;
+  document.getElementById('heroTitle').replaceChildren(copy.title+' ',accent);
+  document.getElementById('heroText').textContent=copy.text;
+  document.getElementById('heroSlideCount').textContent=`${String(activeHeroSlide+1).padStart(2,'0')} / ${String(heroImages.length).padStart(2,'0')}`;
+  scheduleHeroSlide();
 }
+function syncHeroPause(){
+  heroPause.setAttribute('aria-pressed',String(heroPaused));
+  heroPause.setAttribute('aria-label',heroPaused?(i18n.lang==='bn'?'স্লাইড চালু করুন':'Play slides'):(i18n.lang==='bn'?'স্লাইড থামান':'Pause slides'));
+  heroPause.textContent=heroPaused?'▶':'Ⅱ';
+}
+document.getElementById('heroPrev').addEventListener('click',()=>setHeroSlide(activeHeroSlide-1));
+document.getElementById('heroNext').addEventListener('click',()=>setHeroSlide(activeHeroSlide+1));
+heroDots.addEventListener('click',(event)=>{const dot=event.target.closest('[data-index]');if(dot)setHeroSlide(Number(dot.dataset.index));});
+heroPause.addEventListener('click',()=>{heroPaused=!heroPaused;syncHeroPause();scheduleHeroSlide();});
+document.addEventListener('visibilitychange',scheduleHeroSlide);
+syncHeroPause();
+setHeroSlide(0);
 
-// Every clinical feature needs an account, so an anonymous visitor is offered
-// the way in rather than links that immediately bounce them to a login screen.
 const BN = i18n.lang === 'bn';
-const heroActions = document.getElementById('heroActions');
-const signedOutNote = document.getElementById('signedOutNote');
-
-if (session.isAuthenticated) {
-  heroActions.innerHTML = `
-    <a href="triage.html" class="btn btn-secondary">${escapeHtml(i18n.t('triage.start'))}</a>
-    <a href="recommend.html" class="btn btn-secondary">${escapeHtml(i18n.t('doctor.find'))}</a>`;
-} else {
-  heroActions.innerHTML = `
-    <a href="login.html" class="btn btn-secondary">${escapeHtml(i18n.t('auth.login'))}</a>
-    <a href="login.html#register" class="btn btn-secondary">${escapeHtml(i18n.t('auth.register'))}</a>`;
-  signedOutNote.textContent = BN
-    ? 'উপসর্গ পরীক্ষা, ডাক্তার ও ওষুধ খুঁজতে অ্যাকাউন্ট প্রয়োজন। জরুরি অবস্থায় ৯৯৯ এ কল করুন।'
-    : 'An account is needed to check symptoms, find doctors or search medicine. In an emergency call 999.';
+const careLink = page => session.isAuthenticated ? page : 'login.html?next=' + encodeURIComponent(page);
+document.getElementById('heroActions').innerHTML = `
+  <a href="${careLink('triage.html')}" class="btn btn-primary">${BN?'উপসর্গ যাচাই করুন':'Check symptoms'} ${icon('arrow')}</a>
+  <a href="${careLink('doctors.html')}" class="btn btn-secondary">${icon('doctor')} ${BN?'ডাক্তার খুঁজুন':'Find a doctor'}</a>`;
+if (!session.isAuthenticated) {
+  document.getElementById('signedOutNote').innerHTML = BN
+    ? 'নতুন ব্যবহারকারী? <a href="login.html#register">অ্যাকাউন্ট খুলুন</a>'
+    : 'New here? <a href="login.html#register">Create an account</a>';
 }
-
-async function loadStats() {
-  // Live counts come from endpoints that now require an account. A signed out
-  // visitor sees the invitation to sign in instead of four dashes.
-  if (!session.isAuthenticated) {
-    document.getElementById('stats').classList.add('hidden');
-    return;
-  }
-  try {
-    const hospitals = await api.get('/hospitals?limit=200', { cache: true });
-    document.getElementById('statHospitals').textContent = hospitals.total ?? '—';
-    const beds = (hospitals.items || []).reduce((sum, h) => sum + (h.available_beds || 0), 0);
-    document.getElementById('statBeds').textContent = beds.toLocaleString();
-  } catch {
-    // The landing page must still render if the API is unreachable.
-  }
-  try {
-    const doctors = await api.get('/doctors/match?limit=50', { cache: true });
-    document.getElementById('statDoctors').textContent = Array.isArray(doctors)
-      ? `${doctors.length}+` : '—';
-  } catch {
-    // Same: a missing statistic is not worth blocking the page for.
-  }
-}
-loadStats();
 </script>
+<script type="module" src="assets/js/home.js"></script>
 </body>
 </html>

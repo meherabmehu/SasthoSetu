@@ -85,6 +85,7 @@ def list_providers_service(
     provider_type: str | None = None,
     district: str | None = None,
     verified_only: bool = False,
+    is_verified: bool | None = None,
     limit: int = 50,
     offset: int = 0,
 ):
@@ -95,6 +96,8 @@ def list_providers_service(
         query = query.filter(Provider.district.ilike(district))
     if verified_only:
         query = query.filter(Provider.is_verified.is_(True))
+    if is_verified is not None:
+        query = query.filter(Provider.is_verified.is_(is_verified))
 
     total = query.count()
     rows = query.order_by(Provider.name).offset(offset).limit(limit).all()

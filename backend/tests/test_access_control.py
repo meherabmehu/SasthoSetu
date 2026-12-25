@@ -402,6 +402,7 @@ class NoUnguardedRouteTests(AccessTestCase):
         "/api-docs",
         "/api-redoc",
         "/api/v1/users",
+        "/api/v1/contact",
         "/api/v1/auth/login",
         "/api/v1/prescriptions/verify",
         "/api/v1/rural/sms/triage",

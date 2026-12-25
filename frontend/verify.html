@@ -6,43 +6,75 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#006b62">
 <title>প্রেসক্রিপশন যাচাই · স্বাস্থ্যসেতু</title>
-<link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" type="image/png" href="assets/icons/sasthosetu.png" sizes="192x192">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
+<link rel="stylesheet" href="assets/css/verify.css">
 </head>
 <body class="care-page">
 <main id="main" class="page care-page-main">
   <div class="container verify-shell">
-    <div class="page-head">
+    <header class="page-head no-print">
+      <span class="verify-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6ZM8 12l3 3 5-6"/></svg></span>
       <h1 data-i18n="rx.verify">প্রেসক্রিপশন যাচাই</h1>
-      <p id="subtitle" class="muted"></p>
-    </div>
-
-    <form class="card no-print" id="verifyForm">
-      <div class="field">
-        <label class="label" for="code" data-i18n="prescription.code">যাচাই কোড</label>
-        <input id="code" class="input mono" required minlength="4" maxlength="20"
-          aria-describedby="codeHint"
-          autocomplete="off" placeholder="XXXXXXXXXX">
-        <p class="hint" id="codeHint"></p>
+      <p data-en="Enter the code on a SasthoSetu prescription to check its status. No sign-in required.">স্বাস্থ্যসেতুর প্রেসক্রিপশনে থাকা কোড দিয়ে এর বর্তমান অবস্থা দেখুন। যাচাই করতে লগইন লাগবে না।</p>
+    </header>
+    <div class="verify-grid">
+      <div>
+        <form class="card no-print" id="verifyForm" novalidate>
+          <div class="field">
+            <label class="label" for="code" data-i18n="prescription.code">যাচাই কোড</label>
+            <input id="code" class="input mono" required dir="ltr" spellcheck="false"
+              aria-describedby="codeHint codeError" autocapitalize="characters"
+              autocomplete="off" placeholder="XXXXX XXXXX">
+            <p class="hint" id="codeHint" data-en="Enter 10 characters using English letters and digits. Spaces and hyphens are ignored.">ইংরেজি অক্ষর ও সংখ্যা মিলিয়ে ১০টি চিহ্ন লিখুন। স্পেস বা হাইফেন থাকলে সেগুলো বাদ যাবে।</p>
+            <p id="codeError" role="alert"></p>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" id="verifyBtn" data-i18n="prescription.verify">যাচাই করুন</button>
+          <p class="verify-privacy">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v3"/></svg>
+            <span data-en="Anyone with this code can see prescription details. Keep it private and clear the result on shared devices.">কোডটি দিয়ে প্রেসক্রিপশনের তথ্য দেখা যায়। এটি গোপন রাখুন। অন্যের ডিভাইসে কাজ শেষে ফলাফল মুছুন।</span>
+          </p>
+        </form>
+        <div id="result" class="mt-4" tabindex="-1" aria-live="polite"></div>
+        <button type="button" id="clearResult" class="btn btn-secondary btn-block no-print hidden" data-en="Clear code and result">কোড ও ফলাফল মুছুন</button>
       </div>
-      <button class="btn btn-block" type="submit" id="verifyBtn"
-        data-i18n="prescription.verify">যাচাই করুন</button>
-    </form>
-
-    <div id="result" class="mt-4" tabindex="-1" aria-live="assertive"></div>
+      <aside class="verify-guide no-print">
+        <h2 data-en="How to verify">যেভাবে যাচাই করবেন</h2>
+        <ol>
+          <li><span data-en="1">১</span><div><strong data-en="Find the code">কোডটি খুঁজুন</strong>
+            <p data-en="Look for the verification code on your prescription. In Health records, select Verify beside the relevant prescription.">প্রেসক্রিপশনের ‘যাচাই কোড’ দেখুন। স্বাস্থ্য রেকর্ডে সংশ্লিষ্ট প্রেসক্রিপশনের পাশে ‘যাচাই করুন’ চাপলেও হবে।</p></div></li>
+          <li><span data-en="2">২</span><div><strong data-en="Enter the code">কোডটি লিখুন</strong>
+            <p data-en="Type or paste the code and select Verify. Checking the code does not record dispensing.">কোড লিখে বা পেস্ট করে ‘যাচাই করুন’ চাপুন। শুধু যাচাই করলে ওষুধ সরবরাহ নথিভুক্ত হয় না।</p></div></li>
+          <li><span data-en="3">৩</span><div><strong data-en="Compare the details">তথ্য মিলিয়ে দেখুন</strong>
+            <p data-en="Compare the doctor's name, issue date, medicines and directions with your copy. Ask the prescriber about any differences.">চিকিৎসকের নাম, তারিখ, ওষুধ ও ব্যবহারের নির্দেশনা আপনার কপির সঙ্গে মেলান। অমিল থাকলে চিকিৎসকের সঙ্গে যোগাযোগ করুন।</p></div></li>
+        </ol>
+        <a id="recordsLink" href="records.html" data-en="Open health records →">স্বাস্থ্য রেকর্ড দেখুন →</a>
+      </aside>
+    </div>
+    <section class="verify-faq no-print">
+      <h2 data-en="Understanding your result">ফলাফল বুঝতে সহায়তা</h2>
+      <details><summary data-en="What does a valid result mean?">বৈধ দেখালে কী বুঝব?</summary>
+        <p data-en="The stored record passed the system checks. It has not expired, been cancelled or been marked as dispensed. Check your copy separately. This check does not assess treatment suitability.">স্বাস্থ্যসেতুর রেকর্ডের স্বাক্ষর মিলেছে, মেয়াদ আছে এবং বাতিল বা সরবরাহ হিসেবে নথিভুক্ত হয়নি। আপনার কপির তথ্য আলাদাভাবে মেলান। চিকিৎসা আপনার জন্য উপযুক্ত কি না এই যাচাইয়ে তা নির্ধারণ করা হয় না।</p></details>
+      <details><summary data-en="Why was no record found?">কোডে কোনো রেকর্ড না পেলে কী করব?</summary>
+        <p data-en="Check each character and try again. Only prescriptions issued through SasthoSetu can be checked here. If you still cannot find it, contact the issuing clinic.">কোডের প্রতিটি অক্ষর ও সংখ্যা দেখে আবার চেষ্টা করুন। এখানে শুধু স্বাস্থ্যসেতুতে তৈরি প্রেসক্রিপশন যাচাই করা যায়। তবুও না পেলে যে প্রতিষ্ঠান প্রেসক্রিপশন দিয়েছে সেখানে যোগাযোগ করুন।</p></details>
+      <details><summary data-en="What if the prescription expired, was cancelled or the signature differs?">মেয়াদ শেষ, বাতিল বা স্বাক্ষরে অমিল দেখালে কী করব?</summary>
+        <p data-en="The record cannot be verified as valid. Contact the prescriber to confirm its current status and ask if a new copy is needed.">প্রেসক্রিপশনটি বর্তমানে বৈধ হিসেবে যাচাই করা যাচ্ছে না। যিনি প্রেসক্রিপশন দিয়েছেন তাঁর কাছে বর্তমান অবস্থা ও নতুন কপি লাগবে কি না জেনে নিন।</p></details>
+      <details><summary data-en="What does already dispensed mean?">আগে সরবরাহ করা হয়েছে বলতে কী বোঝায়?</summary>
+        <p data-en="Dispensing has already been recorded against this code. If this seems incorrect, contact the pharmacy. Only confirm dispensing after the medicines have been supplied.">এই কোডে ওষুধ সরবরাহ একবার নথিভুক্ত হয়েছে। ভুল মনে হলে সংশ্লিষ্ট ফার্মেসিতে যোগাযোগ করুন। ওষুধ দেওয়ার পরই সরবরাহ নিশ্চিত করবেন।</p></details>
+    </section>
   </div>
 </main>
 
 <script type="module">
 import { i18n } from './assets/js/i18n.js';
 import { api, session } from './assets/js/api.js';
-import { bootstrap } from './assets/js/page.js';
+import { bootstrap } from './assets/js/page.js?v=51';
 import { escapeHtml, formatDate, setBusy } from './assets/js/ui.js';
 
 import { medicineDetails } from './assets/js/prescription.js';
@@ -52,17 +84,17 @@ const t = (en, bn) => i18n.lang === 'bn' ? bn : en;
 function updateLabels() {
 document.title = i18n.t('rx.verify') + ' · ' + i18n.t('app.name');
 
-document.getElementById('subtitle').textContent = i18n.lang === 'bn'
-  ? 'ওষুধ দেওয়ার আগে প্রেসক্রিপশন আসল কিনা নিশ্চিত হয়ে নিন।'
-  : 'Confirm a prescription is genuine before dispensing.';
-document.getElementById('codeHint').textContent = i18n.lang === 'bn'
-  ? 'প্রেসক্রিপশনে ছাপানো ১০ অক্ষরের কোড'
-  : 'The ten-character code printed on the prescription';
-
+document.querySelectorAll('[data-en]').forEach(el => {
+  el.dataset.bn ??= el.textContent;
+  el.textContent = t(el.dataset.en, el.dataset.bn);
+});
 }
 updateLabels();
+if (!session.isAuthenticated) document.getElementById('recordsLink').href = 'login.html?next=records.html';
 const resultEl = document.getElementById('result');
 const input = document.getElementById('code');
+const clearButton = document.getElementById('clearResult');
+const codeError = document.getElementById('codeError');
 let checked = null;
 let writing = false;
 function present() {
@@ -74,7 +106,20 @@ window.addEventListener('languagechange', () => {
   updateLabels();
   if (!writing) present();
 });
-input.oninput = () => { checked = null; resultEl.replaceChildren(); };
+function clearResult() {
+  checked = null;
+  resultEl.replaceChildren();
+  clearButton.classList.add('hidden');
+  codeError.textContent = '';
+  input.removeAttribute('aria-invalid');
+}
+input.addEventListener('input', clearResult);
+clearButton.onclick = () => {
+  if (writing) return;
+  clearResult();
+  input.value = '';
+  input.focus();
+};
 
 const params = new URLSearchParams(window.location.search);
 const initial = params.get('code') || new URLSearchParams(location.hash.slice(1)).get('code');
@@ -125,7 +170,7 @@ function renderValid(data) {
   if (dispenseBtn) {
     dispenseBtn.addEventListener('click', async () => {
       if (writing) return;
-      writing = input.disabled = document.getElementById('verifyBtn').disabled = true;
+      writing = clearButton.disabled = input.disabled = document.getElementById('verifyBtn').disabled = true;
       setBusy(dispenseBtn, true);
       try {
         await api.post('/prescriptions/dispense', {
@@ -139,7 +184,7 @@ function renderValid(data) {
         resultEl.innerHTML = `<div class="alert alert-warning">${escapeHtml(error.message)}
           ${t('Verify again to check the status.', 'অবস্থা জানতে আবার যাচাই করুন।')}</div>`;
       } finally {
-        writing = input.disabled = document.getElementById('verifyBtn').disabled = false;
+        writing = clearButton.disabled = input.disabled = document.getElementById('verifyBtn').disabled = false;
         resultEl.focus();
       }
     });
@@ -148,19 +193,33 @@ function renderValid(data) {
 
 function renderInvalid(data) {
   const reason = i18n.pick(data.reason, data.reason_bn);
+  const next = !data.verification_code
+    ? t('Check the code and try again.', 'কোডটি মিলিয়ে আবার চেষ্টা করুন।')
+    : data.already_dispensed && data.signature_valid && !data.is_cancelled && !data.is_expired
+      ? t('Contact the pharmacy if this is unexpected.', 'ভুল মনে হলে ফার্মেসিতে যোগাযোগ করুন।')
+      : t('Contact the prescriber to confirm the status.', 'প্রেসক্রিপশনদাতা চিকিৎসকের সঙ্গে যোগাযোগ করুন।');
   resultEl.innerHTML = `
     <div class="alert alert-danger">
       <div>
-        <strong>✕ ${escapeHtml(i18n.t('prescription.invalid'))}</strong>
-        <div>${escapeHtml(reason || '')}</div>
+        <strong>${t('Unable to verify as valid','বৈধ হিসেবে যাচাই করা যায়নি')}</strong>
+        <div>${escapeHtml(reason || '')}</div><div>${next}</div>
       </div>
     </div>`;
 }
 
-async function verify(code) {
+async function verify() {
   const button = document.getElementById('verifyBtn');
   if (button.disabled) return;
-  checked = null;
+  clearResult();
+  const code = input.value.replace(/[\s-]/g, '').toUpperCase();
+  if (!/^[A-HJ-NP-Z2-9]{10}$/.test(code)) {
+    codeError.textContent = t('Enter the 10-character code. I, O, 0 and 1 are never used.',
+      '১০ অক্ষরের কোডটি লিখুন। কোডে I, O, 0 বা 1 থাকে না।');
+    input.setAttribute('aria-invalid','true');
+    input.focus();
+    return;
+  }
+  input.value = code;
   input.disabled = true;
   setBusy(button, true);
   resultEl.innerHTML = '';
@@ -173,8 +232,12 @@ async function verify(code) {
     checked = data;
     present();
   } catch (error) {
-    resultEl.innerHTML = `<div class="alert alert-danger">${escapeHtml(error.message)}</div>`;
+    const message = error.status === 429
+      ? t('Too many attempts. Please wait a minute and try again.', 'অনেকবার চেষ্টা করা হয়েছে। এক মিনিট পর আবার চেষ্টা করুন।')
+      : t('Verification unavailable. Check your connection and try again.', 'যাচাই সেবা পাওয়া যাচ্ছে না। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।');
+    resultEl.innerHTML = `<div class="alert alert-warning">${message}</div>`;
   } finally {
+    clearButton.classList.remove('hidden');
     input.disabled = false;
     setBusy(button, false);
     button.textContent = i18n.t('prescription.verify');
@@ -184,11 +247,10 @@ async function verify(code) {
 
 document.getElementById('verifyForm').addEventListener('submit', (event) => {
   event.preventDefault();
-  const code = document.getElementById('code').value.trim().toUpperCase();
-  if (code.length >= 4) verify(code);
+  verify();
 });
 
-if (initial) verify(input.value);
+if (initial) verify();
 </script>
 </body>
 </html>

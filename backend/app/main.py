@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
+from app.modules.contact import router as contact_router
 from app.core.middleware import (
     RateLimitMiddleware,
     RequestContextMiddleware,
@@ -111,6 +112,7 @@ app = FastAPI(
     redoc_url="/api-redoc",
 )
 app.include_router(readiness_router)
+app.include_router(contact_router, prefix="/api/v1", tags=["Contact"])
 
 # Middleware runs bottom-up, so rate limiting is evaluated before the handler
 # and request logging wraps everything.

@@ -1,0 +1,84 @@
+.triage-page .page { padding-block: clamp(24px, 4vw, 52px); }
+.triage-page .container:has(.triage-shell) { max-width: 850px; }
+.triage-page .triage-shell {
+  display: block; border-radius: 24px; padding: clamp(16px, 3vw, 32px);
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+}
+.chat-header { display: flex; align-items: center; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.chat-header h1 { font-size: clamp(1.2rem, 3vw, 1.55rem); margin: 0; }
+.chat-header small, .chat-note { color: var(--text-muted); }
+.chat-header button { margin-left: auto; border-radius: 24px; }
+.chat-intro, .chat-message, .chat-pending {
+  padding: 14px 18px; margin-block: 18px; width: fit-content; max-width: 90%;
+  background: var(--surface-alt); border-radius: 4px 18px 18px; line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.chat-intro p { margin: 4px 0 0; }
+.chat-message strong { font-size: .8rem; display: block; margin-bottom: 3px; }
+.chat-message div { white-space: pre-wrap; }
+.from-user { margin-left: auto; background: #006c62; color: white; border-radius: 18px 4px 18px 18px; }
+.chat-pending { display: flex; align-items: center; gap: 12px; }
+.chat-options summary { font-size: .95rem; font-weight: 600; cursor: pointer; padding-bottom: 16px; }
+.chat-note { margin: 20px 0 0; line-height: 1.6; }
+#anotherChat { margin-top: 22px; }
+#followUpCard { border-radius: 4px 20px 20px; background: var(--surface-alt); box-shadow: none; }
+#followUpCard h3 { font-size: .94rem; color: var(--action); margin: 0; }
+#followUpCard .label { font-size: 1.12rem; font-weight: 650; }
+#followUpCard .chip:has(input:checked) { background: var(--selected); border-color: var(--action); }
+#followUpCard .btn { white-space: normal; }
+#continueFollowUp { border-radius: 14px; }
+#editSymptoms { border: 0; background: transparent; color: var(--action); }
+.triage-page #historySection { margin-top: 38px; }
+.triage-page #historySection h2 { font-size: 1.24rem; }
+.triage-page #history .list-item { overflow-wrap: anywhere; }
+@media(max-width:520px) {
+  .chat-header { gap: 7px; }
+  .chat-header img { width: 32px; height: 32px; }
+  .chat-header small { font-size: .75rem; }
+  .chat-header button { font-size: .8rem; padding-inline: 9px; }
+  .chat-intro, .chat-message { max-width: 96%; }
+  #followUpCard { padding: 14px; }
+}
+.triage-shell [hidden] { display: none !important; }
+.check-modes {
+  display: grid; grid-template-columns: .9fr 1.1fr; padding: 5px;
+  border-radius: 16px; background: var(--surface-alt); margin-bottom: 24px;
+}
+.check-modes button {
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  min-height: 48px; padding: 8px; border: none; border-radius: 12px;
+  background: transparent; color: var(--text-muted); cursor: pointer;
+  font: inherit; font-weight: 650;
+}
+.check-modes button[aria-pressed=true] { color: white; background: #006e65; box-shadow: var(--shadow-sm); }
+.check-modes button[aria-pressed=false]:hover { color: var(--action); }
+.check-modes svg, .check-composer svg {
+  width: 21px; height: 21px; flex: none; stroke: currentColor;
+  fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.check-composer { position: relative; }
+.check-composer textarea { display: block; min-height: 148px; border-radius: 16px; padding: 16px; line-height: 1.7; }
+.check-composer:has(.mic-btn:not([hidden])) textarea { padding-right: 68px; }
+.check-composer .mic-btn { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border-width: 1px; }
+#triageForm .label { font-size: 1rem; }
+#triageForm .hint:empty { display: none; }
+.check-review { margin-top: 12px; font-size: .92rem; }
+.check-review summary { cursor: pointer; color: var(--action); font-weight: 600; padding-block: 6px; }
+.check-review .btn { margin-top: 8px; white-space: normal; }
+#triageForm .chip { padding: 8px 14px; border-radius: 32px; }
+#triageForm .grid-2 { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+#triageForm .field { min-width: 0; }
+#triageForm :is(.input,.select,#submitBtn) { border-radius: 12px; }
+#submitBtn { min-height: 52px; }
+#imagingFields { min-width: 0; background: var(--surface-alt); padding: 18px; border-radius: 16px; }
+#imageUpload { height: auto; padding: 14px; border: 1px dashed var(--action); font-size: .9rem; }
+#imageUpload::file-selector-button { border: none; border-radius: 8px; padding: 10px; margin-right: 10px; background: var(--selected); color: var(--action); cursor: pointer; }
+#imagePreview { display: block; margin: 14px auto 0; }
+#imageFileField { margin-bottom: 0; }
+.triage-shell :is(#result,#imageResult) { scroll-margin-top: 94px; }
+@media(max-width:520px) {
+  .check-modes button { font-size: .91rem; gap: 5px; padding: 6px 3px; }
+  .check-modes svg { width: 18px; }
+  #triageForm .chip { font-size: .9rem; padding-inline: 11px; }
+  #imagingFields { padding: 12px; }
+}

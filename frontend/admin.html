@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#006b62">
 <title>প্রশাসন · স্বাস্থ্যসেতু</title>
-<link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" type="image/png" href="assets/icons/sasthosetu.png" sizes="192x192">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
 </head>
@@ -29,17 +29,94 @@
 
     <div class="tabs admin-tabs" role="tablist" aria-label="Administration sections">
       <button class="tab" role="tab" aria-selected="true" aria-controls="pending" data-panel="pending" id="t1"></button>
-      <button class="tab" role="tab" aria-selected="false" aria-controls="capacity" data-panel="capacity" id="t2" tabindex="-1"></button>
-      <button class="tab" role="tab" aria-selected="false" aria-controls="surveillance" data-panel="surveillance" id="t3" tabindex="-1"></button>
-      <button class="tab" role="tab" aria-selected="false" aria-controls="finance" data-panel="finance" id="t4" tabindex="-1"></button>
-      <button class="tab" role="tab" aria-selected="false" aria-controls="operations" data-panel="operations" id="t5" tabindex="-1"></button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="directory" data-panel="directory" id="t2" tabindex="-1"></button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="capacity" data-panel="capacity" id="t3" tabindex="-1"></button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="surveillance" data-panel="surveillance" id="t4" tabindex="-1"></button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="finance" data-panel="finance" id="t5" tabindex="-1"></button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="operations" data-panel="operations" id="t6" tabindex="-1"></button>
     </div>
 
     <section id="pending" role="tabpanel" aria-labelledby="t1" tabindex="0" aria-live="polite"></section>
-    <section id="capacity" role="tabpanel" aria-labelledby="t2" tabindex="0" class="hidden" aria-live="polite"></section>
-    <section id="surveillance" role="tabpanel" aria-labelledby="t3" tabindex="0" class="hidden" aria-live="polite"></section>
-    <section id="finance" role="tabpanel" aria-labelledby="t4" tabindex="0" class="hidden" aria-live="polite"></section>
-    <section id="operations" role="tabpanel" aria-labelledby="t5" tabindex="0" class="hidden" aria-live="polite"></section>
+    <section id="directory" role="tabpanel" aria-labelledby="t2" tabindex="0" class="hidden">
+      <div class="admin-section-intro"><h2 id="directoryTitle">হাসপাতাল directory</h2><p id="directoryIntro">প্রতিষ্ঠান যোগ, যোগাযোগের তথ্য রক্ষণাবেক্ষণ এবং ward capacity আপডেট করুন।</p></div>
+      <div class="admin-directory-grid">
+        <form id="hospitalCreateForm" class="card admin-form-card">
+          <span class="admin-eyebrow" id="createHospitalEyebrow">নতুন প্রতিষ্ঠান</span>
+          <h3 id="createHospitalTitle">হাসপাতাল যোগ করুন</h3>
+          <div class="admin-field-grid">
+            <div class="field"><label class="label" for="hospitalCode" id="hospitalCodeLabel">অনন্য কোড *</label><input id="hospitalCode" class="input" required maxlength="32" autocomplete="off" placeholder="SST-DHK-001"></div>
+            <div class="field"><label class="label" for="hospitalName" id="hospitalNameLabel">প্রতিষ্ঠানের নাম *</label><input id="hospitalName" class="input" required maxlength="200"></div>
+            <div class="field"><label class="label" for="hospitalDistrict" id="hospitalDistrictLabel">জেলা *</label><input id="hospitalDistrict" class="input" required maxlength="64"></div>
+            <div class="field"><label class="label" for="hospitalArea" id="hospitalAreaLabel">এলাকা</label><input id="hospitalArea" class="input" maxlength="120"></div>
+            <div class="field"><label class="label" for="hospitalPhone" id="hospitalPhoneLabel">ফোন</label><input id="hospitalPhone" class="input" type="tel" maxlength="32"></div>
+            <div class="field"><label class="label" for="hospitalAddress" id="hospitalAddressLabel">ঠিকানা</label><input id="hospitalAddress" class="input" maxlength="300"></div>
+            <div class="field"><label class="label" for="hospitalLatitude" id="hospitalLatitudeLabel">Latitude</label><input id="hospitalLatitude" class="input" type="number" min="-90" max="90" step="any"></div>
+            <div class="field"><label class="label" for="hospitalLongitude" id="hospitalLongitudeLabel">Longitude</label><input id="hospitalLongitude" class="input" type="number" min="-180" max="180" step="any"></div>
+          </div>
+          <label class="admin-check"><input id="hospitalEmergency" type="checkbox" checked><span id="hospitalEmergencyLabel">জরুরি বিভাগ আছে</span></label>
+          <p class="admin-data-note" id="hospitalCreateNote">প্রতিষ্ঠান যোগ করলে কোনো bed বা OT live হিসেবে ধরা হবে না। সক্ষমতা প্রতিষ্ঠান থেকে নিশ্চিত করে নথিভুক্ত করুন।</p>
+          <button class="btn" id="createHospitalButton" type="submit">হাসপাতাল যোগ করুন</button>
+          <button class="btn btn-ghost hidden" id="cancelHospitalEdit" type="button">বাতিল</button>
+          <p class="error-text" id="hospitalCreateError" role="alert"></p>
+        </form>
+        <div class="admin-directory-side">
+          <form id="wardCreateForm" class="card admin-form-card">
+            <span class="admin-eyebrow" id="wardCreateEyebrow">সেবা সক্ষমতা</span><h3 id="wardCreateTitle">নতুন ward যোগ করুন</h3>
+            <div class="admin-field-grid">
+              <div class="field"><label class="label" for="wardHospitalId" id="wardHospitalLabel">হাসপাতাল *</label><select id="wardHospitalId" class="input" required></select></div>
+              <div class="field"><label class="label" for="wardType" id="wardTypeLabel">Ward type *</label><select id="wardType" class="input"><option value="general">General</option><option value="icu">ICU</option><option value="emergency">Emergency</option><option value="hdu">HDU</option><option value="maternity">Maternity</option><option value="paediatric">Paediatric</option></select></div>
+              <div class="field"><label class="label" for="wardName" id="wardNameLabel">Ward name *</label><input id="wardName" class="input" required maxlength="120"></div>
+              <div class="field"><label class="label" for="wardTotal" id="wardTotalLabel">মোট bed *</label><input id="wardTotal" class="input" type="number" min="0" max="5000" value="0" required></div>
+              <div class="field"><label class="label" for="wardOccupied" id="wardOccupiedLabel">ব্যবহৃত bed</label><input id="wardOccupied" class="input" type="number" min="0" max="5000" value="0"></div>
+            </div>
+            <p class="admin-data-note" id="wardDataNote">Bed count staff-reported; যাত্রার আগে হাসপাতালকে ফোন করুন।</p>
+            <button class="btn btn-secondary" type="submit" id="createWardButton">Ward যোগ করুন</button><p class="error-text" id="wardCreateError" role="alert"></p>
+          </form>
+          <form id="bedUpdateForm" class="card admin-form-card">
+            <span class="admin-eyebrow" id="bedUpdateEyebrow">ধারণক্ষমতা হালনাগাদ</span><h3 id="bedUpdateTitle">Ward bed status বদলান</h3>
+            <div class="admin-field-grid">
+              <div class="field"><label class="label" for="bedHospitalId" id="bedHospitalLabel">হাসপাতাল</label><select id="bedHospitalId" class="input" required></select></div>
+              <div class="field"><label class="label" for="bedWardId" id="bedWardLabel">Ward</label><select id="bedWardId" class="input" required></select></div>
+              <div class="field"><label class="label" for="bedTotal" id="bedTotalLabel">মোট bed</label><input id="bedTotal" class="input" type="number" min="0" max="5000" required></div>
+              <div class="field"><label class="label" for="bedOccupied" id="bedOccupiedLabel">ব্যবহৃত bed</label><input id="bedOccupied" class="input" type="number" min="0" max="5000" required></div>
+            </div>
+            <button class="btn btn-secondary" type="submit" id="updateBedsButton">Bed তথ্য সংরক্ষণ</button><p class="error-text" id="bedUpdateError" role="alert"></p>
+          </form>
+        </div>
+      </div>
+      <div class="admin-directory-list-head"><div><h3 id="facilityListTitle">পরিচালিত প্রতিষ্ঠান</h3><p id="facilityListHint">সব তথ্যের উৎস ও শেষ নিশ্চিতকরণ আলাদাভাবে নথিভুক্ত করুন।</p></div><div class="row"><input id="facilitySearch" class="input" type="search" placeholder="নাম বা জেলা দিয়ে খুঁজুন" aria-label="নাম বা জেলা দিয়ে খুঁজুন"><button class="btn btn-ghost btn-sm" id="refreshDirectory" type="button">Refresh</button></div></div>
+      <div id="hospitalDirectoryList" aria-live="polite"></div>
+      <div id="directoryPagination" class="admin-directory-pagination"></div>
+      <div class="admin-section-intro admin-provider-intro"><h2 id="providerAdminTitle">ফার্মেসি ও ল্যাব প্রতিষ্ঠান</h2><p id="providerAdminSubtitle">লাইসেন্স নম্বর দেখে যাচাই করুন; seed/demo flag আসল লাইসেন্স প্রমাণ করে না।</p></div>
+      <div class="admin-directory-grid">
+        <form id="providerCreateForm" class="card admin-form-card">
+          <span class="admin-eyebrow" id="providerCreateEyebrow">নতুন partner</span><h3 id="providerCreateTitle">ফার্মেসি বা ল্যাব যোগ করুন</h3>
+          <div class="admin-field-grid">
+            <div class="field"><label class="label" for="providerCode" id="providerCodeLabel">অনন্য কোড *</label><input id="providerCode" class="input" required maxlength="32"></div>
+            <div class="field"><label class="label" for="providerName" id="providerNameLabel">প্রতিষ্ঠানের নাম *</label><input id="providerName" class="input" required maxlength="200"></div>
+            <div class="field"><label class="label" for="providerType" id="providerTypeLabel">ধরন *</label><select id="providerType" class="input"><option value="PHARMACY">ফার্মেসি</option><option value="LAB">ল্যাব</option></select></div>
+            <div class="field"><label class="label" for="providerDistrict" id="providerDistrictLabel">জেলা *</label><input id="providerDistrict" class="input" required maxlength="64"></div>
+            <div class="field"><label class="label" for="providerArea" id="providerAreaLabel">এলাকা</label><input id="providerArea" class="input" maxlength="120"></div>
+            <div class="field"><label class="label" for="providerPhone" id="providerPhoneLabel">ফোন</label><input id="providerPhone" class="input" type="tel" maxlength="32"></div>
+            <div class="field"><label class="label" for="providerLicence" id="providerLicenceLabel">লাইসেন্স নম্বর</label><input id="providerLicence" class="input" maxlength="64"></div>
+            <div class="field"><label class="label" for="providerAddress" id="providerAddressLabel">ঠিকানা</label><input id="providerAddress" class="input" maxlength="300"></div>
+          </div>
+          <p class="admin-data-note" id="providerCreateNote">তৈরির পর যাচাই অপেক্ষমাণ থাকবে। নথি দেখে Admin যাচাই করবেন।</p>
+          <button class="btn" id="providerCreateButton" type="submit">প্রতিষ্ঠান যোগ করুন</button><p id="providerCreateError" class="error-text" role="alert"></p>
+        </form>
+        <section class="card admin-form-card" aria-labelledby="providerQueueTitle">
+          <span class="admin-eyebrow" id="providerQueueEyebrow">যাচাই অপেক্ষমাণ</span><h3 id="providerQueueTitle">Provider review queue</h3>
+          <p class="admin-data-note" id="providerQueueNote">লাইসেন্স/পরিচয় যাচাই শেষ না করে verified করবেন না।</p>
+          <div id="providerReviewQueue" aria-live="polite"></div>
+          <div id="providerQueuePagination" class="admin-directory-pagination"></div>
+          <button class="btn btn-ghost btn-sm" type="button" id="refreshProviderQueue">Queue refresh</button>
+        </section>
+      </div>
+    </section>
+    <section id="capacity" role="tabpanel" aria-labelledby="t3" tabindex="0" class="hidden" aria-live="polite"></section>
+    <section id="surveillance" role="tabpanel" aria-labelledby="t4" tabindex="0" class="hidden" aria-live="polite"></section>
+    <section id="finance" role="tabpanel" aria-labelledby="t5" tabindex="0" class="hidden" aria-live="polite"></section>
+    <section id="operations" role="tabpanel" aria-labelledby="t6" tabindex="0" class="hidden" aria-live="polite"></section>
   </div>
 </main>
 
@@ -65,10 +142,188 @@ document.getElementById('subtitle').textContent = BN
   ? 'যাচাই, ধারণক্ষমতা, রোগ নজরদারি ও আর্থিক হিসাব।'
   : 'Verification, capacity, disease surveillance and settlement.';
 document.getElementById('t1').textContent = BN ? 'যাচাই অপেক্ষমাণ' : 'Pending verification';
-document.getElementById('t2').textContent = BN ? 'শয্যা ধারণক্ষমতা' : 'Bed capacity';
-document.getElementById('t3').textContent = BN ? 'রোগ নজরদারি' : 'Disease surveillance';
-document.getElementById('t4').textContent = BN ? 'আর্থিক হিসাব' : 'Settlement';
-document.getElementById('t5').textContent = BN ? 'অপারেশনস' : 'Operations';
+document.getElementById('t2').textContent = BN ? 'হাসপাতাল পরিচালনা' : 'Hospital management';
+document.getElementById('t3').textContent = BN ? 'শয্যা ধারণক্ষমতা' : 'Bed capacity';
+document.getElementById('t4').textContent = BN ? 'রোগ নজরদারি' : 'Disease surveillance';
+document.getElementById('t5').textContent = BN ? 'আর্থিক হিসাব' : 'Settlement';
+document.getElementById('t6').textContent = BN ? 'সিস্টেম' : 'System';
+
+const ADMIN_COPY = BN ? {
+  directoryTitle:'হাসপাতাল পরিচালনা', directoryIntro:'প্রতিষ্ঠান যোগ বা সম্পাদনা করুন, ward ও সক্ষমতা পরিচালনা করুন।',
+  providerAdminTitle:'ফার্মেসি ও ল্যাব প্রতিষ্ঠান',providerAdminSubtitle:'লাইসেন্স নম্বর দেখে যাচাই করুন; seed/demo flag আসল লাইসেন্স প্রমাণ করে না।',providerCreateEyebrow:'নতুন partner',providerCreateTitle:'ফার্মেসি বা ল্যাব যোগ করুন',providerCodeLabel:'অনন্য কোড *',providerNameLabel:'প্রতিষ্ঠানের নাম *',providerTypeLabel:'ধরন *',providerDistrictLabel:'জেলা *',providerAreaLabel:'এলাকা',providerPhoneLabel:'ফোন',providerLicenceLabel:'লাইসেন্স নম্বর',providerAddressLabel:'ঠিকানা',providerCreateNote:'তৈরির পর যাচাই অপেক্ষমাণ থাকবে। লাইসেন্স নথি এই prototype-এ upload হয় না; বাহ্যিক নথির সঙ্গে মিলিয়ে নিন।',providerCreateButton:'প্রতিষ্ঠান যোগ করুন',providerQueueEyebrow:'যাচাই অপেক্ষমাণ',providerQueueTitle:'Provider review queue',providerQueueNote:'লাইসেন্স/পরিচয় যাচাই শেষ না করে verified করবেন না। নথি এই prototype-এ upload হয় না।',refreshProviderQueue:'Queue refresh',
+  createHospitalEyebrow:'প্রতিষ্ঠান directory', createHospitalTitle:'হাসপাতাল যোগ করুন',
+  hospitalCodeLabel:'অনন্য কোড *',hospitalNameLabel:'প্রতিষ্ঠানের নাম *',hospitalDistrictLabel:'জেলা *',hospitalAreaLabel:'এলাকা',hospitalPhoneLabel:'ফোন',hospitalAddressLabel:'ঠিকানা',hospitalLatitudeLabel:'Latitude',hospitalLongitudeLabel:'Longitude',hospitalEmergencyLabel:'জরুরি বিভাগ আছে',hospitalCreateNote:'নতুন প্রতিষ্ঠান যোগ করলে কোনো bed বা OT live হিসেবে ধরা হবে না। সক্ষমতার তথ্য উৎসসহ নথিভুক্ত করুন।',createHospitalButton:'হাসপাতাল যোগ করুন',cancelHospitalEdit:'সম্পাদনা বাতিল',
+  wardCreateEyebrow:'সেবা সক্ষমতা',wardCreateTitle:'নতুন ward যোগ করুন',wardHospitalLabel:'হাসপাতাল *',wardTypeLabel:'Ward type *',wardNameLabel:'Ward name *',wardTotalLabel:'মোট bed *',wardOccupiedLabel:'ব্যবহৃত bed',wardDataNote:'Bed count staff-reported; রোগী পাঠানোর আগে হাসপাতালকে ফোন করুন।',createWardButton:'Ward যোগ করুন',
+  bedUpdateEyebrow:'ধারণক্ষমতা হালনাগাদ',bedUpdateTitle:'Ward bed status বদলান',bedHospitalLabel:'হাসপাতাল',bedWardLabel:'Ward',bedTotalLabel:'মোট bed',bedOccupiedLabel:'ব্যবহৃত bed',updateBedsButton:'Bed তথ্য সংরক্ষণ',facilityListTitle:'পরিচালিত প্রতিষ্ঠান',facilityListHint:'Directory তথ্য ও bed capacity হাসপাতালের সঙ্গে নিশ্চিত করুন।',refreshDirectory:'তালিকা হালনাগাদ',facilitySearch:'নাম বা জেলা দিয়ে খুঁজুন',chooseHospital:'হাসপাতাল বাছুন',chooseWard:'Ward বাছুন',searchEmpty:'এই পৃষ্ঠায় মেলানো প্রতিষ্ঠান নেই।',pageLabel:'পৃষ্ঠা',previous:'আগের',next:'পরের',edit:'সম্পাদনা',active:'সক্রিয়',emergency:'জরুরি বিভাগ',beds:'খালি bed',noWards:'Ward যোগ করা হয়নি',lastUpdated:'তথ্য সময়',capacityNote:'ডেমো/প্রতিষ্ঠান-রিপোর্টকৃত · live যাচাইকৃত নয়',created:'হাসপাতাল যোগ হয়েছে',updated:'হাসপাতালের তথ্য সংরক্ষিত হয়েছে',wardCreated:'Ward যোগ হয়েছে',bedsUpdated:'Bed তথ্য হালনাগাদ হয়েছে',duplicateCode:'এই কোডটি আগে ব্যবহার হয়েছে। অন্য কোড দিন।',
+} : {
+  directoryTitle:'Hospital management',directoryIntro:'Add or edit facilities, wards and reported capacity.',
+  providerAdminTitle:'Pharmacies and labs',providerAdminSubtitle:'Review licence details; a seeded/demo flag is not proof of a real licence.',providerCreateEyebrow:'New partner',providerCreateTitle:'Add a pharmacy or lab',providerCodeLabel:'Unique code *',providerNameLabel:'Facility name *',providerTypeLabel:'Type *',providerDistrictLabel:'District *',providerAreaLabel:'Area',providerPhoneLabel:'Phone',providerLicenceLabel:'Licence number',providerAddressLabel:'Address',providerCreateNote:'New providers remain pending. Licence documents are not uploaded in this prototype; check evidence externally.',providerCreateButton:'Add provider',providerQueueEyebrow:'Pending review',providerQueueTitle:'Provider review queue',providerQueueNote:'Verify only after checking identity and licence evidence. This prototype does not store the documents.',refreshProviderQueue:'Refresh queue',
+  createHospitalEyebrow:'Facility directory',createHospitalTitle:'Add a hospital',
+  hospitalCodeLabel:'Unique code *',hospitalNameLabel:'Facility name *',hospitalDistrictLabel:'District *',hospitalAreaLabel:'Area',hospitalPhoneLabel:'Phone',hospitalAddressLabel:'Address',hospitalLatitudeLabel:'Latitude',hospitalLongitudeLabel:'Longitude',hospitalEmergencyLabel:'Emergency department available',hospitalCreateNote:'Adding a facility does not make its bed or OT counts live. Record capacity with its source.',createHospitalButton:'Add hospital',cancelHospitalEdit:'Cancel edit',
+  wardCreateEyebrow:'Service capacity',wardCreateTitle:'Add a ward',wardHospitalLabel:'Hospital *',wardTypeLabel:'Ward type *',wardNameLabel:'Ward name *',wardTotalLabel:'Total beds *',wardOccupiedLabel:'Occupied beds',wardDataNote:'Bed counts are staff reported; call the hospital before referring a patient.',createWardButton:'Add ward',
+  bedUpdateEyebrow:'Capacity update',bedUpdateTitle:'Update ward bed status',bedHospitalLabel:'Hospital',bedWardLabel:'Ward',bedTotalLabel:'Total beds',bedOccupiedLabel:'Occupied beds',updateBedsButton:'Save bed status',facilityListTitle:'Managed facilities',facilityListHint:'Confirm directory details and capacity with each hospital.',refreshDirectory:'Refresh list',facilitySearch:'Search by name or district',chooseHospital:'Choose hospital',chooseWard:'Choose ward',searchEmpty:'No facilities match on this page.',pageLabel:'Page',previous:'Previous',next:'Next',edit:'Edit',active:'Active',emergency:'Emergency service',beds:'Available beds',noWards:'No wards added',lastUpdated:'Data time',capacityNote:'Demo/provider reported · not live verified',created:'Hospital added',updated:'Hospital details saved',wardCreated:'Ward added',bedsUpdated:'Bed status updated',duplicateCode:'That code is already in use. Choose another code.',
+};
+for (const [id, value] of Object.entries(ADMIN_COPY)) {
+  const element = document.getElementById(id);
+  if (element && !['cancelHospitalEdit','facilitySearch'].includes(id)) element.textContent = value;
+}
+document.getElementById('providerType').options[0].text=BN?'ফার্মেসি':'Pharmacy';
+document.getElementById('providerType').options[1].text=BN?'ল্যাব':'Laboratory';
+document.getElementById('facilitySearch').placeholder = ADMIN_COPY.facilitySearch;
+document.getElementById('facilitySearch').setAttribute('aria-label',ADMIN_COPY.facilitySearch);
+
+let facilityRows = [];
+let directoryOffset = 0;
+let directoryTotal = 0;
+let providerQueueOffset=0;
+let providerQueueTotal=0;
+let editingHospitalId = null;
+const DIRECTORY_LIMIT = 100;
+const hospitalCreateForm = document.getElementById('hospitalCreateForm');
+const hospitalCreateError = document.getElementById('hospitalCreateError');
+const wardCreateForm = document.getElementById('wardCreateForm');
+const wardCreateError = document.getElementById('wardCreateError');
+const bedUpdateForm = document.getElementById('bedUpdateForm');
+const bedUpdateError = document.getElementById('bedUpdateError');
+
+function fillHospitalSelect(select, rows, firstLabel) {
+  const selected = select.value;
+  select.replaceChildren(new Option(firstLabel,''));
+  for (const hospital of rows) select.add(new Option(`${hospital.name} · ${hospital.district}`,hospital.id));
+  if (rows.some((row) => row.id === selected)) select.value = selected;
+}
+
+function renderDirectoryRows() {
+  const host=document.getElementById('hospitalDirectoryList');
+  const query=document.getElementById('facilitySearch').value.trim().toLocaleLowerCase();
+  const rows=facilityRows.filter((hospital)=>`${hospital.name} ${hospital.district} ${hospital.area||''}`.toLocaleLowerCase().includes(query));
+  if (!rows.length) {host.innerHTML=emptyState('status.none','🏥');return;}
+  host.innerHTML=`<div class="admin-facility-list">${rows.map((hospital)=>{
+    const wardSummary=(hospital.wards||[]).map((ward)=>`${escapeHtml(ward.name)} · ${ward.available_beds}/${ward.total_beds}`).join('  |  ')||escapeHtml(ADMIN_COPY.noWards);
+    return `<article class="admin-facility-row"><div class="admin-facility-main"><div><span class="admin-eyebrow">${escapeHtml(hospital.code)}</span><h4>${escapeHtml(hospital.name)}</h4><p>${escapeHtml([hospital.area,hospital.district,hospital.phone].filter(Boolean).join(' · '))}</p><small>${wardSummary}</small></div><span class="badge badge-warning">${escapeHtml(ADMIN_COPY.capacityNote)}</span></div><div class="admin-facility-actions"><span>${escapeHtml(ADMIN_COPY.beds)}: <strong>${Number(hospital.available_beds||0)} / ${Number(hospital.total_beds||0)}</strong></span><button type="button" class="btn btn-secondary btn-sm editHospital" data-id="${escapeHtml(hospital.id)}">${escapeHtml(ADMIN_COPY.edit)}</button><a class="btn btn-ghost btn-sm" href="hospital-detail.html?id=${encodeURIComponent(hospital.id)}">${escapeHtml(i18n.t('action.view'))}</a></div></article>`;
+  }).join('')}</div>`;
+}
+
+async function loadDirectory(offset=directoryOffset) {
+  directoryOffset=Math.max(0,offset);
+  const host=document.getElementById('hospitalDirectoryList');
+  host.innerHTML=skeletonList(3);
+  try {
+    const data=await api.get(`/hospitals?limit=${DIRECTORY_LIMIT}&offset=${directoryOffset}`);
+    facilityRows=data.items||[];directoryTotal=data.total||0;
+    fillHospitalSelect(document.getElementById('wardHospitalId'),facilityRows,ADMIN_COPY.chooseHospital);
+    fillHospitalSelect(document.getElementById('bedHospitalId'),facilityRows,ADMIN_COPY.chooseHospital);
+    if(document.getElementById('bedHospitalId').value)syncWardOptions(document.getElementById('bedHospitalId').value);
+    renderDirectoryRows();
+    const current=Math.floor(directoryOffset/DIRECTORY_LIMIT)+1;
+    const totalPages=Math.max(1,Math.ceil(directoryTotal/DIRECTORY_LIMIT));
+    document.getElementById('directoryPagination').innerHTML=`<button class="btn btn-ghost btn-sm" id="directoryPrev" ${directoryOffset===0?'disabled':''}>← ${escapeHtml(ADMIN_COPY.previous)}</button><span>${escapeHtml(ADMIN_COPY.pageLabel)} ${current} / ${totalPages} · ${directoryTotal}</span><button class="btn btn-ghost btn-sm" id="directoryNext" ${directoryOffset+DIRECTORY_LIMIT>=directoryTotal?'disabled':''}>${escapeHtml(ADMIN_COPY.next)} →</button>`;
+  } catch(error) {host.innerHTML=errorState(error.message);document.getElementById('directoryPagination').replaceChildren();}
+}
+
+function setHospitalEdit(hospital) {
+  editingHospitalId=hospital.id;
+  const values={hospitalCode:hospital.code,hospitalName:hospital.name,hospitalDistrict:hospital.district,hospitalArea:hospital.area||'',hospitalPhone:hospital.phone||'',hospitalAddress:hospital.address||'',hospitalLatitude:hospital.latitude??'',hospitalLongitude:hospital.longitude??''};
+  for(const [id,value] of Object.entries(values))document.getElementById(id).value=value;
+  document.getElementById('hospitalEmergency').checked=Boolean(hospital.has_emergency);
+  document.getElementById('hospitalCode').disabled=true;
+  document.getElementById('createHospitalTitle').textContent=BN?'হাসপাতালের তথ্য সম্পাদনা':'Edit hospital details';
+  document.getElementById('createHospitalButton').textContent=BN?'পরিবর্তন সংরক্ষণ':'Save changes';
+  document.getElementById('cancelHospitalEdit').classList.remove('hidden');
+  hospitalCreateForm.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function clearHospitalEdit() {
+  editingHospitalId=null;hospitalCreateForm.reset();document.getElementById('hospitalEmergency').checked=true;document.getElementById('hospitalCode').disabled=false;
+  document.getElementById('createHospitalTitle').textContent=ADMIN_COPY.createHospitalTitle;document.getElementById('createHospitalButton').textContent=ADMIN_COPY.createHospitalButton;document.getElementById('cancelHospitalEdit').classList.add('hidden');hospitalCreateError.textContent='';
+}
+
+hospitalCreateForm.addEventListener('submit',async(event)=>{
+  event.preventDefault();hospitalCreateError.textContent='';
+  const val=(id)=>document.getElementById(id).value.trim();
+  const payload={code:val('hospitalCode'),name:val('hospitalName'),district:val('hospitalDistrict'),area:val('hospitalArea')||null,address:val('hospitalAddress')||null,phone:val('hospitalPhone')||null,latitude:val('hospitalLatitude')===''?null:Number(val('hospitalLatitude')),longitude:val('hospitalLongitude')===''?null:Number(val('hospitalLongitude')),has_emergency:document.getElementById('hospitalEmergency').checked};
+  const button=document.getElementById('createHospitalButton');button.disabled=true;
+  try {
+    if(editingHospitalId){const {code,...changes}=payload;await api.patch(`/hospitals/${editingHospitalId}`,changes);toast(ADMIN_COPY.updated,'success');}
+    else {await api.post('/hospitals',payload);toast(ADMIN_COPY.created,'success');}
+    clearHospitalEdit();await Promise.all([loadDirectory(0),loadMetrics()]);
+  } catch(error) {hospitalCreateError.textContent=error.status===409?ADMIN_COPY.duplicateCode:error.message;}
+  finally {button.disabled=false;}
+});
+document.getElementById('cancelHospitalEdit').addEventListener('click',clearHospitalEdit);
+document.getElementById('hospitalDirectoryList').addEventListener('click',(event)=>{
+  const button=event.target.closest('.editHospital');if(!button)return;
+  const hospital=facilityRows.find((row)=>row.id===button.dataset.id);if(hospital)setHospitalEdit(hospital);
+});
+document.getElementById('facilitySearch').addEventListener('input',renderDirectoryRows);
+document.getElementById('refreshDirectory').addEventListener('click',()=>loadDirectory(directoryOffset));
+document.getElementById('directoryPagination').addEventListener('click',(event)=>{
+  if(event.target.closest('#directoryPrev'))loadDirectory(Math.max(0,directoryOffset-DIRECTORY_LIMIT));
+  if(event.target.closest('#directoryNext'))loadDirectory(directoryOffset+DIRECTORY_LIMIT);
+});
+
+wardCreateForm.addEventListener('submit',async(event)=>{
+  event.preventDefault();wardCreateError.textContent='';
+  const hospitalId=document.getElementById('wardHospitalId').value;
+  if(!hospitalId){wardCreateError.textContent=ADMIN_COPY.chooseHospital;return;}
+  const button=document.getElementById('createWardButton');button.disabled=true;
+  try {
+    await api.post(`/hospitals/${hospitalId}/wards`,{ward_type:document.getElementById('wardType').value,name:document.getElementById('wardName').value.trim(),total_beds:Number(document.getElementById('wardTotal').value),occupied_beds:Number(document.getElementById('wardOccupied').value||0)});
+    toast(ADMIN_COPY.wardCreated,'success');wardCreateForm.reset();document.getElementById('wardTotal').value='0';document.getElementById('wardOccupied').value='0';await loadDirectory(directoryOffset);
+  } catch(error){wardCreateError.textContent=error.message;}
+  finally{button.disabled=false;}
+});
+
+function syncWardOptions(hospitalId) {
+  const wardSelect=document.getElementById('bedWardId');
+  const hospital=facilityRows.find((row)=>row.id===hospitalId);
+  wardSelect.replaceChildren(new Option(ADMIN_COPY.chooseWard,''));
+  for(const ward of hospital?.wards||[]){const option=new Option(`${ward.name} · ${ward.available_beds}/${ward.total_beds}`,ward.id);option.dataset.total=ward.total_beds;option.dataset.occupied=ward.occupied_beds;wardSelect.add(option);}
+  if(wardSelect.options.length===1){bedUpdateError.textContent=ADMIN_COPY.noWards;}
+  else bedUpdateError.textContent='';
+}
+document.getElementById('bedHospitalId').addEventListener('change',(event)=>syncWardOptions(event.target.value));
+document.getElementById('bedWardId').addEventListener('change',(event)=>{const option=event.target.selectedOptions[0];if(option?.value){document.getElementById('bedTotal').value=option.dataset.total;document.getElementById('bedOccupied').value=option.dataset.occupied;}});
+bedUpdateForm.addEventListener('submit',async(event)=>{
+  event.preventDefault();bedUpdateError.textContent='';
+  const total=Number(document.getElementById('bedTotal').value),occupied=Number(document.getElementById('bedOccupied').value);
+  if(occupied>total){bedUpdateError.textContent=BN?'ব্যবহৃত bed মোট bed-এর বেশি হতে পারে না।':'Occupied beds cannot exceed total beds.';return;}
+  const wardId=document.getElementById('bedWardId').value;if(!wardId){bedUpdateError.textContent=ADMIN_COPY.chooseWard;return;}
+  const button=document.getElementById('updateBedsButton');button.disabled=true;
+  try{await api.patch(`/wards/${wardId}/bed-status`,{total_beds:total,occupied_beds:occupied});toast(ADMIN_COPY.bedsUpdated,'success');await Promise.all([loadDirectory(directoryOffset),loadCapacity(),loadMetrics()]);}
+  catch(error){bedUpdateError.textContent=error.message;}finally{button.disabled=false;}
+});
+
+const providerCreateForm=document.getElementById('providerCreateForm');
+providerCreateForm.addEventListener('submit',async(event)=>{
+  event.preventDefault();const errorEl=document.getElementById('providerCreateError');errorEl.textContent='';
+  const button=document.getElementById('providerCreateButton');button.disabled=true;
+  const field=(id)=>document.getElementById(id).value.trim();
+  try{
+    await api.post('/providers',{code:field('providerCode'),name:field('providerName'),provider_type:field('providerType'),district:field('providerDistrict'),area:field('providerArea')||null,address:field('providerAddress')||null,phone:field('providerPhone')||null,licence_number:field('providerLicence')||null});
+    toast(BN?'প্রতিষ্ঠান যোগ হয়েছে; যাচাই বাকি':'Provider added; verification is pending','success');providerCreateForm.reset();await loadProviderQueue(0);
+  }catch(error){errorEl.textContent=error.status===409?(BN?'এই কোডটি আগে ব্যবহার হয়েছে।':'That code is already registered.'):error.message;}
+  finally{button.disabled=false;}
+});
+
+async function loadProviderQueue(offset=providerQueueOffset){
+  providerQueueOffset=Math.max(0,offset);const host=document.getElementById('providerReviewQueue');host.innerHTML=skeletonList(2);
+  try{
+    const data=await api.get(`/providers?is_verified=false&limit=100&offset=${providerQueueOffset}`);const rows=data.items||[];providerQueueTotal=data.total||0;
+    host.innerHTML=rows.length?`<div class="admin-provider-list">${rows.map((provider)=>`<article class="admin-provider-row"><div><span class="admin-eyebrow">${escapeHtml(provider.provider_type)} · ${escapeHtml(provider.code)}</span><strong>${escapeHtml(provider.name)}</strong><small>${escapeHtml([provider.district,provider.phone,provider.licence_number?`${BN?'লাইসেন্স':'Licence'} ${provider.licence_number}`:''].filter(Boolean).join(' · ')||'—')}</small></div><button type="button" class="btn btn-secondary btn-sm verifyProvider" data-id="${escapeHtml(provider.id)}">${BN?'নথি দেখে যাচাই':'Verify evidence'}</button></article>`).join('')}</div>`:emptyState('status.none','✅');
+    const current=Math.floor(providerQueueOffset/100)+1,totalPages=Math.max(1,Math.ceil(providerQueueTotal/100));
+    document.getElementById('providerQueuePagination').innerHTML=`<button type="button" class="btn btn-ghost btn-sm" id="providerQueuePrev" ${providerQueueOffset===0?'disabled':''}>← ${escapeHtml(ADMIN_COPY.previous)}</button><span>${current} / ${totalPages} · ${providerQueueTotal}</span><button type="button" class="btn btn-ghost btn-sm" id="providerQueueNext" ${providerQueueOffset+100>=providerQueueTotal?'disabled':''}>${escapeHtml(ADMIN_COPY.next)} →</button>`;
+  }catch(error){host.innerHTML=errorState(error.message);}
+}
+document.getElementById('providerReviewQueue').addEventListener('click',async(event)=>{
+  const button=event.target.closest('.verifyProvider');if(!button)return;
+  if(!window.confirm(BN?'প্রতিষ্ঠানের পরিচয় ও বর্তমান লাইসেন্স যাচাই করেছেন? নিশ্চিত হলে তবেই verified করুন।':'Have you checked the provider identity and current licence evidence? Verify only if confirmed.'))return;
+  button.disabled=true;try{await api.patch(`/providers/${button.dataset.id}/verify`,{});toast(BN?'প্রতিষ্ঠান যাচাই সম্পন্ন':'Provider verified','success');await loadProviderQueue(providerQueueOffset);}catch(error){toast(error.message,'danger');button.disabled=false;}
+});
+document.getElementById('refreshProviderQueue').addEventListener('click',()=>loadProviderQueue(providerQueueOffset));
+document.getElementById('providerQueuePagination')?.addEventListener('click',(event)=>{
+  if(event.target.closest('#providerQueuePrev'))loadProviderQueue(Math.max(0,providerQueueOffset-100));
+  if(event.target.closest('#providerQueueNext'))loadProviderQueue(providerQueueOffset+100);
+});
 
 const tabs = document.querySelectorAll('.tab');
 tabs.forEach((tab) => {
@@ -380,6 +635,8 @@ async function loadOperations() {
 }
 
 loadMetrics();
+loadDirectory(0);
+loadProviderQueue(0);
 loadPending();
 loadCapacity();
 loadSurveillance();

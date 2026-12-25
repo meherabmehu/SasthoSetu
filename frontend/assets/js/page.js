@@ -6,13 +6,16 @@ export function bootstrap(active) {
   renderChrome({ active });
   renderFooter();
   i18n.apply();
+  registerServiceWorker();
+  if (['index.html', 'about.html', 'verify.html'].includes(active)) return;
+
   const demo = document.createElement('aside');
   demo.className = 'demo-notice';
   demo.setAttribute('role', 'note');
   const renderNotice = () => {
     const description = i18n.lang === 'bn'
-      ? 'ডেমো/স্যান্ডবক্স: কোনো আসল টাকা, SMS বা IVR পাঠানো হয় না। হাসপাতালের শয্যা ও পূর্বাভাস live যাচাইকৃত তথ্য নয়। AI ফল রোগ নির্ণয় নয়—জরুরি বিপদে এখনই নিকটস্থ হাসপাতালে যান বা ৯৯৯-এ কল করুন।'
-      : 'Demo/sandbox: no real money, SMS or IVR is delivered. Bed capacity and forecasts are not verified live data. AI is not a diagnosis; for an emergency, go to the nearest hospital or call 999.';
+      ? 'ডেমো/স্যান্ডবক্স: কোনো আসল টাকা, SMS বা IVR পাঠানো হয় না। হাসপাতালের শয্যা/OT, ফার্মেসির মজুদ/দাম ও যাচাই-স্ট্যাটাস লাইভ যাচাইকৃত তথ্য নয়। AI ফল রোগ নির্ণয় নয়—জরুরি বিপদে এখনই নিকটস্থ হাসপাতালে যান বা ৯৯৯-এ কল করুন।'
+      : 'Demo/sandbox: no real money, SMS or IVR is delivered. Hospital bed/OT capacity, pharmacy stock/prices and verification badges are not verified live data. AI is not a diagnosis; for an emergency, go to the nearest hospital or call 999.';
     const details = document.createElement('details');
     details.open = !document.body.classList.contains('care-page') &&
       !['index.html', 'index.html?view=care', 'login.html'].includes(active);
@@ -27,7 +30,6 @@ export function bootstrap(active) {
   renderNotice();
   window.addEventListener('languagechange', renderNotice);
   document.querySelector('main')?.prepend(demo);
-  registerServiceWorker();
 }
 
 export function registerServiceWorker() {

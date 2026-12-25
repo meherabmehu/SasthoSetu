@@ -52,6 +52,11 @@ const TRANSLATIONS = {
     'app.tagline': 'বাংলাদেশের ডিজিটাল স্বাস্থ্যসেবা',
 
     'nav.home': 'হোম',
+    'nav.features': 'সেবা',
+    'nav.updates': 'স্বাস্থ্য সংবাদ',
+    'nav.about': 'আমাদের সম্পর্কে',
+    'nav.contact': 'যোগাযোগ',
+    'nav.more': 'আরও',
     'nav.triage': 'উপসর্গ পরীক্ষা',
     'nav.doctors': 'ডাক্তার',
     'nav.appointments': 'অ্যাপয়েন্টমেন্ট',
@@ -410,6 +415,11 @@ const TRANSLATIONS = {
     'app.tagline': "Bangladesh's digital health service",
 
     'nav.home': 'Home',
+    'nav.features': 'Features',
+    'nav.updates': 'Health news',
+    'nav.about': 'About us',
+    'nav.contact': 'Contact',
+    'nav.more': 'More',
     'nav.triage': 'Symptom check',
     'nav.doctors': 'Doctors',
     'nav.appointments': 'Appointments',

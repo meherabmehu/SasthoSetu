@@ -40,9 +40,10 @@ users rather than an afterthought.
 ## Current scope
 
 This version is a **demo/sandbox**. Payments move no real money and no SMS/IVR
-message is delivered; bed capacity, forecasts and surveillance are not verified
-live feeds. AI outputs are care-navigation/screening aids, not diagnoses; an
-emergency needs immediate local clinical care or Bangladesh's 999 service.
+message is delivered; bed/OT capacity, forecasts, pharmacy stock/prices and
+pharmacy verification badges are not verified live feeds. AI outputs are
+care-navigation/screening aids, not diagnoses; an emergency needs immediate
+local clinical care or Bangladesh's 999 service. See [About us](frontend/about.html) for our mission and prototype scope.
 Shared patient records require explicit consent for verified treating doctors.
 The TB artifact has been rebuilt under the pinned runtime and is available
 alongside pneumonia screening.
@@ -50,6 +51,11 @@ alongside pneumonia screening.
 See [implementation status](docs/IMPLEMENTATION_STATUS.md) for completed fixes,
 local verification, new pages, migrations and externally blocked work. The seven
 retrained imaging models use the grouped research evaluation linked below.
+The main `ADMIN` console includes hospital directory management, ward and
+staff-reported capacity workflows, pending doctor verification, and pharmacy/
+lab provider registration and verification review. See the
+[product overview](docs/PRODUCT_OVERVIEW.md) for prototype boundaries and data
+labels.
 
 ## What works today
 
@@ -65,7 +71,7 @@ retrained imaging models use the grouped research evaluation linked below.
 | **Hospital capacity** | Per-ward bed tracking, append-only history, emergency routing by availability then distance (demo/staff-reported unless verified) |
 | **Surge forecasting** | 24/48/72-hour per-ward bed demand, holdout MAE ≈ 2.9 beds |
 | **Surveillance** | District × disease anomaly detection for outbreak early warning |
-| **Labs & pharmacies** | Ordering, results under patient consent, generic-matched stock search |
+| **Labs & pharmacies** | Ordering, results under patient consent, generic-matched prototype stock search; seeded pharmacy verification is simulated |
 | **Payments** | Sandbox bKash, Nagad, Rocket and SSLCommerz adapters; idempotent, signature-verified and reconciled, with no real money movement |
 | **Interoperability** | FHIR R4 resources and a per-patient `$everything` bundle |
 | **Rural access** | SMS triage and IVR menu sandbox flows, plus offline CHW batch submission; no telecom delivery in this build |
@@ -139,6 +145,23 @@ or production they are created only if `SEED_DEMO_ACCOUNTS=true` is set
 deliberately; never do that on a deployment with real patient data. Seeded
 doctors and the demo doctor are fictional and are labelled "Demo profile"
 wherever they are listed.
+
+### Presentation prototype
+
+Start an isolated demo database and both local servers without using the
+database configured in `backend/.env`:
+
+```bash
+bash scripts/run_prototype_demo.sh
+```
+
+Open `http://127.0.0.1:5501/` for the public app overview, feature tour and
+health news. Open `http://127.0.0.1:5501/about.html` for the project story
+and `http://127.0.0.1:5501/index.html#contact` for enquiries. The demo uses seeded directory
+records and synthetic stock, availability and business assumptions. The
+pharmacy demo status is not proof of a current licence or live partner
+verification. See [the product overview](docs/PRODUCT_OVERVIEW.md) for the
+feature boundaries and data labels used in the presentation.
 
 ---
 

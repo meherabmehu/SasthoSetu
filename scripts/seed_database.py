@@ -484,8 +484,9 @@ def _upsert_provider(db, code, name, provider_type, district, area, phone,
     provider.district = district
     provider.area = area
     provider.phone = phone
-    # Verified, so ordering and stock search work immediately after seeding.
-    provider.is_verified = True
+    # Seed records make the demo searchable, but an open-data directory entry
+    # is not proof of a current pharmacy licence or partner identity. Keep new
+    # listings unverified until an administrator completes the real workflow.
     provider.is_active = True
     db.flush()
     return provider, created
@@ -550,6 +551,43 @@ def seed_pharmacies(db) -> int:
             )
 
     db.add_all(pending)
+
+    # A single unmistakably fictional listing exercises the verified-partner
+    # UI in local demos. It is never created in staging or production, and its
+    # badge is described in the UI as a simulated demo flag, not licence proof.
+    if settings.app_env in {"development", "test"}:
+        demo, is_new = _upsert_provider(
+            db,
+            "DEMO-PHARMACY-VERIFIED",
+            "SasthoSetu Demo Pharmacy (Simulated)",
+            "PHARMACY",
+            "Dhaka",
+            "Prototype demo",
+            None,
+            known=known,
+        )
+        demo.is_verified = True
+        created += int(is_new)
+        demo_stock = (
+            db.query(PharmacyStock)
+            .filter(
+                PharmacyStock.provider_id == demo.id,
+                PharmacyStock.generic_name == normalize_drug("Napa 500"),
+                PharmacyStock.strength == "500mg",
+            )
+            .first()
+        )
+        if not demo_stock:
+            db.add(
+                PharmacyStock(
+                    provider_id=demo.id,
+                    brand_name="Napa 500 (demo)",
+                    generic_name=normalize_drug("Napa 500"),
+                    strength="500mg",
+                    unit_price_bdt=1.50,
+                    quantity_available=42,
+                )
+            )
     return created
 
 

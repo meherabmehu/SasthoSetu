@@ -2,8 +2,6 @@
 import hashlib
 import os
 import secrets
-import smtplib
-import ssl
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from urllib.parse import quote, urlparse
@@ -11,6 +9,7 @@ from urllib.parse import quote, urlparse
 from fastapi import HTTPException
 from sqlalchemy import delete, update
 
+from app.core.mail import send_message
 from app.core.security import create_access_token, hash_password
 from app.models.account_token import AccountToken
 from app.models.user import User
@@ -78,15 +77,7 @@ def deliver_link(email, purpose, raw):
     message["Subject"] = "SasthoSetu: " + ("reset password" if purpose == "reset" else "verify email")
     message.set_content(f"Open this link within 30 minutes:\n{link}\n\n"
                         "If you did not request this, ignore this message.")
-    try:
-        with smtplib.SMTP(host, int(os.environ.get("SMTP_PORT", "587")), timeout=10) as smtp:
-            smtp.starttls(context=ssl.create_default_context())
-            username = os.environ.get("SMTP_USERNAME", "")
-            if username:
-                smtp.login(username, os.environ.get("SMTP_PASSWORD", ""))
-            smtp.send_message(message)
-    except (OSError, smtplib.SMTPException) as error:
-        raise HTTPException(status_code=503, detail="Email delivery is unavailable. Try again later.") from error
+    send_message(message)
 
 
 def request_link(email, purpose, db):

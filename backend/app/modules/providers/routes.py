@@ -83,6 +83,7 @@ def list_providers(
     provider_type: str | None = None,
     district: str | None = None,
     verified_only: bool = False,
+    is_verified: bool | None = None,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
@@ -93,6 +94,7 @@ def list_providers(
         provider_type=provider_type,
         district=district,
         verified_only=verified_only,
+        is_verified=is_verified,
         limit=limit,
         offset=offset,
     )

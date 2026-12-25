@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<link rel="icon" type="image/png" href="assets/icons/sasthosetu.png" sizes="192x192">
+
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SasthoSetu · AIBC 2026 Demo Presenter</title>
@@ -64,5 +66,10 @@
       interval = setInterval(() => { remaining--; const m = String(Math.floor(remaining / 60)).padStart(2,'0'); const s = String(remaining % 60).padStart(2,'0'); document.getElementById('timer').textContent = `${m}:${s}`; if (remaining <= 0) clearInterval(interval); }, 1000);
     };
   </script>
+
+<script type="module">
+import { renderFooter } from './assets/js/ui.js';
+renderFooter();
+</script>
 </body>
 </html>

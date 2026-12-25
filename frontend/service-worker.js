@@ -12,12 +12,16 @@
 /* Raising this discards the previous caches on activate. It must be raised
  * whenever the shell list or the caching rules change, otherwise a returning
  * visitor keeps being served the old app from their own disk. */
-const VERSION = 'v36';
+const VERSION = 'v53';
 const SHELL_CACHE = `sasthosetu-shell-${VERSION}`;
 const DATA_CACHE = `sasthosetu-data-${VERSION}`;
 
 const SHELL_ASSETS = [
   'index.html',
+  'business-impact.html',
+  'about.html',
+  'assets/css/public.css',
+  'assets/js/home.js',
   'triage.html',
   'doctors.html',
   'recommend.html',
@@ -48,12 +52,24 @@ const SHELL_ASSETS = [
   'admin.html',
   'offline.html',
   'manifest.webmanifest',
+  'assets/icons/apple-touch-icon.png',
+  'assets/icons/icon-192.png',
+  'assets/icons/icon-512.png',
+  'assets/icons/icon-maskable-512.png',
+  'assets/icons/sasthosetu.png',
+
   'assets/css/design-system.css',
   'assets/css/layout.css',
+  'assets/css/verify.css',
+  'assets/css/triage.css',
+  'assets/images/home-voice.jpg',
+  'assets/images/home-clinic.jpg',
+  'assets/images/home-family.jpg',
   'assets/js/i18n.js',
   'assets/js/api.js',
   'assets/js/ui.js',
   'assets/js/page.js',
+  'assets/js/page.js?v=51',
   'assets/js/local-search.js',
   'assets/js/voice-input.js',
   'assets/js/icons.js',

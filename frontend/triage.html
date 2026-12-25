@@ -6,30 +6,48 @@
 <meta name="description" content="SasthoSetu AI symptom check in Bangla and English">
 <meta name="theme-color" content="#1b817d">
 <title>উপসর্গ পরীক্ষা · স্বাস্থ্যসেতু</title>
-<link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" type="image/png" href="assets/icons/sasthosetu.png" sizes="192x192">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
+<link rel="stylesheet" href="assets/css/triage.css">
 </head>
-<body>
+<body class="triage-page">
 <main id="main" class="page">
   <div class="container">
-    <div class="page-head">
-      <h1 data-i18n="triage.title">উপসর্গ পরীক্ষা</h1>
-      <p data-i18n="triage.subtitle">আপনার সমস্যা বাংলায় লিখুন বা বলুন</p>
-      <a id="screeningModeLink" href="triage.html?image=1" class="btn btn-secondary mt-2" data-i18n="nav.imaging">ছবি দিয়ে পরীক্ষা</a>
-    </div>
-
     <div class="triage-shell">
-      <section class="card" aria-labelledby="formHeading">
-        <h2 id="formHeading" class="sr-only">Symptom entry</h2>
-
+      <header class="chat-header">
+        <img src="assets/icons/sasthosetu.png" alt="" width="42" height="42">
+        <div>
+          <h1 data-i18n="triage.title">উপসর্গ পরীক্ষা</h1>
+          <small data-en="SasthoSetu · Automated assistant">স্বাস্থ্যসেতু · স্বয়ংক্রিয় সহায়ক</small>
+        </div>
+        <button type="button" id="newChat" class="btn btn-secondary btn-sm" data-en="+ New chat" hidden>+ নতুন চ্যাট</button>
+      </header>
+      <div class="chat-intro">
+        <strong data-en="How are you feeling today?">আজ কী সমস্যা হচ্ছে?</strong>
+        <p id="modeGuide"></p>
+      </div>
+      <div id="chatLog" role="log" aria-live="polite" aria-labelledby="formHeading"></div>
+      <section id="chatEntry" aria-labelledby="formHeading">
+        <h2 id="formHeading" class="sr-only" data-en="Symptom conversation">উপসর্গ নিয়ে কথোপকথন</h2>
         <form id="triageForm" novalidate>
-          <template id="imagingFields">
+          <div class="check-modes" role="group" aria-labelledby="formHeading">
+            <button type="button" id="chatMode" aria-pressed="true" aria-controls="symptoms">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.4-5A9 9 0 1 1 21 11Z"/><path d="M8 10h8m-8 4h5"/></svg>
+              <span data-en="Chat">চ্যাট</span>
+            </button>
+            <button type="button" id="imageMode" aria-pressed="false" aria-controls="imagingFields">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>
+              <span data-i18n="nav.imaging">ছবি দিয়ে পরীক্ষা</span>
+            </button>
+          </div>
+          <fieldset id="imagingFields" hidden disabled>
+            <legend class="sr-only" data-i18n="nav.imaging">ছবি দিয়ে পরীক্ষা</legend>
             <div class="field">
               <label for="imageKind" class="label" data-i18n="imaging.category">ছবির ধরন</label>
               <select id="imageKind" class="select" required>
@@ -48,39 +66,12 @@
               <img id="imagePreview" alt="আপলোড করা ছবির প্রিভিউ"
                 style="max-width:100%;max-height:240px;object-fit:contain;border-radius:var(--radius)" hidden>
             </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="removePhoto" data-en="Remove photo" hidden>ছবি সরান</button>
             <p id="imageAvailability" class="hint" role="status" hidden></p>
             <p id="imageError" class="error-text" role="alert" hidden></p>
-          </template>
-          <div class="field">
-            <label class="label" for="symptoms" data-i18n="triage.symptomsLabel">আপনার উপসর্গ</label>
-            <div class="row" style="align-items:flex-start">
-              <textarea id="symptoms" class="textarea flex-1" required
-                minlength="3" maxlength="2000"
-                aria-describedby="symptomHint symptomError"
-                data-i18n-placeholder="triage.placeholder"
-                placeholder="যেমন: বুকে ব্যথা, শ্বাস নিতে কষ্ট, দুই দিন ধরে জ্বর"></textarea>
-              <button type="button" id="micBtn" class="mic-btn" aria-pressed="false"
-                data-i18n-label="triage.speak" aria-label="কথা বলে বলুন" hidden>🎤</button>
-            </div>
-            <p id="voiceStatus" class="hint" role="status"></p>
-            <label id="voiceConfirmation" hidden>
-              <input type="checkbox" id="voiceConfirmed">
-              <span data-i18n="triage.voiceConfirmed">কোন উপসর্গ আছে আর কোনটি নেই, দুটোই আমি লেখার সঙ্গে মিলিয়েছি।</span>
-            </label>
-            <p id="symptomHint" class="hint" data-i18n="triage.subtitle">
-              আপনার সমস্যা বাংলায় লিখুন বা বলুন
-            </p>
-            <p id="symptomError" class="error-text hidden" role="alert"></p>
-            <button type="button" id="reviewWording" class="btn btn-secondary"
-              aria-describedby="wordingPrivacy" data-i18n="triage.wordingReview">ঐচ্ছিক: AI দিয়ে লেখা থেকে উপসর্গ খুঁজুন</button>
-            <p class="hint" id="wordingPrivacy" data-i18n="triage.wordingPrivacy">আমরা আপনার লেখার কোনো উপসর্গ না বুঝলে এটি কাজে লাগে। চাপলে লেখাটি বাইরের AI সেবায় যাবে, তাই নাম, ফোন বা ঠিকানা লিখবেন না। ফলাফল এই বাটন দেয় না।</p>
-            <p class="hint" id="wordingStatus" role="status"></p>
-            <fieldset id="wordingSuggestions" hidden>
-              <legend data-i18n="triage.wordingConfirm">শুধু যে উপসর্গগুলো সত্যিই আছে, সেগুলো বেছে নিন</legend>
-              <div id="wordingOptions"></div>
-            </fieldset>
-          </div>
-
+          </fieldset>
+          <details class="chat-options">
+            <summary data-en="Common symptoms, age and temperature">সাধারণ উপসর্গ, বয়স ও তাপমাত্রা</summary>
           <fieldset style="border:none;padding:0;margin:0 0 1rem">
             <legend class="label" data-i18n="triage.commonLabel">সাধারণ উপসর্গ (ট্যাপ করুন)</legend>
             <div class="symptom-chips" id="chips"></div>
@@ -100,17 +91,51 @@
             </div>
           </div>
 
+          </details>
+          <div class="field">
+            <label class="label" for="symptoms" data-i18n="triage.symptomsLabel">আপনার উপসর্গ</label>
+            <div class="check-composer">
+              <textarea id="symptoms" class="textarea flex-1" required
+                minlength="3" maxlength="2000"
+                aria-describedby="symptomHint symptomError"
+                data-i18n-placeholder="triage.placeholder"
+                placeholder="যেমন: বুকে ব্যথা, শ্বাস নিতে কষ্ট, দুই দিন ধরে জ্বর"></textarea>
+              <button type="button" id="micBtn" class="mic-btn" aria-pressed="false"
+                data-i18n-label="triage.speak" aria-label="কথা বলে বলুন" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button>
+            </div>
+            <p id="voiceStatus" class="hint" role="status"></p>
+            <label id="voiceConfirmation" hidden>
+              <input type="checkbox" id="voiceConfirmed">
+              <span data-i18n="triage.voiceConfirmed">কোন উপসর্গ আছে আর কোনটি নেই, দুটোই আমি লেখার সঙ্গে মিলিয়েছি।</span>
+            </label>
+            <p id="symptomHint" class="hint" data-i18n="triage.subtitle">
+              আপনার সমস্যা বাংলায় লিখুন বা বলুন
+            </p>
+            <p id="symptomError" class="error-text hidden" role="alert"></p>
+            <details class="check-review">
+              <summary data-en="Help identifying symptoms in my text">লেখা থেকে উপসর্গ চিহ্নিত করতে সাহায্য নিন</summary>
+            <button type="button" id="reviewWording" class="btn btn-secondary"
+              aria-describedby="wordingPrivacy" data-i18n="triage.wordingReview">ঐচ্ছিক: AI দিয়ে লেখা থেকে উপসর্গ খুঁজুন</button>
+            <p class="hint" id="wordingPrivacy" data-i18n="triage.wordingPrivacy">আমরা আপনার লেখার কোনো উপসর্গ না বুঝলে এটি কাজে লাগে। চাপলে লেখাটি বাইরের AI সেবায় যাবে, তাই নাম, ফোন বা ঠিকানা লিখবেন না। ফলাফল এই বাটন দেয় না।</p>
+            <p class="hint" id="wordingStatus" role="status"></p>
+            <fieldset id="wordingSuggestions" hidden>
+              <legend data-i18n="triage.wordingConfirm">শুধু যে উপসর্গগুলো সত্যিই আছে, সেগুলো বেছে নিন</legend>
+              <div id="wordingOptions"></div>
+            </fieldset>
+            </details>
+          </div>
+
           <button type="submit" id="submitBtn" class="btn btn-block"
-            data-i18n="triage.analyze">প্রশ্নের উত্তর দিয়ে ফলাফল দেখুন</button>
+            data-en="Send message">বার্তা পাঠান</button>
         </form>
 
-        <p class="hint mt-4" data-i18n="disclaimer"></p>
       </section>
-
-      <section class="result-panel" aria-live="polite" aria-atomic="true">
+      <section class="result-panel" aria-live="polite">
         <div id="result"></div>
         <div id="imageResult"></div>
       </section>
+      <button type="button" id="anotherChat" class="btn btn-secondary" data-en="Start another check" hidden>আবার পরীক্ষা করুন</button>
+      <p class="chat-note hint" data-i18n="disclaimer"></p>
     </div>
 
     <section class="mt-4" id="historySection" hidden>
@@ -135,13 +160,16 @@ import {
 const imageParam = new URLSearchParams(location.search).get('image');
 const imageKinds = ['skin', 'xray', 'eye', 'oral'];
 let imageKind = imageKinds.includes(imageParam) ? imageParam : '';
-const hasImageContext = imageParam === '1' || Boolean(imageKind);
+let hasImageContext = imageParam === '1' || Boolean(imageKind);
 const imagingFields = document.getElementById('imagingFields');
-if (hasImageContext) imagingFields.replaceWith(imagingFields.content);
-else imagingFields.remove();
-renderChrome({ active: hasImageContext ? 'triage.html?image=1' : 'triage.html' });
+renderChrome({ active: 'triage.html' });
 registerServiceWorker();
 if (!requireAuth()) throw new Error('unauthenticated');
+if (imageParam !== null) {
+  const url = new URL(location.href);
+  url.searchParams.delete('image');
+  history.replaceState(null, '', url);
+}
 
 // Common presentations offered as one-tap chips. This is the difference
 // between usable and unusable for someone who cannot type Bangla quickly, or
@@ -199,7 +227,7 @@ function resetImageInterview() {
 }
 
 function renderImageLabels() {
-  document.title = `${i18n.t('nav.imaging')} · SasthoSetu`;
+  document.title = `${i18n.t('triage.title')} · ${i18n.t('app.name')}`;
   imagePreview.alt = i18n.t('imaging.preview');
   document.getElementById('imageTip').textContent = imageKind ? i18n.t(`${imageKind}.tips`) : '';
   const unavailable = imageModelStatus?.available === false;
@@ -229,6 +257,7 @@ function updateImagePreview(file) {
   if (imagePreview.src) URL.revokeObjectURL(imagePreview.src);
   imagePreview.removeAttribute('src');
   imagePreview.hidden = !file;
+  document.getElementById('removePhoto').hidden = !file;
   if (file) imagePreview.src = URL.createObjectURL(file);
 }
 
@@ -241,35 +270,59 @@ function validateImageSize(file) {
   return false;
 }
 
-if (hasImageContext) {
-  const switchLink = document.getElementById('screeningModeLink');
-  switchLink.href = 'triage.html';
-  switchLink.dataset.i18n = 'nav.triage';
-  document.querySelector('.page-head h1').dataset.i18n = 'nav.imaging';
-  document.querySelector('.page-head p').dataset.i18n = 'imaging.subtitle';
-  document.querySelector('label[for="symptoms"]').dataset.i18n = 'imaging.message';
-  document.getElementById('symptomHint').dataset.i18n = 'imaging.messageHint';
-  submitBtn.dataset.i18n = 'imaging.start';
-  symptomsEl.required = false;
-  imageCategory.value = imageKind;
-  imageCategory.addEventListener('change', () => {
-    imageKind = imageCategory.value;
-    const url = new URL(location.href);
-    url.searchParams.set('image', imageKind || '1');
-    history.replaceState(null, '', url);
-    resetImageInterview();
-    validateImageSize(imageUpload.files[0]);
-    updateImageCategory();
-  });
-  imageUpload.addEventListener('change', () => {
-    resetImageInterview();
-    const file = imageUpload.files[0];
-    if (!validateImageSize(file)) return;
-    updateImagePreview(file);
-  });
-  window.addEventListener('languagechange', renderImageLabels);
+const chatMode = document.getElementById('chatMode');
+const imageMode = document.getElementById('imageMode');
+if (!banglaUI) {
+  document.querySelectorAll('[data-en]').forEach(el => el.textContent = el.dataset.en);
+}
+imageCategory.value = imageKind;
+
+function setMode(withImage) {
+  if (activeInterview || submitting) return;
+  hasImageContext = withImage;
+  chatMode.setAttribute('aria-pressed', String(!withImage));
+  imageMode.setAttribute('aria-pressed', String(withImage));
+  imagingFields.hidden = imagingFields.disabled = !withImage;
+  symptomsEl.required = !withImage;
+  inputModality = withImage ? 'image' : voiceConfirmation.hidden ? 'text' : 'voice';
+  imageKind = withImage ? imageCategory.value : '';
+  resetImageInterview();
+  errorEl.classList.add('hidden');
+  symptomsEl.removeAttribute('aria-invalid');
+  const setLabel = (el, key) => {
+    el.dataset.i18n = key;
+    el.textContent = i18n.t(key);
+  };
+  setLabel(form.querySelector('label[for="symptoms"]'), withImage ? 'imaging.message' : 'triage.symptomsLabel');
+  setLabel(document.getElementById('symptomHint'), withImage ? 'imaging.messageHint' : 'triage.subtitle');
+  submitBtn.textContent = withImage ? i18n.t('imaging.start') : (banglaUI ? 'বার্তা পাঠান' : 'Send message');
+  document.getElementById('modeGuide').textContent = withImage
+    ? i18n.t('imaging.subtitle')
+    : (banglaUI ? 'কী সমস্যা হচ্ছে আর কবে থেকে হচ্ছে লিখুন বা বলুন। প্রয়োজনে আমি একবারে একটি করে প্রশ্ন করব।'
+      : 'Type or say what you feel and when it started. I’ll ask follow-up questions one at a time if needed.');
   updateImageCategory();
 }
+
+chatMode.onclick = () => { if (hasImageContext) setMode(false); };
+imageMode.onclick = () => { if (!hasImageContext) setMode(true); };
+imageCategory.addEventListener('change', () => {
+  imageKind = imageCategory.value;
+  resetImageInterview();
+  validateImageSize(imageUpload.files[0]);
+  updateImageCategory();
+});
+document.getElementById('removePhoto').onclick = () => {
+  imageUpload.value = '';
+  updateImagePreview();
+  resetImageInterview();
+  imageUpload.focus();
+};
+imageUpload.addEventListener('change', () => {
+  resetImageInterview();
+  const file = imageUpload.files[0];
+  if (validateImageSize(file)) updateImagePreview(file);
+});
+window.addEventListener('languagechange', renderImageLabels);
 
 const selected = new Set();
 
@@ -730,6 +783,53 @@ function renderResult(data) {
   resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+const chatLog = document.getElementById('chatLog');
+const entry = document.getElementById('chatEntry');
+const newChat = document.getElementById('newChat');
+const anotherChat = document.getElementById('anotherChat');
+
+function bubble(message, mine) {
+  const item = document.createElement('div');
+  item.className = 'chat-message ' + (mine ? 'from-user' : 'from-assistant');
+  const speaker = document.createElement('strong');
+  speaker.textContent = mine ? (banglaUI ? 'আপনি' : 'You') : i18n.t('app.name');
+  const content = document.createElement('div');
+  content.textContent = message;
+  item.append(speaker, content);
+  chatLog.append(item);
+}
+
+function showEntry() {
+  endInterview();
+  entry.hidden = false;
+  newChat.hidden = anotherChat.hidden = true;
+  chatLog.replaceChildren();
+  resultEl.replaceChildren();
+  imageResult.replaceChildren();
+}
+
+function startNewChat() {
+  if (submitting || voicePending) return;
+  showEntry();
+  form.reset();
+  selected.clear();
+  renderChips();
+  resetWordingReview();
+  voiceConfirmation.hidden = true;
+  document.getElementById('voiceStatus').textContent = '';
+  updateImagePreview();
+  setMode(false);
+  symptomsEl.focus();
+}
+newChat.onclick = anotherChat.onclick = startNewChat;
+
+symptomsEl.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    form.requestSubmit();
+  }
+});
+
 function endInterview() {
   activeInterview = null;
   form.inert = false;
@@ -851,6 +951,11 @@ function renderFollowUps(payload, requestError) {
     }
     for (const q of questions) {
       const value = valueOf(q);
+      const row = resultEl.querySelector(`[data-row="${CSS.escape(q.id)}"]`);
+      const answer = row.querySelector('input:checked')?.parentElement.textContent.trim()
+        || row.querySelector('.follow-up-answer')?.value.trim() || value;
+      bubble(bn ? q.text_bn : q.text_en, false);
+      bubble(answer, true);
       activeInterview.body.answers[q.id] = /^(?:not sure|unknown|জানি না|নিশ্চিত নই)$/iu.test(value) ? 'unknown' : value;
     }
     submitInterview();
@@ -869,8 +974,7 @@ function renderFollowUps(payload, requestError) {
     continueInterview();
   });
   document.getElementById('editSymptoms').addEventListener('click', () => {
-    endInterview();
-    resultEl.replaceChildren();
+    showEntry();
     symptomsEl.focus();
   });
   resultEl.querySelectorAll('[data-duration]').forEach((button) => {
@@ -969,7 +1073,7 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   if (submitting || activeInterview) return;
   const text = symptomsEl.value.trim();
-  const file = imageUpload?.files[0];
+  const file = hasImageContext ? imageUpload.files[0] : null;
 
   errorEl.classList.add('hidden');
   symptomsEl.removeAttribute('aria-invalid');
@@ -1022,6 +1126,10 @@ form.addEventListener('submit', (event) => {
   // Symptoms confirmed on the wording review are reported, not asked, so the
   // server does not count them among the eight interview questions.
   const reported = Object.keys(body.answers).map((key) => key.slice('symptom:'.length));
+  chatLog.replaceChildren();
+  const photoLabel = file ? imageCategory.selectedOptions[0].textContent : '';
+  bubble([photoLabel, text].filter(Boolean).join('\n'), true);
+  newChat.hidden = entry.hidden = true;
   activeInterview = { body, text, file, age, kind: imageKind, modality: inputModality, reported };
   submitInterview();
 });
@@ -1029,11 +1137,13 @@ form.addEventListener('submit', (event) => {
 async function submitInterview() {
   const { body, text, file, age, kind, modality, reported } = activeInterview;
   submitting = true;
+  newChat.disabled = true;
   form.inert = true;
   if (hasImageContext) imageCategory.disabled = imageUpload.disabled = true;
   setBusy(submitBtn, true, i18n.t('triage.analyzing'));
   imageResult.replaceChildren();
-  resultEl.innerHTML = `<div class="card"><div class="skeleton" style="height:80px"></div></div>`;
+  resultEl.innerHTML = `<div class="chat-pending" role="status"><span class="spinner" aria-hidden="true"></span>${banglaUI ? 'আপনার উত্তর দেখছি…' : 'Reviewing your message…'}</div>`;
+  resultEl.scrollIntoView({block:'nearest'});
 
   try {
     // The same adaptive interview is used for typed text, speech transcripts,
@@ -1045,11 +1155,12 @@ async function submitInterview() {
       observed_symptoms: reported || [],
       modality,
       image_kind: hasImageContext ? kind || null : null,
-      grouped: true,
+      grouped: false,
+      limit: 1,
     }, { auth: session.isAuthenticated });
     if (hasImageContext && !file && followUp.status !== 'emergency') {
-      resultEl.replaceChildren();
-      endInterview();
+      showEntry();
+      imageCategory.disabled = imageUpload.disabled = false;
       if (kind) showImageError(i18n.t('skin.needPhoto'), imageUpload);
       else showImageError(i18n.t('imaging.selectCategory'), imageCategory);
       return;
@@ -1082,7 +1193,7 @@ async function submitInterview() {
     if (error.status === 409 && error.body?.detail?.question) {
       renderFollowUps({ questions: [error.body.detail.question] });
     } else if (error.status === 422) {
-      endInterview();
+      showEntry();
       errorEl.textContent = error.message;
       errorEl.classList.remove('hidden');
       resultEl.innerHTML = '';
@@ -1090,12 +1201,18 @@ async function submitInterview() {
     } else if (activeInterview.prompt) {
       renderFollowUps(activeInterview.prompt, error.message);
     } else {
-      endInterview();
+      showEntry();
       resultEl.innerHTML =
         `<div class="alert alert-danger">${escapeHtml(error.message)}</div>`;
     }
   } finally {
     submitting = false;
+    newChat.disabled = false;
+    newChat.hidden = !entry.hidden;
+    anotherChat.hidden = !entry.hidden || Boolean(activeInterview);
+    if (entry.hidden && !activeInterview) {
+      (resultEl.childElementCount ? resultEl : imageResult).scrollIntoView({block:'start'});
+    }
     if (hasImageContext) imageCategory.disabled = imageUpload.disabled = false;
     setBusy(submitBtn, false);
   }
@@ -1125,6 +1242,7 @@ async function loadHistory() {
   }
 }
 
+setMode(hasImageContext);
 window.addEventListener('languagechange', renderChips);
 renderChips();
 loadHistory();

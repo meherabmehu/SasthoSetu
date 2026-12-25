@@ -1,10 +1,15 @@
 <!doctype html>
 <html lang="en">
 <head>
+<link rel="icon" type="image/png" href="assets/icons/sasthosetu.png" sizes="192x192">
+
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>SasthoSetu AI safety flow</title>
-  <style>
+
+<link rel="stylesheet" href="assets/css/design-system.css">
+<link rel="stylesheet" href="assets/css/layout.css">
+<style>
     *{box-sizing:border-box} body{margin:0;background:#071e2d;color:#f7fbfc;font-family:Arial,sans-serif}
     main{width:1920px;height:1080px;padding:74px 110px;background:radial-gradient(circle at 85% 15%,#167a7890,transparent 30%),#071e2d}
     .eyebrow{margin:0;color:#a5ead8;font-size:24px;font-weight:700;letter-spacing:3px}.title{font-size:62px;margin:18px 0 14px}.sub{font-size:26px;color:#d8e8ea;max-width:1450px;line-height:1.4}
@@ -25,5 +30,10 @@
     </section>
     <div class="safety"><b>Safety invariant:</b> an LLM or ML score can never downgrade a deterministic emergency escalation. Clinician judgment remains central.</div>
   </main>
+
+<script type="module">
+import { renderFooter } from './assets/js/ui.js';
+renderFooter();
+</script>
 </body>
 </html>

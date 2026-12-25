@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#006b62">
 <title>ওষুধ খুঁজুন · স্বাস্থ্যসেতু</title>
-<link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" type="image/png" href="assets/icons/sasthosetu.png" sizes="192x192">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/design-system.css">
 <link rel="stylesheet" href="assets/css/layout.css">
 </head>
@@ -69,11 +69,11 @@ if (!requireAuth()) throw new Error('unauthenticated');
 
 const bn = i18n.lang === 'bn';
 document.getElementById('subtitle').textContent = bn
-  ? 'ওষুধের নাম লিখে কাছের ফার্মেসি এবং দোকানের জানানো স্টক দেখুন।'
-  : 'Search by medicine name to find nearby pharmacies and stock reported by participating stores.';
+  ? 'ডেমো তালিকায় ওষুধ খুঁজুন। দোকানে ফোন করে আসল মজুদ ও দাম নিশ্চিত করুন।'
+  : 'Search prototype listings. Call the store to confirm real stock and price.';
 document.getElementById('medicineNotice').textContent = bn
-  ? 'মজুদ ও দাম ফার্মেসির দেওয়া তথ্য, পরিবর্তিত হতে পারে। যাওয়ার আগে ফোন করে নিশ্চিত করুন। প্রেসক্রিপশনের ব্র্যান্ড বা মাত্রা বদলানোর আগে চিকিৎসক বা ফার্মাসিস্টের সঙ্গে কথা বলুন।'
-  : 'Stock and prices are pharmacy-reported and can change. Call before travelling. Ask your clinician or pharmacist before changing a prescribed brand or strength.';
+  ? 'এই প্রোটোটাইপের ওষুধের মজুদ ও দাম ডেমো ডেটা; লাইভ ফার্মেসি ফিড নয়। তালিকার verification ব্যাজও সিমুলেটেড, লাইসেন্স যাচাইয়ের প্রমাণ নয়। যাওয়ার আগে দোকানে ফোন করুন; প্রেসক্রিপশনের ব্র্যান্ড বা মাত্রা বদলানোর আগে চিকিৎসক/ফার্মাসিস্টকে জিজ্ঞেস করুন।'
+  : 'Medicine stock and prices here are demo data, not a live pharmacy feed. Verification badges are simulated and do not prove a licence. Call before travelling; ask a clinician or pharmacist before changing a prescribed brand or strength.';
 document.getElementById('districtLabel').textContent =
   i18n.lang === 'bn' ? 'জেলা' : 'District';
 
@@ -133,9 +133,9 @@ form.addEventListener('submit', async (event) => {
     const rows = data.results.map((row) => `<tr>
       <td data-label="${escapeHtml(i18n.t('pharmacy.title'))}">
         <strong>${escapeHtml(row.provider_name)}</strong>
-        <span class="badge ${row.is_verified ? 'badge-success' : 'badge-warning'}">${row.is_verified
-          ? (bn ? 'যাচাইকৃত ফার্মেসি' : 'Verified pharmacy')
-          : (bn ? 'যাচাই করা হয়নি' : 'Not verified')}</span>
+        <span class="badge badge-warning">${row.is_verified
+          ? (bn ? 'ডেমো স্ট্যাটাস: যাচাইকৃত' : 'Demo status: flagged verified')
+          : (bn ? 'ডেমো তালিকা: যাচাই হয়নি' : 'Demo listing: unverified')}</span>
         <div class="small muted">${escapeHtml(row.area || '')} ${escapeHtml(row.district)}${escapeHtml(distance(row))}</div>
       </td>
       <td data-label="${escapeHtml(i18n.t('prescription.medicine'))}">

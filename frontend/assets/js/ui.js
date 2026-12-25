@@ -176,6 +176,10 @@ const NAV_BY_ROLE = {
   // Listing gated pages here would send a visitor straight to a login bounce.
   guest: [
     ['index.html', 'nav.home'],
+    ['index.html#features', 'nav.features'],
+    ['index.html#updates', 'nav.updates'],
+    ['about.html', 'nav.about'],
+    ['index.html#contact', 'nav.contact'],
     ['verify.html', 'nav.verify'],
   ],
   PATIENT: [
@@ -273,24 +277,28 @@ function restoreTypedText() {
 }
 
 export function renderChrome({ active = '' } = {}) {
+  ensureBanglaFont();
   theme.init();
 
   const user = session.user;
-  const navLink = ([href, key]) => {
-    const current = href === active;
-    return `<a href="${href}" class="navlink${current ? ' navlink-active' : ''}"
+  const allLinks = navFor(user);
+  const primaryCount = user?.role === 'PATIENT' ? 5
+    : user?.role === 'DOCTOR' || user?.role === 'ADMIN' ? 4
+      : allLinks.length;
+  const renderLink = ([href, key]) => {
+      const current = href === active;
+      return `<a href="${href}" class="navlink${current ? ' navlink-active' : ''}"
         ${current ? 'aria-current="page"' : ''} data-i18n="${key}">${escapeHtml(i18n.t(key))}</a>`;
   };
-  const destinations = navFor(user);
-  const primary = destinations.slice(0, NAV_PRIMARY);
-  const extra = destinations.slice(NAV_PRIMARY);
-  const extraActive = extra.some(([href]) => href === active);
-  const links = primary.map(navLink).join('') + (extra.length ? `
-    <div class="nav-more" id="navMore">
-      <button type="button" class="navlink nav-more-btn${extraActive ? ' navlink-active' : ''}" id="navMoreBtn"
-        aria-expanded="false" aria-controls="navMoreList">${i18n.lang === 'bn' ? 'আরও' : 'More'} ▾</button>
-      <div class="nav-more-list" id="navMoreList">${extra.map(navLink).join('')}</div>
-    </div>` : '');
+  const links = allLinks.slice(0, primaryCount).map(renderLink).join('');
+  const overflowLinks = allLinks.slice(primaryCount);
+  const moreActive = overflowLinks.some(([href]) => href === active);
+  const moreMenu = overflowLinks.length
+    ? `<details class="nav-more${moreActive ? ' nav-more-current' : ''}">
+         <summary data-i18n="nav.more">${escapeHtml(i18n.t('nav.more'))}</summary>
+         <div class="nav-more-menu">${overflowLinks.map(renderLink).join('')}</div>
+       </details>`
+    : '';
 
   const authArea = session.isAuthenticated
     ? `<button class="btn btn-ghost btn-sm" id="logoutBtn" data-i18n="nav.logout">${escapeHtml(i18n.t('nav.logout'))}</button>`
@@ -313,7 +321,7 @@ export function renderChrome({ active = '' } = {}) {
     <a class="skip-link" href="#main">${i18n.lang === 'bn' ? 'মূল অংশে যান' : 'Skip to content'}</a>
     <div class="header-inner container">
       <a class="brand" href="index.html" aria-label="${escapeHtml(i18n.t('app.name') + ' ' + i18n.t('app.tagline'))}">
-        <span class="brand-mark" aria-hidden="true">✚</span>
+        <img class="brand-mark" src="assets/icons/sasthosetu.png" width="44" height="44" alt="">
         <span class="brand-text">
           <strong data-i18n="app.name">${escapeHtml(i18n.t('app.name'))}</strong>
           <small data-i18n="app.tagline">${escapeHtml(i18n.t('app.tagline'))}</small>
@@ -321,7 +329,7 @@ export function renderChrome({ active = '' } = {}) {
       </a>
       <button class="nav-toggle btn btn-ghost btn-sm" id="navToggle"
         aria-expanded="false" aria-controls="primaryNav" aria-label="Menu">☰</button>
-      <nav class="primary-nav" id="primaryNav" aria-label="Primary">${links}</nav>
+      <nav class="primary-nav" id="primaryNav" aria-label="Primary">${links}${moreMenu}</nav>
       <div class="header-actions">
         ${bell}
         <button class="btn btn-ghost btn-sm" id="langBtn" aria-label="${i18n.lang === 'bn' ? 'EN: Switch to English' : 'বাং: বাংলায় পরিবর্তন'}">
@@ -338,6 +346,22 @@ export function renderChrome({ active = '' } = {}) {
     </div>`;
 
   document.body.prepend(header);
+  if (active === 'index.html' && !user) {
+    const links = header.querySelectorAll('#primaryNav .navlink');
+    const syncSection = () => {
+      const section = location.hash === '#how' ? '#features' : location.hash;
+      const target = active + section;
+      const current = allLinks.some(([href]) => href === target) ? target : active;
+      links.forEach(link => {
+        const selected = link.getAttribute('href') === current;
+        link.classList.toggle('navlink-active', selected);
+        if (selected) link.setAttribute('aria-current', current === active ? 'page' : 'location');
+        else link.removeAttribute('aria-current');
+      });
+    };
+    syncSection();
+    window.addEventListener('hashchange', syncSection);
+  }
   enhanceTabs();
   const main = document.getElementById('main');
   if (main) {
@@ -408,6 +432,11 @@ export function renderChrome({ active = '' } = {}) {
     const open = nav.classList.toggle('open');
     event.currentTarget.setAttribute('aria-expanded', String(open));
   });
+  header.querySelector('#primaryNav').addEventListener('click', event => {
+    if (!event.target.closest('a')) return;
+    event.currentTarget.classList.remove('open');
+    header.querySelector('#navToggle').setAttribute('aria-expanded', 'false');
+  });
   header.addEventListener('keydown', (event) => {
     const nav = header.querySelector('#primaryNav');
     if (event.key === 'Escape' && nav.classList.contains('open')) {
@@ -415,6 +444,12 @@ export function renderChrome({ active = '' } = {}) {
       const toggle = header.querySelector('#navToggle');
       toggle.setAttribute('aria-expanded', 'false');
       toggle.focus();
+    } else if (event.key === 'Escape') {
+      const more = header.querySelector('.nav-more[open]');
+      if (more) {
+        more.open = false;
+        more.querySelector('summary').focus();
+      }
     }
   });
   const logout = header.querySelector('#logoutBtn');
@@ -462,20 +497,99 @@ export function renderChrome({ active = '' } = {}) {
 }
 
 export function renderFooter() {
+  ensureBanglaFont();
   const footer = document.createElement('footer');
   footer.className = 'site-footer no-print';
+  const label = (bn, en) => i18n.lang === 'bn' ? bn : en;
+  const name = escapeHtml(i18n.t('app.name'));
+  const group = (title, links) => `
+    <nav class="footer-links" aria-label="${title}">
+      <strong>${title}</strong>
+      ${links.map(([href, text]) => `<a href="${href}">${text}</a>`).join('')}
+    </nav>`;
   footer.innerHTML = `
-    <div class="container">
-      <p class="small muted mb-0">
-        <strong data-i18n="app.name">${escapeHtml(i18n.t('app.name'))}</strong> ·
-        <span data-i18n="disclaimer">${escapeHtml(i18n.t('disclaimer'))}</span>
-      </p>
-      <p class="tiny subtle mb-0">
-        <span data-i18n="emergency.call">${escapeHtml(i18n.t('emergency.call'))}</span>
-      </p>
+    <div class="container footer-layout">
+      <div class="footer-brand">
+        <a class="brand footer-logo" href="index.html">
+          <img class="brand-mark" src="assets/icons/sasthosetu.png" width="44" height="44" alt="">
+          <strong>${name}</strong>
+        </a>
+        <a class="footer-email" href="mailto:info@sasthosetu.org">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>
+          </svg>
+          info@sasthosetu.org
+        </a>
+        <nav class="footer-social" aria-label="${label('সামাজিক যোগাযোগমাধ্যম', 'Social media')}">
+          <a href="https://www.facebook.com/sasthosetubd/" target="_blank" rel="noopener noreferrer" aria-label="Facebook @sasthosetubd" title="Facebook">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 23V13h3.5l.6-4H14V6.6c0-1.2.4-2.1 2.2-2.1H18V1.2C17.4 1.1 16.2 1 15 1c-3.2 0-5.3 2-5.3 5.5V9H6v4h3.7v10Z"/></svg>
+          </a>
+          <a href="https://www.instagram.com/sasthosetubd/" target="_blank" rel="noopener noreferrer" aria-label="Instagram @sasthosetubd" title="Instagram">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="17.7" cy="6.4" r="1.2" fill="currentColor" stroke="none"/></svg>
+          </a>
+          <a href="https://www.linkedin.com/company/sasthosetubd/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn SasthoSetu BD" title="LinkedIn">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="4.5" r="2.4"/><path d="M2.4 8.5h4.2V22H2.4zM9.3 8.5h4V10.4c.8-1.4 2.2-2.3 4.2-2.3 4 0 4.7 2.5 4.7 6.2V22H18v-6.9c0-1.7 0-3.4-2.2-3.4s-2.3 1.8-2.3 3.3v7H9.3z"/></svg>
+          </a>
+        </nav>
+        <svg class="footer-bridge" viewBox="0 0 300 74" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <circle cx="214" cy="27" r="16" fill="currentColor" opacity=".22" stroke="none"/>
+          <path d="M2 51H298M24 51Q62 48 92 12Q148 71 204 12Q234 48 273 51M92 7V58M204 7V58M72 31V51M112 30V51M130 39V51M148 42V51M166 39V51M184 30V51M224 31V51"/>
+          <path opacity=".6" d="M12 59H112M184 59H287M57 66H140M156 66H244M116 72H180M132 13q6 -4 11 1q5 -5 11 -1M154 6q4 -3 8 1q4 -4 8 -1"/>
+        </svg>
+      </div>
+      ${group(label('স্বাস্থ্যসেবা', 'Find care'), [
+        ['triage.html', label('উপসর্গ যাচাই', 'Check symptoms')],
+        ['doctors.html', label('ডাক্তার খুঁজুন', 'Find a doctor')],
+        ['hospitals.html', label('হাসপাতাল খুঁজুন', 'Find a hospital')],
+        ['pharmacy.html', label('ওষুধ খুঁজুন', 'Find medicine')],
+      ])}
+      ${group(label('স্বাস্থ্যসেতু সম্পর্কে', 'About SasthoSetu'), [
+        ['index.html#features', label('আমাদের সেবা', 'Our services')],
+        ['index.html#updates', label('স্বাস্থ্য সংবাদ', 'Health news')],
+        ['about.html', label('আমাদের সম্পর্কে', 'About us')],
+        ['index.html#how', label('ব্যবহারবিধি', 'How it works')],
+        ['index.html#contact', label('যোগাযোগ', 'Contact')],
+        ['docs.html', label('ডকুমেন্টেশন', 'Documentation')],
+      ])}
+      <div class="footer-emergency">
+        <strong>${label('জরুরি সহায়তা', 'Emergency help')}</strong>
+        <p>${label('জরুরি অবস্থায় সরাসরি জাতীয় জরুরি সেবায় কল করুন।', 'In an emergency, call Bangladesh’s national emergency service directly.')}</p>
+        <a class="footer-call" href="tel:999">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h4l2 5-3 2a16 16 0 0 0 7 7l2-3 5 2v4q0 2-3 1C10 20 4 14 3 6Q2 3 4 3Z"/></svg>
+          ${label('৯৯৯-এ কল করুন', 'Call 999')}
+        </a>
+      </div>
+    </div>
+    <div class="container footer-note">
+      <span data-i18n="disclaimer">${escapeHtml(i18n.t('disclaimer'))}</span>
+      ${label('সেবার তথ্য সংশ্লিষ্ট প্রতিষ্ঠানে নিশ্চিত করুন।', 'Confirm service details with the provider.')}
+    </div>
+    <div class="footer-base">
+      <div class="container footer-bottom">
+        <span>© ${new Date().getFullYear()} ${name} · ${label('প্রোটোটাইপ', 'Prototype')}</span>
+        ${session.isAuthenticated ? '' : `<a href="login.html">${label('লগইন', 'Sign in')}</a>`}
+        <a href="#">${label('উপরে ফিরুন', 'Back to top')} <span aria-hidden="true">↑</span></a>
+      </div>
     </div>`;
   document.body.appendChild(footer);
   return footer;
+}
+
+function ensureBanglaFont() {
+  if (document.querySelector('link[href*="family=Noto+Sans+Bengali"]')) return;
+  const preconnect = document.createElement('link');
+  preconnect.rel = 'preconnect';
+  preconnect.href = 'https://fonts.googleapis.com';
+  document.head.appendChild(preconnect);
+  const fontOrigin = document.createElement('link');
+  fontOrigin.rel = 'preconnect';
+  fontOrigin.href = 'https://fonts.gstatic.com';
+  fontOrigin.crossOrigin = 'anonymous';
+  document.head.appendChild(fontOrigin);
+  const font = document.createElement('link');
+  font.rel = 'stylesheet';
+  font.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap';
+  document.head.appendChild(font);
 }
 
 /* ------------------------------------------------------------- guards etc */
