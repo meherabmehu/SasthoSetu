@@ -1062,6 +1062,7 @@ body:has(#bookingDialog[open]) { overflow: hidden; }
 .nav-more-list { display: contents; }
 @media (min-width: 1081px) {
   .primary-nav { flex-wrap: nowrap; }
+  .primary-nav > *, .brand { flex-shrink: 0; }
   .nav-more-list {
     display: none;
     position: absolute;

@@ -367,6 +367,27 @@ export function renderChrome({ active = '' } = {}) {
     document.addEventListener('click', (event) => {
       if (!more.contains(event.target)) setMore(false);
     });
+    // Letter widths differ between computers. Links that do not fit the row
+    // move behind "More" rather than squeezing or covering one another.
+    const nav = header.querySelector('#primaryNav');
+    const list = more.querySelector('#navMoreList');
+    const fitRow = () => {
+      while (list.firstElementChild?.dataset.moved) more.before(list.firstElementChild);
+      nav.querySelectorAll(':scope > [data-moved]').forEach((link) => delete link.dataset.moved);
+      if (getComputedStyle(moreBtn).display !== 'none') {
+        while (nav.scrollWidth > nav.clientWidth && more.previousElementSibling) {
+          const link = more.previousElementSibling;
+          link.dataset.moved = 'true';
+          list.prepend(link);
+        }
+      }
+      moreBtn.classList.toggle('navlink-active', Boolean(
+        getComputedStyle(moreBtn).display !== 'none' && list.querySelector('.navlink-active'),
+      ));
+    };
+    fitRow();
+    window.addEventListener('resize', fitRow);
+    document.fonts?.ready.then(fitRow);
     more.addEventListener('focusout', (event) => {
       if (event.relatedTarget && !more.contains(event.relatedTarget)) setMore(false);
     });
