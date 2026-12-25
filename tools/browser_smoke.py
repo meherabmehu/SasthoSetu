@@ -167,6 +167,16 @@ def run():
 
         page.goto(BASE + "/triage.html")
         page.locator("#chips .chip").first.wait_for()
+        # Switching language must not lose what the patient typed.
+        page.locator("#symptoms").fill("typed before switching")
+        with page.expect_navigation():
+            page.locator("#langBtn").click()
+        page.locator("#chips .chip").first.wait_for()
+        assert page.locator("#symptoms").input_value() == "typed before switching"
+        assert page.evaluate("sessionStorage.getItem('sasthosetu.typed')") is None
+        with page.expect_navigation():
+            page.locator("#langBtn").click()
+        page.locator("#chips .chip").first.wait_for()
         page.locator("#symptoms").fill("fever and cough")
         with page.expect_response(lambda response: response.url.endswith("/triage/follow-up")) as simple:
             page.locator("#submitBtn").click()
@@ -395,7 +405,8 @@ def run():
         page.locator("button[data-result]").first.wait_for()
         page.locator("button[data-result]").first.click()
         page.locator("#summary").fill("QA result: normal blood count")
-        page.locator("#resultForm button").click()
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#publishResult").click()
         page.get_by_text("QA result: normal blood count", exact=True).first.wait_for()
 
         sign_in("patient")
