@@ -25,7 +25,7 @@ from PIL import Image
 
 from .image_embedding import ImageFeatures
 from .artifact_loading import IncompatibleArtifact, load_artifact
-from .image_safety import validate_image_quality
+from .image_safety import require_xray_film, validate_image_quality
 
 _ART = Path(__file__).resolve().parent / "artifacts"
 
@@ -214,6 +214,7 @@ def assess_chest_xray(payload: bytes, age: Optional[int] = None) -> dict:
         min_std=3.0,
         min_detail=0.008,
     )
+    require_xray_film(image)
     features = ImageFeatures(image)
 
     probabilities = model.predict_proba(features.for_bundle(bundle))[0]
