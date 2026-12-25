@@ -1,3 +1,5 @@
+import logging
+import time
 from typing import Literal
 
 from fastapi import APIRouter
@@ -8,6 +10,7 @@ from fastapi import Query
 from sqlalchemy.orm import Session
 
 from app.ai.follow_up import next_questions
+from app.ai.observability import record_event
 from app.core.dependencies import get_db
 from app.core.security import get_current_user
 
@@ -23,6 +26,7 @@ from app.modules.triage_sessions.service import (
 )
 
 router = APIRouter()
+logger = logging.getLogger("sasthosetu.triage")
 
 
 @router.post("/triage/sessions")
@@ -52,7 +56,8 @@ def create_triage_session(
                 "message": "Answer the required follow-up question before requesting an assessment.",
                 "question": state["questions"][0],
             })
-    return create_triage_session_service(
+    started = time.perf_counter()
+    result = create_triage_session_service(
         payload,
         current_user,
         db,
@@ -61,6 +66,22 @@ def create_triage_session(
         longitude=longitude,
         reviewed_interview=interview is not None,
     )
+    # Counted for the operations page: outcome and timing, never the symptoms.
+    # The patient's result must not depend on this succeeding.
+    try:
+        record_event(
+            db,
+            feature="triage",
+            model_version=result.get("model_version") or "unknown",
+            outcome=str(result["triage_level"]),
+            latency_ms=round((time.perf_counter() - started) * 1000, 2),
+            low_confidence=bool(result.get("low_confidence")),
+            age_years=payload.age_years,
+        )
+    except Exception:
+        db.rollback()
+        logger.exception("Could not record the assessment in operations telemetry")
+    return result
 
 
 @router.get("/triage/sessions/mine")
