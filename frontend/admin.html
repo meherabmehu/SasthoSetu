@@ -256,8 +256,8 @@ function forecastPanel(host) {
           ${ward.forecast.map((point, index) => `<td data-label="${head[index + 3]}">${point.predicted_occupied}${point.surge_alert
             ? ` <span class="badge badge-danger">${BN ? 'প্রায় পূর্ণ' : 'Nearly full'}</span>` : ''}</td>`).join('')}
         </tr>`).join('')}</tbody></table>`;
-    } catch (error) {
-      table.textContent = error.message;
+    } catch {
+      table.textContent = BN ? 'পূর্বাভাস এখন দেখানো যাচ্ছে না।' : 'The forecast is not available right now.';
     }
   }
   select.addEventListener('change', load);

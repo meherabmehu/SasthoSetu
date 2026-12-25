@@ -22,7 +22,9 @@ data/real/imaging/msld
 data/real/imaging/dr
 data/real/imaging/oral
 data/triage
-data/surge
+data/surge/*
+# The demo bed forecast reads this committed copy at request time.
+!data/surge/bed_utilization.csv.gz
 data/surveillance
 .ruff_cache
 .pytest_cache

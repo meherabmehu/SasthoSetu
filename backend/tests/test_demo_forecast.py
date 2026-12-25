@@ -5,7 +5,8 @@ import subprocess
 import tempfile
 import unittest
 import uuid
-from pathlib import Path
+from fnmatch import fnmatchcase
+from pathlib import Path, PurePosixPath
 from unittest.mock import patch
 
 os.environ["APP_ENV"] = "test"
@@ -38,6 +39,19 @@ class DemoForecastTests(unittest.TestCase):
         if tracked.returncode != 0:
             self.skipTest("not a git checkout")
         self.assertEqual(HISTORY, tracked.stdout.strip())
+
+    def test_the_server_image_includes_the_history(self):
+        """.dockerignore decides what reaches the server; the last match wins."""
+        included = True
+        for line in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines():
+            rule = line.strip()
+            if not rule or rule.startswith("#"):
+                continue
+            pattern = rule.lstrip("!").rstrip("/")
+            parents = [HISTORY, *(str(p) for p in PurePosixPath(HISTORY).parents if str(p) != ".")]
+            if any(fnmatchcase(path, pattern) for path in parents):
+                included = rule.startswith("!")
+        self.assertTrue(included, ".dockerignore keeps the forecast history out of the image")
 
     def test_the_forecast_runs_from_the_committed_copy_alone(self):
         with tempfile.TemporaryDirectory() as folder:
