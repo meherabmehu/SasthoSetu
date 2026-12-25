@@ -1,4 +1,4 @@
-# 🩺 SasthoSetu — সাস্থ্যসেতু
+# 🩺 SasthoSetu — স্বাস্থ্যসেতু
 
 **AI-assisted health platform for Bangladesh.** Bilingual symptom triage, doctor
 matching and booking, teleconsultation, cryptographically verifiable
@@ -25,7 +25,8 @@ until an administrator verifies the BMDC number.
 
 ## Why this exists
 
-Bangladesh has roughly 3 doctors per 10,000 people against a WHO minimum of 10.
+Bangladesh has about 7.2 doctors per 10,000 people (WHO, 2023), and patients pay
+79% of health spending themselves (World Bank, 2023).
 Patients travel hours for advice that a safe triage answer could have replaced,
 prescriptions are filled incorrectly at unregulated counters, and no unified
 record follows a patient between facilities.
