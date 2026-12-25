@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#006b62">
-<title>প্রশাসন · সাস্থ্যসেতু</title>
+<title>প্রশাসন · স্বাস্থ্যসেতু</title>
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -58,7 +58,7 @@ if (!requireAuth('ADMIN')) throw new Error('unauthorised');
 const BN = i18n.lang === 'bn';
 document.querySelector('[role="tablist"]').setAttribute('aria-label', BN ? 'প্রশাসনিক বিভাগ' : 'Administration sections');
 document.getElementById('title').textContent = BN ? 'প্রশাসন' : 'Administration';
-document.getElementById('eyebrow').textContent = BN ? 'সাস্থ্যসেতু · প্রশাসন' : 'SASTHOSETU · ADMIN';
+document.getElementById('eyebrow').textContent = BN ? 'স্বাস্থ্যসেতু · প্রশাসন' : 'SASTHOSETU · ADMIN';
 document.getElementById('docsAdminLink').textContent = BN ? 'ডকুমেন্টেশন প্রকাশনা' : 'Documentation publishing';
 document.getElementById('publicLink').textContent = BN ? 'সেবা পোর্টাল' : 'Open service portal';
 document.getElementById('subtitle').textContent = BN
@@ -214,9 +214,54 @@ async function loadCapacity() {
         <th>${BN ? 'ব্যবহার' : 'Occupancy'}</th>
         <th></th>
       </tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    forecastPanel(host);
   } catch (error) {
     host.innerHTML = errorState(error.message);
   }
+}
+
+/* The forecast model was trained on simulated bed logs for five sample
+   hospitals, so it is shown here as a demonstration and never on a real
+   hospital's page. */
+const SAMPLE_HOSPITALS = [
+  ['H001', 'A'], ['H002', 'B'], ['H003', 'C'], ['H004', 'D'], ['H005', 'E'],
+];
+const FORECAST_WARDS = { general: ['সাধারণ', 'General'], icu: ['আইসিইউ', 'ICU'], emergency: ['জরুরি', 'Emergency'] };
+
+function forecastPanel(host) {
+  const panel = document.createElement('section');
+  panel.className = 'card mt-4';
+  panel.innerHTML = `
+    <h2 class="heading-sm">${BN ? '৭২ ঘণ্টার শয্যা পূর্বাভাস (ডেমো)' : '72-hour bed forecast (demo)'}</h2>
+    <p class="hint">${BN
+      ? 'কৃত্রিম তথ্যে তৈরি পাঁচটি নমুনা হাসপাতাল। কোনো আসল হাসপাতালের তথ্য নয়।'
+      : 'Five sample hospitals built from simulated data. Not a record of any real hospital.'}</p>
+    <label class="label" for="forecastHospital">${BN ? 'নমুনা হাসপাতাল' : 'Sample hospital'}</label>
+    <select class="select" id="forecastHospital" style="max-width:320px">${SAMPLE_HOSPITALS.map(([code, name]) =>
+      `<option value="${code}">${BN ? 'নমুনা হাসপাতাল' : 'Sample hospital'} ${name}</option>`).join('')}</select>
+    <div class="table-wrap mt-4" id="forecastTable" tabindex="0" role="region"
+      aria-label="${BN ? 'শয্যা পূর্বাভাস' : 'Bed forecast'}"></div>`;
+  host.append(panel);
+  const select = panel.querySelector('select');
+  const table = panel.querySelector('#forecastTable');
+  async function load() {
+    try {
+      const data = await api.get(`/hospitals/${select.value}/surge-forecast`);
+      const head = [BN ? 'ওয়ার্ড' : 'Ward', BN ? 'মোট শয্যা' : 'Beds', BN ? 'এখন ভর্তি' : 'Occupied now',
+        ...[24, 48, 72].map((h) => (BN ? `${h} ঘণ্টা পরে` : `In ${h} hours`))];
+      table.innerHTML = `<table class="table"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead>
+        <tbody>${data.wards.map((ward) => `<tr>
+          <th scope="row">${escapeHtml((FORECAST_WARDS[ward.ward_type] || [ward.ward_type, ward.ward_type])[BN ? 0 : 1])}</th>
+          <td data-label="${head[1]}">${ward.capacity}</td><td data-label="${head[2]}">${ward.current_occupied}</td>
+          ${ward.forecast.map((point, index) => `<td data-label="${head[index + 3]}">${point.predicted_occupied}${point.surge_alert
+            ? ` <span class="badge badge-danger">${BN ? 'প্রায় পূর্ণ' : 'Nearly full'}</span>` : ''}</td>`).join('')}
+        </tr>`).join('')}</tbody></table>`;
+    } catch (error) {
+      table.textContent = error.message;
+    }
+  }
+  select.addEventListener('change', load);
+  load();
 }
 
 async function loadSurveillance() {

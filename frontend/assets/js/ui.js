@@ -168,6 +168,9 @@ export function severityChip(level) {
 
 /* ------------------------------------------------------------------ chrome */
 
+// How many links stay in the header row; the rest go behind "More".
+const NAV_PRIMARY = 6;
+
 const NAV_BY_ROLE = {
   // Signed out, only what actually works without an account is offered.
   // Listing gated pages here would send a visitor straight to a login bounce.
@@ -178,15 +181,15 @@ const NAV_BY_ROLE = {
   PATIENT: [
     ['index.html', 'nav.home'],
     ['triage.html', 'nav.triage'],
-    ['triage.html?image=1', 'nav.imaging'],
     ['recommend.html', 'nav.doctors'],
     ['appointments.html', 'nav.appointments'],
+    ['records.html', 'nav.records'],
+    ['hospitals.html', 'nav.hospitals'],
+    ['triage.html?image=1', 'nav.imaging'],
     ['consultations.html', 'consult.title'],
     ['review.html', 'review.title'],
-    ['records.html', 'nav.records'],
     ['labs.html', 'nav.labs'],
     ['provider.html', 'nav.provider'],
-    ['hospitals.html', 'nav.hospitals'],
     ['map.html', 'nav.map'],
     ['pharmacy.html', 'nav.pharmacy'],
     ['account.html', 'nav.account'],
@@ -239,17 +242,55 @@ function updateNotificationBadge(badgeEl, userId) {
     .catch(() => {});
 }
 
+/* Switching language reloads the page. What the reader typed is carried over
+ * once, in this tab only, and removed as soon as it is put back. Passwords,
+ * files and hidden values are never kept. */
+const TYPED_KEY = 'sasthosetu.typed';
+const TYPED_FIELDS = 'main textarea[id], main input[id]:not([type=password]):not([type=file])'
+  + ':not([type=hidden]):not([type=checkbox]):not([type=radio])';
+
+function keepTypedText() {
+  const values = {};
+  document.querySelectorAll(TYPED_FIELDS).forEach((field) => {
+    if (field.value && field.value !== field.defaultValue) values[field.id] = field.value;
+  });
+  try {
+    sessionStorage.setItem(TYPED_KEY, JSON.stringify({ page: location.pathname + location.search, values }));
+  } catch { /* storage unavailable: the page still switches language */ }
+}
+
+function restoreTypedText() {
+  let kept;
+  try {
+    kept = JSON.parse(sessionStorage.getItem(TYPED_KEY));
+    sessionStorage.removeItem(TYPED_KEY);
+  } catch { return; }
+  if (!kept || kept.page !== location.pathname + location.search) return;
+  Object.entries(kept.values).forEach(([id, value]) => {
+    const field = document.getElementById(id);
+    if (field && !field.value) field.value = value;
+  });
+}
+
 export function renderChrome({ active = '' } = {}) {
   theme.init();
 
   const user = session.user;
-  const links = navFor(user)
-    .map(([href, key]) => {
-      const current = href === active;
-      return `<a href="${href}" class="navlink${current ? ' navlink-active' : ''}"
+  const navLink = ([href, key]) => {
+    const current = href === active;
+    return `<a href="${href}" class="navlink${current ? ' navlink-active' : ''}"
         ${current ? 'aria-current="page"' : ''} data-i18n="${key}">${escapeHtml(i18n.t(key))}</a>`;
-    })
-    .join('');
+  };
+  const destinations = navFor(user);
+  const primary = destinations.slice(0, NAV_PRIMARY);
+  const extra = destinations.slice(NAV_PRIMARY);
+  const extraActive = extra.some(([href]) => href === active);
+  const links = primary.map(navLink).join('') + (extra.length ? `
+    <div class="nav-more" id="navMore">
+      <button type="button" class="navlink nav-more-btn${extraActive ? ' navlink-active' : ''}" id="navMoreBtn"
+        aria-expanded="false" aria-controls="navMoreList">${i18n.lang === 'bn' ? 'আরও' : 'More'} ▾</button>
+      <div class="nav-more-list" id="navMoreList">${extra.map(navLink).join('')}</div>
+    </div>` : '');
 
   const authArea = session.isAuthenticated
     ? `<button class="btn btn-ghost btn-sm" id="logoutBtn" data-i18n="nav.logout">${escapeHtml(i18n.t('nav.logout'))}</button>`
@@ -311,8 +352,31 @@ export function renderChrome({ active = '' } = {}) {
 
   header.querySelector('#langBtn').addEventListener('click', () => {
     i18n.toggle();
+    keepTypedText();
     window.location.reload();
   });
+  restoreTypedText();
+  const more = header.querySelector('#navMore');
+  if (more) {
+    const moreBtn = more.querySelector('#navMoreBtn');
+    const setMore = (open) => {
+      more.classList.toggle('open', open);
+      moreBtn.setAttribute('aria-expanded', String(open));
+    };
+    moreBtn.addEventListener('click', () => setMore(!more.classList.contains('open')));
+    document.addEventListener('click', (event) => {
+      if (!more.contains(event.target)) setMore(false);
+    });
+    more.addEventListener('focusout', (event) => {
+      if (event.relatedTarget && !more.contains(event.relatedTarget)) setMore(false);
+    });
+    more.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && more.classList.contains('open')) {
+        setMore(false);
+        moreBtn.focus();
+      }
+    });
+  }
   header.querySelector('#themeBtn').addEventListener('click', () => {
     theme.toggle();
     header.querySelector('#themeBtn').textContent =

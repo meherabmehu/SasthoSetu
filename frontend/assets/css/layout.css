@@ -85,7 +85,7 @@
 
 .nav-toggle { display: none; font-size: var(--text-xl); }
 
-@media (max-width: 900px) {
+@media (max-width: 1080px) {
   .nav-toggle { display: inline-flex; margin-left: auto; }
   .primary-nav {
     display: none;
@@ -753,7 +753,7 @@ body:has(#bookingDialog[open]) { overflow: hidden; }
 .admin-page .admin-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; margin: 24px 0 28px; }
 .admin-page .admin-heading h1 { margin: 6px 0; font-size:clamp(1.8rem,3.5vw,2.5rem); letter-spacing:-.035em; }
 .admin-page .admin-heading p { max-width:640px; }
-.admin-eyebrow { display:block; color:var(--teal-700); font-size:.7rem; font-weight:700; letter-spacing:.1em; }
+.admin-eyebrow { display:block; color:var(--link); font-size:.7rem; font-weight:700; letter-spacing:.1em; }
 .admin-page .metric-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:12px; }
 .admin-page .metric { border:1px solid var(--border); border-top:3px solid var(--teal-500); border-left:1px solid var(--border); border-radius:var(--radius-lg); padding:16px 18px; box-shadow:0 2px 8px rgb(22 48 58 / 4%); }
 .admin-page .metric-value { font-size:clamp(1.3rem,2.4vw,1.75rem); font-variant-numeric:tabular-nums; }
@@ -782,7 +782,7 @@ body:has(#bookingDialog[open]) { overflow: hidden; }
 .staff-shell h1 { color:#fff; text-align:center; font-size:clamp(1.35rem,4vw,1.65rem); margin-bottom:6px; }
 .staff-shell .lede { color:#d2e0e0; text-align:center; font-size:.95rem; margin-bottom:26px; }
 .staff-card { padding:clamp(20px,5vw,30px); border:1px solid #ffffff25; border-radius:20px; box-shadow:0 24px 80px #07151d66; }
-.staff-access-note { color:var(--teal-700); font-size:.78rem; font-weight:700; margin:0 0 18px; }
+.staff-access-note { color:var(--link); font-size:.78rem; font-weight:700; margin:0 0 18px; }
 .staff-access-note span { color:#188979; font-size:.65rem; margin-right:5px; }
 .staff-card .input { min-height:48px; }
 .staff-card .btn { min-height:48px; margin-top:6px; }
@@ -878,7 +878,7 @@ body:has(#bookingDialog[open]) { overflow: hidden; }
 .account-section .field { margin-top:16px; }
 .account-section .input { min-height:48px; }
 .account-section button.btn { min-height:44px; }
-.account-eyebrow { display:block; color:var(--teal-700); font-size:.7rem; font-weight:700; letter-spacing:.08em; }
+.account-eyebrow { display:block; color:var(--link); font-size:.7rem; font-weight:700; letter-spacing:.08em; }
 .account-email { margin-top:16px; }
 .account-status { min-height:1.4em; margin:10px 0 0; color:var(--action); font-size:.9rem; }
 .care-access-list { display:grid; gap:10px; }
@@ -980,7 +980,7 @@ body:has(#bookingDialog[open]) { overflow: hidden; }
 .provider-page { max-width:1080px; padding-top:24px; padding-bottom:56px; }
 .provider-page .page-head { margin-bottom:18px; }
 .provider-page .page-head h1 { margin:5px 0; font-size:clamp(1.7rem,4vw,2.3rem); }
-.provider-eyebrow { display:block; color:var(--teal-700); font-size:.7rem; font-weight:700; letter-spacing:.08em; }
+.provider-eyebrow { display:block; color:var(--link); font-size:.7rem; font-weight:700; letter-spacing:.08em; }
 .provider-section { margin-top:16px; }
 .provider-section h2 { margin:4px 0; font-size:1.2rem; }
 .provider-section-heading { margin-bottom:14px; }
@@ -1024,4 +1024,67 @@ body:has(#bookingDialog[open]) { overflow: hidden; }
   .offline-page { padding-block:16px; }
   .offline-actions { display:grid; }
   .offline-actions .btn { justify-content:center; }
+}
+
+/* Home banner. The gradient stops keep white text at 4.5:1 or better. */
+.hero {
+  background: linear-gradient(140deg, var(--teal-900), var(--teal-600));
+  color: #fff;
+  padding-block: var(--space-8) var(--space-12);
+}
+.hero h1 { font-size: clamp(1.75rem, 4vw, var(--text-4xl)); color: #fff; }
+.hero p { color: rgba(255, 255, 255, 0.94); max-width: 60ch; }
+.hero #signedOutNote { margin-top: var(--space-3); }
+.hero .btn-secondary { background: rgba(255, 255, 255, 0.12); color: #fff; border-color: rgba(255, 255, 255, 0.55); }
+.hero .btn-secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.24); }
+.hero .btn-secondary:first-child { background: #fff; color: #00544d; border-color: #fff; }
+.hero .btn-secondary:first-child:hover:not(:disabled) { background: var(--teal-100); }
+.hero :focus-visible { outline-color: #fff; }
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-8);
+}
+.stat {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+}
+.stat-value { font-size: var(--text-2xl); font-weight: 700; }
+.stat-label { font-size: var(--text-sm); }
+
+/* Links that do not fit one row sit behind a "More" button on wide screens
+   and are listed with the others in the small-screen menu. */
+.nav-more { position: relative; }
+.nav-more-btn { border: 0; background: none; font-family: inherit; cursor: pointer; }
+.nav-more-list { display: contents; }
+@media (min-width: 1081px) {
+  .primary-nav { flex-wrap: nowrap; }
+  .nav-more-list {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 60;
+    min-width: 230px;
+    padding: var(--space-2);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+  }
+  .nav-more.open .nav-more-list { display: block; }
+}
+@media (max-width: 1080px) {
+  .nav-more { display: contents; }
+  .nav-more-btn { display: none; }
+}
+.page-head .btn { margin-top: var(--space-3); }
+
+/* Signed in on a phone, the row has no room for the name. The logo alone
+   reads better than "SasthoS…". */
+@media (max-width: 430px) {
+  .site-header:has(#logoutBtn) .brand-text { display: none; }
 }

@@ -82,15 +82,15 @@ function fail(message) {
 }
 
 if (i18n.lang === 'bn') {
-  document.title = 'কর্মী প্রবেশ · সাস্থ্যসেতু';
-  document.querySelector('.staff-shell h1').textContent = 'সাস্থ্যসেতু কর্মী পোর্টাল';
+  document.title = 'কর্মী প্রবেশ · স্বাস্থ্যসেতু';
+  document.querySelector('.staff-shell h1').textContent = 'স্বাস্থ্যসেতু কর্মী পোর্টাল';
   document.querySelector('.staff-shell .lede').textContent = 'শুধুমাত্র অনুমোদিত প্রশাসকদের জন্য।';
   document.querySelector('label[for="loginEmail"]').textContent = 'ইমেইল';
   document.querySelector('label[for="loginPassword"]').textContent = 'পাসওয়ার্ড';
   document.querySelector('.staff-access-note').lastChild.textContent = ' নিরাপদ কর্মী প্রবেশ';
   button.textContent = 'প্রবেশ করুন';
   document.querySelector('.staff-foot').firstChild.textContent = 'প্রবেশের তথ্য লগ করা হয়। সেবা খুঁজছেন? ';
-  document.querySelector('.staff-foot a').textContent = 'সাস্থ্যসেতুতে যান';
+  document.querySelector('.staff-foot a').textContent = 'স্বাস্থ্যসেতুতে যান';
 }
 
 form.addEventListener('submit', async (event) => {

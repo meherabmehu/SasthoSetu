@@ -48,7 +48,7 @@ const TRANSLATIONS = {
     'nav.menu': 'মেনু',
     'nav.theme': 'থিম পরিবর্তন',
 
-    'app.name': 'সাস্থ্যসেতু',
+    'app.name': 'স্বাস্থ্যসেতু',
     'app.tagline': 'বাংলাদেশের ডিজিটাল স্বাস্থ্যসেবা',
 
     'nav.home': 'হোম',

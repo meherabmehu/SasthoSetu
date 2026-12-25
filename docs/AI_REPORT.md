@@ -1,4 +1,4 @@
-# সাস্থ্যসেতুর সম্পূর্ণ AI প্রতিবেদন
+# স্বাস্থ্যসেতুর সম্পূর্ণ AI প্রতিবেদন
 
 > Historical report: the imaging scores and skin-tone results below predate the
 > grouped retraining. Current results, exclusions, uncertainty and source hashes
