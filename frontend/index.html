@@ -174,7 +174,7 @@ const BN = i18n.lang === 'bn';
 const careLink = page => session.isAuthenticated ? page : 'login.html?next=' + encodeURIComponent(page);
 document.getElementById('heroActions').innerHTML = `
   <a href="${careLink('triage.html')}" class="btn btn-primary">${BN?'উপসর্গ যাচাই করুন':'Check symptoms'} ${icon('arrow')}</a>
-  <a href="${careLink('doctors.html')}" class="btn btn-secondary">${icon('doctor')} ${BN?'ডাক্তার খুঁজুন':'Find a doctor'}</a>`;
+  <a href="${careLink('recommend.html')}" class="btn btn-secondary">${icon('doctor')} ${BN?'ডাক্তার খুঁজুন':'Find a doctor'}</a>`;
 if (!session.isAuthenticated) {
   document.getElementById('signedOutNote').innerHTML = BN
     ? 'নতুন ব্যবহারকারী? <a href="login.html#register">অ্যাকাউন্ট খুলুন</a>'

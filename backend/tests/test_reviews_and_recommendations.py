@@ -420,6 +420,20 @@ class RecommendationTests(ReviewTestCase):
         ).json()["results"]
         self.assertTrue(all(r["consultation_fee"] <= 500 for r in results))
 
+    def test_fee_range_filters_both_bounds(self):
+        self._doctor(specialization="Urology", fee=250.0)
+        self._doctor(specialization="Urology", fee=750.0)
+        self._doctor(specialization="Urology", fee=1600.0)
+        _, headers = self._patient()
+        response = self.client.get(
+            "/api/v1/recommendations/doctors?specialty=Urology&min_fee=500&max_fee=1000",
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        results = response.json()["results"]
+        self.assertTrue(results)
+        self.assertTrue(all(500 <= row["consultation_fee"] <= 1000 for row in results))
+
     def test_distance_is_computed_when_coordinates_are_supplied(self):
         """Doctors are placed via their hospital, so distance needs seed data."""
         self._doctor(hospital="Square Hospital")

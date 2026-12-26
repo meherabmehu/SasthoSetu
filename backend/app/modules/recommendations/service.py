@@ -219,6 +219,7 @@ def recommend_doctors_service(
     longitude: Optional[float] = None,
     district: Optional[str] = None,
     urgent: bool = False,
+    min_fee: Optional[float] = None,
     max_fee: Optional[float] = None,
     limit: int = 10,
     radius_km: float = DEFAULT_SEARCH_KM,
@@ -244,6 +245,8 @@ def recommend_doctors_service(
     )
     if max_fee is not None:
         query = query.filter(Doctor.consultation_fee <= max_fee)
+    if min_fee is not None:
+        query = query.filter(Doctor.consultation_fee >= min_fee)
 
     doctors = query.all()
 
@@ -425,7 +428,7 @@ def recommend_doctors_service(
                     "facility_sector": directory.get("facility_sector"),
                     "directory_publisher": directory.get("directory_publisher"),
                 })
-            if max_fee is not None:
+            if min_fee is not None or max_fee is not None:
                 continue  # The directory does not publish a comparable fee.
             for doctor in directory["doctors"]:
                 if requested_name and requested_name not in " ".join(doctor["name"].casefold().split()):

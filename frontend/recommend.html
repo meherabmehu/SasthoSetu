@@ -30,7 +30,19 @@
       </div>
     </div>
 
-    <form class="card" id="filters">
+    <form class="card doctor-search-form" id="filters">
+      <fieldset class="search-mode" aria-label="Doctor search mode">
+        <legend id="searchModeLabel">ডাক্তার খোঁজার পদ্ধতি</legend>
+        <div class="segmented-control" role="group" aria-labelledby="searchModeLabel">
+          <button type="button" id="aiModeBtn" class="is-active" aria-pressed="true">উপসর্গ দিয়ে AI খোঁজ</button>
+          <button type="button" id="manualModeBtn" aria-pressed="false">নিজে বিভাগ বাছাই</button>
+        </div>
+      </fieldset>
+      <div class="field" id="symptomField">
+        <label class="label" for="symptomsInput" id="symptomsLabel">আপনার সমস্যা বা উপসর্গ</label>
+        <textarea id="symptomsInput" class="textarea" maxlength="2000" placeholder="যেমন: তিন দিন ধরে জ্বর ও কাশি"></textarea>
+        <p class="hint" id="symptomStatus" role="status">উপসর্গ দিলে AI উপযুক্ত বিভাগ প্রস্তাব করবে।</p>
+      </div>
       <div class="grid">
         <div class="field mb-0">
           <label class="label" for="doctorName" id="doctorNameLabel">ডাক্তারের নাম</label>
@@ -40,7 +52,7 @@
           <label class="label" for="hospitalName" id="hospitalNameLabel">হাসপাতাল বা ব্রাঞ্চ</label>
           <input id="hospitalName" class="input" type="search" maxlength="150">
         </div>
-        <div class="field mb-0">
+        <div class="field mb-0 hidden" id="specialtyField">
           <label class="label" for="specialty" data-i18n="doctor.specialty">বিভাগ</label>
           <select id="specialty" class="select"></select>
         </div>
@@ -50,8 +62,12 @@
           <datalist id="districts"></datalist>
         </div>
         <div class="field mb-0">
-          <label class="label" for="maxFee" data-i18n="doctor.fee">সর্বোচ্চ ফি</label>
-          <input id="maxFee" class="input" type="number" min="0" step="100" inputmode="numeric">
+          <label class="label" for="minFee" id="feeRangeLabel">ফি সীমা (৳)</label>
+          <div class="fee-range">
+            <input id="minFee" class="input" type="number" min="0" step="100" inputmode="numeric" placeholder="সর্বনিম্ন" aria-label="সর্বনিম্ন ফি">
+            <span aria-hidden="true">—</span>
+            <input id="maxFee" class="input" type="number" min="0" step="100" inputmode="numeric" placeholder="সর্বোচ্চ" aria-label="সর্বোচ্চ ফি">
+          </div>
         </div>
         <div class="field mb-0">
           <label class="label" for="radius" data-i18n="nearby.radius">লোকেশন অনুসন্ধানের ব্যাসার্ধ</label>
@@ -103,13 +119,26 @@ const DISTRICTS = [
 
 const params = new URLSearchParams(window.location.search);
 const presetSpecialty = params.get('specialty') || '';
-const condition = params.get('condition') || '';
-const urgent = params.get('urgent') === 'true';
+let condition = params.get('condition') || '';
+let urgent = params.get('urgent') === 'true';
 const hospitalId = params.get('hospital_id') || '';
 
 document.getElementById('districtLabel').textContent = BN ? 'জেলা' : 'District';
 document.getElementById('doctorNameLabel').textContent = BN ? 'ডাক্তারের নাম' : 'Doctor name';
 document.getElementById('hospitalNameLabel').textContent = BN ? 'হাসপাতাল বা ব্রাঞ্চ' : 'Hospital or branch';
+document.getElementById('searchModeLabel').textContent = BN ? 'ডাক্তার খোঁজার পদ্ধতি' : 'How would you like to search?';
+document.getElementById('aiModeBtn').textContent = BN ? 'উপসর্গ দিয়ে AI খোঁজ' : 'AI match from symptoms';
+document.getElementById('manualModeBtn').textContent = BN ? 'নিজে বিভাগ বাছাই' : 'Choose specialty manually';
+document.getElementById('symptomsLabel').textContent = BN ? 'আপনার সমস্যা বা উপসর্গ' : 'What symptoms are you experiencing?';
+document.getElementById('symptomsInput').placeholder = BN
+  ? 'যেমন: তিন দিন ধরে জ্বর ও কাশি' : 'For example: fever and cough for three days';
+document.getElementById('symptomStatus').textContent = BN
+  ? 'উপসর্গ দিলে AI উপযুক্ত বিভাগ প্রস্তাব করবে।' : 'Add symptoms and AI will suggest a suitable specialty.';
+document.getElementById('feeRangeLabel').textContent = BN ? 'ফি সীমা (৳)' : 'Consultation fee range (৳)';
+document.querySelector('#minFee').placeholder = BN ? 'সর্বনিম্ন' : 'Min';
+document.querySelector('#maxFee').placeholder = BN ? 'সর্বোচ্চ' : 'Max';
+document.querySelector('#minFee').setAttribute('aria-label', BN ? 'সর্বনিম্ন ফি' : 'Minimum fee');
+document.querySelector('#maxFee').setAttribute('aria-label', BN ? 'সর্বোচ্চ ফি' : 'Maximum fee');
 const districtInput = document.getElementById('district');
 districtInput.value = params.get('district') || '';
 document.getElementById('districts').innerHTML =
@@ -137,9 +166,26 @@ if (presetSpecialty) {
 
 let coords = null;
 let searchId = 0;
+let searchMode = presetSpecialty || condition ? 'manual' : 'ai';
 const resultsEl = document.getElementById('results');
 const statusEl = document.getElementById('locationStatus');
 const districtOnlyBtn = document.getElementById('districtOnlyBtn');
+const specialtyField = document.getElementById('specialtyField');
+const symptomField = document.getElementById('symptomField');
+function setSearchMode(mode) {
+  searchMode = mode;
+  const ai = mode === 'ai';
+  specialtyField.classList.toggle('hidden', ai);
+  symptomField.classList.toggle('hidden', !ai);
+  document.getElementById('aiModeBtn').classList.toggle('is-active', ai);
+  document.getElementById('manualModeBtn').classList.toggle('is-active', !ai);
+  document.getElementById('aiModeBtn').setAttribute('aria-pressed', String(ai));
+  document.getElementById('manualModeBtn').setAttribute('aria-pressed', String(!ai));
+}
+setSearchMode(searchMode);
+document.getElementById('aiModeBtn').addEventListener('click', () => setSearchMode('ai'));
+document.getElementById('manualModeBtn').addEventListener('click', () => setSearchMode('manual'));
+
 districtOnlyBtn.textContent = BN ? 'GPS ছাড়া খুঁজুন' : 'Search without GPS';
 districtOnlyBtn.addEventListener('click', () => {
   coords = null;
@@ -309,6 +355,8 @@ async function search(offset = 0, hospitalOffset = 0) {
   if (district) query.set('district', district);
   if (hospitalId) query.set('hospital_id', hospitalId);
   const fee = document.getElementById('maxFee').value;
+  const minFee = document.getElementById('minFee').value;
+  if (minFee) query.set('min_fee', minFee);
   if (fee) query.set('max_fee', fee);
   const pageSize = 20;
   const hospitalPageSize = 12;
@@ -377,14 +425,52 @@ async function search(offset = 0, hospitalOffset = 0) {
 
 document.getElementById('filters').addEventListener('submit', (event) => {
   event.preventDefault();
-  search();
+  const minFee = Number(document.getElementById('minFee').value || 0);
+  const maxFee = Number(document.getElementById('maxFee').value || 0);
+  if (minFee && maxFee && minFee > maxFee) {
+    statusEl.textContent = BN ? 'সর্বনিম্ন ফি সর্বোচ্চ ফির চেয়ে বেশি হতে পারবে না।' : 'Minimum fee must not exceed maximum fee.';
+    return;
+  }
+  if (searchMode !== 'ai' || !document.getElementById('symptomsInput').value.trim()) {
+    search();
+    return;
+  }
+  runSymptomMatch();
 });
+
+async function runSymptomMatch() {
+  const symptoms = document.getElementById('symptomsInput').value.trim();
+  const symptomStatus = document.getElementById('symptomStatus');
+  symptomStatus.textContent = BN ? 'উপসর্গ বুঝে উপযুক্ত বিভাগ খোঁজা হচ্ছে…' : 'Finding a suitable specialty from your symptoms…';
+  resultsEl.innerHTML = skeletonList(3);
+  try {
+    const assessment = await api.post('/triage/sessions', { symptoms, language: BN ? 'bn' : 'en' });
+    if (assessment.recommended_specialty) {
+      specialtySelect.value = assessment.recommended_specialty;
+      if (!specialtySelect.value) specialtySelect.add(new Option(assessment.recommended_specialty, assessment.recommended_specialty, true, true));
+    }
+    if (assessment.possible_condition) {
+      condition = assessment.possible_condition;
+    }
+    if (assessment.triage_level === 'EMERGENCY') urgent = true;
+    document.getElementById('urgentBanner').classList.toggle('hidden', !urgent);
+    const specialty = assessment.recommended_specialty || (BN ? 'সাধারণ চিকিৎসা' : 'General Medicine');
+    symptomStatus.textContent = BN
+      ? `AI প্রস্তাব: ${specialty}। কাছের ডাক্তার আগে দেখানো হচ্ছে।`
+      : `AI suggests ${specialty}. Nearby doctors are shown first.`;
+    await search();
+  } catch (error) {
+    symptomStatus.textContent = error.message || (BN ? 'উপসর্গ বিশ্লেষণ করা যায়নি। বিভাগ নিজে বেছে নিন।' : 'Could not analyze symptoms. Choose a specialty manually.');
+    resultsEl.innerHTML = errorState(error.message);
+  }
+}
 
 if (hospitalId || districtInput.value) search();
 else locate();
 </script>
 
 <style>
+.doctor-search-form{display:grid;gap:18px}.search-mode{border:0;padding:0;margin:0}.search-mode legend{font-weight:700;margin-bottom:8px}.segmented-control{display:flex;gap:8px;flex-wrap:wrap}.segmented-control button{font:inherit;font-weight:650;padding:10px 15px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);cursor:pointer}.segmented-control button.is-active{background:var(--teal-50);border-color:var(--teal-600);color:var(--teal-800)}.fee-range{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}.fee-range input{min-width:0}.fee-range span{color:var(--text-muted)}
 .rank-badge {
   display: inline-grid;
   place-items: center;
@@ -397,6 +483,7 @@ else locate();
   flex-shrink: 0;
 }
 .rating-stars { color: #f59e0b; letter-spacing: 1px; }
+@media(max-width:600px){.doctor-search-form>.grid{grid-template-columns:1fr}.segmented-control{display:grid;grid-template-columns:1fr 1fr}.segmented-control button{padding:10px 8px;font-size:.9rem}}
 </style>
 </body>
 </html>
